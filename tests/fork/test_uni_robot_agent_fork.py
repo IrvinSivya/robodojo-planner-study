@@ -1,0 +1,386 @@
+"""RoboDojo end-effector actor (WALL-OSS) and plan-login changes; no simulator needed.
+
+The keyframe-memory tests load XPolicyLab's own client state class and need
+XPOLICYLAB_ROOT pointing at XPolicyLab 6baccd57; they are skipped otherwise.
+"""
+
+import os
+import tempfile
+from collections import deque
+from pathlib import Path
+from types import SimpleNamespace
+
+import numpy as np
+import pytest
+from PIL import Image
+from uni_robot_agent.integrations.robodojo.action_binding import (
+    X5EEBinding,
+    create_binding,
+    encode_native_ee_state,
+)
+from uni_robot_agent.integrations.robodojo.actor_profiles import (
+    validate_x5_ee_profile,
+    x5_ee_profile,
+    x5_joint_profile,
+)
+from uni_robot_agent.integrations.robodojo.environment.kinematics import grasp_pose, native_pose
+from uni_robot_agent.services.actor.contracts import ActorInfo, HistoryFrame, NumericChunk
+from uni_robot_agent.services.actor.images import encode_image
+from uni_robot_agent.services.environment.contracts import (
+    ArmControlCapabilities,
+    ArmDescription,
+    CameraDescription,
+    EnvironmentDescription,
+    PoseCommand,
+)
+from uni_robot_agent.tools.hybrid.observations import HistoryImage, ObservationInputs
+
+XPOLICYLAB_ROOT = os.environ.get("XPOLICYLAB_ROOT")
+NATIVE = {
+    "left": [0.25, 0.20, 0.95, 0.70710678, 0.0, 0.70710678, 0.0],
+    "right": [0.25, -0.20, 0.95, 0.70710678, 0.0, 0.70710678, 0.0],
+}
+
+
+def description(history_frames=17):
+    arms = [
+        ArmDescription(
+            name=name,
+            control_frame="x5_grasp_site",
+            grasp_site_description="site",
+            rotation_radius_m=0.1,
+            joint_names=[f"joint{i}" for i in range(1, 7)],
+            control=ArmControlCapabilities(
+                commands=["joints", "pose"], pose_solver="dls", joint_preview=True
+            ),
+        )
+        for name in ("left", "right")
+    ]
+    metadata = {}
+    if history_frames:
+        metadata["camera_history"] = {"head": {"max_frames": history_frames, "period_ticks": 1}}
+    environment = EnvironmentDescription(
+        arms=arms,
+        cameras=[CameraDescription(name=n) for n in ("head", "left_wrist", "right_wrist")],
+        control_frequency_hz=25,
+        max_episode_steps=1000,
+        action_binding="robodojo_pi05",
+        metadata=metadata,
+    )
+    return SimpleNamespace(integration="robodojo", environment=environment)
+
+
+def actor_info(profile=None):
+    return ActorInfo(
+        model="wall-oss-1.0-lite-robodojo",
+        runtime="xpolicylab_ws",
+        model_id="m" * 8,
+        checkpoint_sha256="0" * 64,
+        model_config_name="WallX",
+        profile=profile or x5_ee_profile(),
+    )
+
+
+def state(step=0, gripper=0.8):
+    arms = {}
+    for arm, native in NATIVE.items():
+        site = grasp_pose(np.asarray(native))
+        arms[arm] = {
+            "control_pose": {"position": site["position"], "quaternion": site["quaternion_wxyz"]},
+            "joints": [0.0] * 6,
+            "gripper": gripper,
+            "gripper_command": gripper,
+            "metadata": {"gripper_applied_command": gripper},
+        }
+    return {"arms": arms, "state_version": step, "native_steps": step}
+
+
+def binding():
+    return create_binding("robodojo_x5_ee", None, description(), actor_info())
+
+
+def test_profile_shape_and_validation():
+    profile = x5_ee_profile()
+    assert profile.name == "robodojo_x5_ee" and len(profile.action_fields) == 16
+    assert profile.action_horizon == 32 and profile.history["head"].max_frames == 17
+    validate_x5_ee_profile(profile)
+    with pytest.raises(ValueError):
+        validate_x5_ee_profile(x5_joint_profile(["head"], 32))
+
+
+def test_native_and_grasp_site_frames_round_trip():
+    native = np.asarray(NATIVE["left"])
+    site = grasp_pose(native)
+    back = native_pose(site["position"], site["quaternion_wxyz"])
+    np.testing.assert_allclose(back[:3], native[:3], atol=1e-9)
+    unit = native[3:] / np.linalg.norm(native[3:])
+    assert abs(abs(np.dot(back[3:], unit)) - 1) < 1e-9
+
+
+def test_observation_state_is_native_ee_pose_and_applied_gripper():
+    values = encode_native_ee_state(state(gripper=0.3))
+    np.testing.assert_allclose(values[:3], NATIVE["left"][:3], atol=1e-9)
+    assert values[7] == 0.3 and values[15] == 0.3
+    assert len(values) == 16
+
+
+def test_binding_requires_head_history():
+    with pytest.raises(ValueError, match="head-history"):
+        X5EEBinding(None, description(history_frames=0), actor_info())
+
+
+def test_binding_runs_at_most_one_replan_window():
+    b = binding()
+    assert b.capabilities.default_actions == 16 and b.capabilities.max_actions == 16
+
+
+def test_decode_converts_native_targets_and_uses_native_solver():
+    b = binding()
+    target = np.asarray(NATIVE["left"]) + [0.01, 0, 0, 0, 0, 0, 0]
+    row = [
+        *target,
+        1.02,
+        *NATIVE["right"],
+        0.0,
+    ]  # gripper slightly above 1 is clipped like RoboDojo
+    chunk = NumericChunk(actions=[row] * 32)
+    scope = {"active_groups": ["left", "right"], "openings": {}, "opening_requests": {}}
+    manifest = {"state": state()}
+    proposal = b.decode_prediction(chunk, manifest, {}, scope)
+    assert proposal.metadata["native_ee_actions"][0][0] == pytest.approx(target[0])
+    command = b.compile_row(
+        proposal.rows[0], SimpleNamespace(model_dump=lambda mode: manifest["state"])
+    )
+    assert isinstance(command, PoseCommand) and command.solver == "native"
+    left = command.arms["left"]
+    expected = grasp_pose(target)
+    np.testing.assert_allclose(left.pose.position, expected["position"], atol=1e-9)
+    assert left.gripper == 1.0
+
+
+def test_encode_observation_carries_head_history(tmp_path):
+    b = binding()
+    paths, history = {}, []
+    for name in ("head", "left_wrist", "right_wrist"):
+        paths[name] = str(tmp_path / f"{name}.png")
+        Image.fromarray(np.zeros((8, 8, 3), np.uint8)).save(paths[name])
+    for step in range(3):
+        path = tmp_path / f"h{step}.png"
+        Image.fromarray(np.full((8, 8, 3), step, np.uint8)).save(path)
+        history.append(HistoryImage(f"e:head:{step}", 1.0 + step, step / 25, step, str(path)))
+    inputs = ObservationInputs(
+        manifest={"state": state(2)}, images=paths, history={"head": history}
+    )
+    observation = b.encode_observation(inputs, "pick up the pen")
+    assert [f.state_version for f in observation.history["head"]] == [0, 1, 2]
+    assert len(observation.state) == 16
+
+
+# --- keyframe memory -------------------------------------------------------
+
+
+class FakeWallX:
+    """Enforces the request rules of wall-x wall_x/serving/robodojo/memory_protocol.py."""
+
+    MAX_ADVANCE, REPLAN = 48, 16
+
+    def __init__(self):
+        self.requests, self.resets = [], 0
+
+    def call(self, func_name, obs=None):
+        if func_name == "reset":
+            self.resets += 1
+            return {"version": 1, "prev_sim_frame": None, "mem_frame_ids": [], "rng_state": None}
+        assert func_name == "infer"
+        now, raw = obs["sim_frame"], obs["kfmem_client_state_v1"]
+        previous = raw["prev_sim_frame"]
+        history = [f["sim_frame"] for f in obs["kfmem_history"]]
+        if previous is None:
+            assert now <= self.MAX_ADVANCE and history == list(range(1, now + 1))
+        else:
+            assert 0 < now - previous <= self.REPLAN, "advance beyond one replan window"
+            assert history == list(range(previous + 1, now + 1))
+        ring = [f["sim_frame"] for f in raw["ring"]]
+        assert ring == list(range(max(0, now - 60), now + 1))
+        assert obs["task_id"] == "fill_pen_holder"
+        self.requests.append(now)
+        return {
+            "actions": [{}] * 32,
+            "kfmem_state": {
+                "version": 1,
+                "prev_sim_frame": now,
+                "mem_frame_ids": [0] if now > 0 else [],
+                "mem_boxes": {},
+                "last_sel_frame": 0,
+                "consec_skip": 0,
+                "dump_count": 0,
+                "rng_state": None,
+            },
+        }
+
+
+def history_observation(steps):
+    image = encode_image(np.zeros((4, 4, 3), np.uint8))
+    frames = [
+        HistoryFrame(
+            frame_id=f"e:head:{s}",
+            captured_at=1.0 + s,
+            simulation_time_s=s / 25,
+            state_version=s,
+            image=image,
+        )
+        for s in steps
+    ]
+    return SimpleNamespace(history={"head": frames})
+
+
+@pytest.fixture
+def memory():
+    if not XPOLICYLAB_ROOT:
+        pytest.skip("set XPOLICYLAB_ROOT to XPolicyLab 6baccd57")
+    from uni_robot_agent.services.actor.backends.xpolicylab.kfmem import (
+        MemorySession,
+        load_state_type,
+    )
+
+    server = FakeWallX()
+    session = MemorySession(
+        server,
+        load_state_type(Path(XPOLICYLAB_ROOT)),
+        task_id="fill_pen_holder",
+        camera="head",
+        replan_steps=16,
+        context_key="ura-test",
+    )
+    return server, session
+
+
+def ask(session, steps):
+    request = session.prepare(history_observation(steps), {"instruction": "x"})
+    session.accept(session.client.call("infer", request))
+    return request["sim_frame"]
+
+
+def test_memory_kept_across_uninterrupted_chunks(memory):
+    server, session = memory
+    assert ask(session, [0]) == 0
+    assert ask(session, range(0, 17)) == 16
+    assert ask(session, range(16, 33)) == 32
+    assert server.resets == 1 and session.restarts == 1
+
+
+def test_memory_restarts_after_planner_moves_the_arm(memory):
+    server, session = memory
+    ask(session, [100])
+    ask(session, range(100, 117))
+    # The planner moved the arm for 40 steps; only the last 17 frames are available.
+    assert ask(session, range(140, 157)) == 0
+    assert server.resets == 2 and server.requests == [0, 16, 0]
+
+
+def test_memory_restarts_when_no_step_ran(memory):
+    server, session = memory
+    ask(session, [5])
+    assert ask(session, [5]) == 0
+    assert server.resets == 2
+
+
+def test_memory_requires_state_in_reply(memory):
+    _, session = memory
+    session.prepare(history_observation([0]), {"instruction": "x"})
+    with pytest.raises(ValueError):
+        session.accept({"actions": []})
+
+
+def test_memory_config_requires_task_id():
+    from uni_robot_agent.services.actor.backends.xpolicylab.config import XPolicyLabConfig
+
+    base = dict(
+        upstream_url="ws://127.0.0.1:1",
+        xpolicylab_root="/x",
+        upstream_revision="6baccd57ff958570d0db1588370289ee36c8bb70",
+        model="w",
+        model_config_name="c",
+        checkpoint_sha256="0" * 64,
+        profile=x5_ee_profile(),
+        camera_mapping={
+            "cam_head": "head",
+            "cam_left_wrist": "left_wrist",
+            "cam_right_wrist": "right_wrist",
+        },
+        observation_mapping={"a": [f.name for f in x5_ee_profile().observation_fields]},
+        action_mapping={"a": [f.name for f in x5_ee_profile().action_fields]},
+        language_conditioned=True,
+        fresh_observation_predictions=True,
+        exclusive_upstream=True,
+        keyframe_memory=True,
+    )
+    with pytest.raises(ValueError, match="memory_task_id"):
+        XPolicyLabConfig.model_validate(base)
+    assert (
+        XPolicyLabConfig.model_validate({**base, "memory_task_id": "make_kong"}).memory_camera_slot
+        == "cam_head"
+    )
+
+
+# --- environment head history ----------------------------------------------
+
+
+def test_adapter_records_one_head_frame_per_step():
+    from uni_robot_agent.integrations.robodojo.environment.adapter import Adapter
+
+    adapter = object.__new__(Adapter)
+    adapter.head_history, adapter.episode_id, adapter.slot = deque(maxlen=3), "e", 0
+    adapter.env = SimpleNamespace(take_action_cnt=[0])
+    for step in range(5):
+        adapter.env.take_action_cnt[0] = step
+        adapter._record_head(
+            {"vision": {"cam_head": {"color": np.full((4, 4, 3), step, np.uint8)}}}
+        )
+    adapter._record_head({"vision": {"cam_head": {"color": np.full((4, 4, 3), 9, np.uint8)}}})
+    assert [f.state_version for f in adapter.head_history] == [2, 3, 4]
+    assert (
+        adapter.head_history[-1].frame.rgb[0, 0, 0] == 9
+    )  # same tick re-observed keeps the latest render
+
+
+# --- Claude plan login ------------------------------------------------------
+
+
+def run_claude_agent(monkeypatch, api_key):
+    import claude_agent_sdk as sdk
+    from uni_robot_agent.agents.claude_code.agent import ClaudeCodeAgent
+
+    captured = {}
+
+    def fake_query(*, prompt, options):
+        captured["env"] = dict(options.env)
+
+        async def nothing():
+            return
+            yield
+
+        return nothing()
+
+    monkeypatch.setattr(sdk, "query", fake_query)
+    monkeypatch.setenv("CLAUDE_CODE_OAUTH_TOKEN", "plan-token")
+    agent = ClaudeCodeAgent(model="claude-sonnet-5-5", api_key=api_key)
+    with tempfile.TemporaryDirectory() as folder:
+        agent.run(
+            prompt=SimpleNamespace(system="s", user="u", images=[]),
+            task="u",
+            toolkit=None,
+            executor=SimpleNamespace(get_tool_schemas=lambda: []),
+            session_dir=Path(folder),
+            model_endpoint="http://127.0.0.1:9/v1",
+        )
+    return {**os.environ, **captured["env"]}
+
+
+def test_claude_plan_token_reaches_claude_code(monkeypatch):
+    assert run_claude_agent(monkeypatch, None)["CLAUDE_CODE_OAUTH_TOKEN"] == "plan-token"
+
+
+def test_claude_api_key_still_wins(monkeypatch):
+    env = run_claude_agent(monkeypatch, "sk-test")
+    assert env["CLAUDE_CODE_OAUTH_TOKEN"] == "" and env["ANTHROPIC_AUTH_TOKEN"] == "sk-test"

@@ -34,7 +34,8 @@ in the task code, not only in the system. **Arm A must run on `ee67a146` too.** 
 XPolicyLab submodule (`432f82b`, 2026-08-07) has no WallX, so the WallX adapter has to come
 from a later XPolicyLab. Whether WallX's `deploy.py` runs against the August RoboDojo is not
 confirmed. The leaderboard check (49.94 / 32.25%) was probably made on a newer RoboDojo, which is
-one more reason it is only a rough check. Decision needed before the pilot.
+one more reason it is only a rough check. **Decided 2026-12-10 (analysis plan amendment A1):**
+all arms run on RoboDojo `ee67a146`; arm A uses the WallX adapter from XPolicyLab `6baccd57`.
 
 ## (a) Can the Claude Code and Codex runtimes run on a plan login?
 
@@ -63,9 +64,9 @@ the login in `~/.codex/auth.json` from `codex login --device-auth` (lines 194, 2
   sits in between (`session.py:795-825`); the only credential path is `UNI_ROBOT_AGENT_API_KEY`
   or `ANTHROPIC_AUTH_TOKEN`, sent as a bearer token (lines 108-110).
 
-**Decision (2026-12-10): patch only the login lines.** The patch
-(`patches/uni-robot-agent/0001-keep-claude-plan-login.patch`) passes `CLAUDE_CODE_OAUTH_TOKEN`
-through and still blanks it when an API key is given. Run with
+**Decision (2026-12-10): change only the login lines, in a public fork** (see "The fork" below;
+amendment A2). Commit `a04d81b` on github.com/IrvinSivya/uni-robot-agent passes
+`CLAUDE_CODE_OAUTH_TOKEN` through and still blanks it when an API key is given. Run with
 `--provider-url https://api.anthropic.com` and no `ANTHROPIC_API_KEY`, `ANTHROPIC_AUTH_TOKEN` or
 `UNI_ROBOT_AGENT_API_KEY` set. Why this works on paper:
 
@@ -124,8 +125,63 @@ What is missing:
    (`wall-x wall_x/serving/robodojo/policy.py:370-372`). In arm C this will be the planner's step
    instruction, which the model was never trained on (known risk from the brief).
 
-Effort estimate (mine): a new actor profile and binding plus forwarding the memory fields is a
-few hundred lines in a fork of URA. It is a harness change and must be published and reported.
+Two more facts found while writing the fix:
+
+4. **The shipped bridge drops the memory state even if the fields were sent.** It uses the
+   protocol-level INFER message, which the XPolicyLab server answers with
+   `update_obs` + `get_action` (`XPL client_server/ws/model_server.py`, `_handle_infer`);
+   WallX's `get_action` returns only the actions (`XPL policy/WallX/model.py`). The memory state
+   comes back only from the `infer` model method, reached with a CALL message, which is what
+   WallX's own `deploy.py` uses.
+5. **WALL-OSS refuses a request whose frame jumped too far.** The server rejects a request whose
+   `sim_frame` advanced by more than one replanning period (16) since the previous request, and
+   in dense mode it needs every executed head frame since then
+   (`wall-x wall_x/serving/robodojo/memory_protocol.py:119-221`). Under a planner, the arm is
+   not always driven by the model: the planner can move it with its own tools between
+   `actor_act` calls, and uni-robot-agent's default chunk is 25 actions.
+
+## The fork (amendment A2)
+
+github.com/IrvinSivya/uni-robot-agent, branch `planner-study`, commit
+`7859dfbaec6b3dd4e001bdfd0777e43684e89a1d`, based on upstream `5e97206`. The exact diffs are in
+`patches/uni-robot-agent/`; `scripts/setup_uni_robot_agent.sh` installs the fork and checks that
+the patches turn upstream into exactly that commit. Two commits:
+
+1. `a04d81b` Claude plan login (section a). 2 lines.
+2. `7859dfb` End-effector robot-model connector, about 210 lines:
+   - `robodojo_x5_ee` actor profile and binding (`integrations/robodojo/actor_profiles.py`,
+     `action_binding.py`): 16 numbers per step, the native `{arm}_ee_pose` (position, quaternion
+     wxyz) and native gripper value per arm, the same layout as the official dataset and WallX.
+     Uni-robot-agent's own state is the registered grasp site; the binding converts with
+     uni-robot-agent's existing `native_pose` / `grasp_pose` (`environment/kinematics.py`), and
+     the observed gripper is the applied native value (`gripper_applied_command`). Targets run
+     through the native pose solver (`PoseCommand(solver="native")` -> `plan_eef_step`, CuRobo
+     IK), the same command family RoboDojo uses for EE policies. At most 16 actions per chunk,
+     WallX's replanning period.
+   - Head-camera history (`environment/adapter.py`, `server.py`, `deployment.py`): one frame per
+     control step, last 17 kept, off unless the `robodojo_x5_ee` binding is chosen.
+   - Memory forwarding (`services/actor/backends/xpolicylab/kfmem.py`, `backend.py`,
+     `config.py`): uses XPolicyLab's own `KFMemClientState` (source hash-checked), sends the
+     memory fields through the `infer` CALL, and keeps the returned state. Memory is kept across
+     each uninterrupted run of model control and restarted (frame count back to 0) when frames
+     are missing, no step ran, or more than 16 steps passed since the previous request, i.e.
+     after the planner moved the arm itself. It never crosses episodes. The number of restarts
+     per episode should be reported with arm C results.
+   - Example service config: `examples/services/xpolicylab_wallx_x5_ee.toml` (one bridge per
+     episode, `memory_task_id` = native task name).
+
+Not changed: planner prompts, tools, step limits, scoring, the Direct-mode tools. Tests:
+`tests/fork/` in this repo (15 tests, no simulator), run in CI against the installed fork; the
+memory tests use XPolicyLab's real client-state class against a fake server that enforces the
+wall-x request rules.
+
+Differences from arm A that remain, by design or for lack of a better option:
+
+- Arm A runs WallX with `eval_batch: true` and 16 actions per 32-step chunk under RoboDojo's own
+  loop and IK; arm C runs one episode at a time, at most 16 actions per chunk, through
+  uni-robot-agent's native pose path (CuRobo with its joint-jump guard on by default).
+- In arm C the memory restarts whenever the planner takes over; in arm A it never restarts.
+- The model gets the planner's step instruction instead of the task instruction.
 
 ## (c) Where to hook the per-step recorder, and the target format
 
@@ -220,6 +276,12 @@ task's partial score / 100; the run score is 100 x the mean (`eval_env.py:952-98
 
 ## Other facts
 
+- uni-robot-agent appends per-task hint text to the planner prompt by default
+  (`--include-extra-task-requirements`; `resources/prompts/robodojo/instruction_supplements.json`,
+  revision 2026-10-28.1, one hint for 7 of the 8 Long-Horizon tasks, none for `make_kong`).
+  This conflicts with the no-task-specific-prompts rule and arm A gets no such hints.
+  `--no-include-extra-task-requirements` turns it off without a code change. Open decision.
+
 - The official planner-alone baseline (`XPL policy/GPT_6_Astra_Direct_EEF`) calls an
   OpenAI-compatible API with keys from `ARK_API_KEY`, default endpoint an internal company URL
   (`inspect/policy.py:143-276`), and appends task-specific recipes from `inspect/recipes/<task>.md`
@@ -237,10 +299,4 @@ task's partial score / 100; the run score is 100 x the mean (`eval_env.py:952-98
 
 ## Open items to check on the GPU machine
 
-1. WallX arm A on RoboDojo `ee67a146` runs and scores near the leaderboard.
-2. `scripts/check_claude_plan_login.py --live` passes (can run on a laptop, no GPU).
-3. Codex plan login inside URA with the chosen model and reasoning effort.
-4. End-effector frame for WallX in URA's pose binding.
-5. Official dataset: `action[k] == observation.state[k+1]`?
-6. Number of layout files per Long-Horizon task in Assets; demo vs eval scene overlap.
-7. GPU memory: simulator + WallX on 48 GB; time per episode per arm.
+The full list with pass/fail criteria is in `docs/day1_checklist.md`.

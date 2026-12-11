@@ -54,9 +54,12 @@ uv sync
 uv run pytest
 ```
 
-Changes to upstream code are kept as patch files in [patches/](patches/) and applied by
-`scripts/setup_uni_robot_agent.sh`. The only one so far lets the Claude planner use a plan
-login; it changes 2 lines and nothing about prompts, tools or limits.
+Arms B and C run on a small public fork of uni-robot-agent
+([IrvinSivya/uni-robot-agent](https://github.com/IrvinSivya/uni-robot-agent/tree/planner-study)).
+It lets the Claude planner use a plan login and connects WALL-OSS as the robot model; it does
+not change planner prompts, tools, limits or scoring. The exact diffs are in [patches/](patches/).
+`scripts/setup_uni_robot_agent.sh` installs the fork, checks it against those diffs, and
+`tests/fork/` tests it without a simulator.
 
 Running the simulator needs an RTX-class GPU with 48 GB, Isaac Sim 5.1 and the pinned upstream
 repos in [THIRD_PARTY.md](THIRD_PARTY.md). Step-by-step instructions will be added once the

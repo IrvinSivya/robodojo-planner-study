@@ -1,0 +1,657 @@
+From 7859dfbaec6b3dd4e001bdfd0777e43684e89a1d Mon Sep 17 00:00:00 2001
+From: IrvinSivya <122709176+IrvinSivya@users.noreply.github.com>
+Date: Thu, 10 Dec 2026 22:34:25 -0500
+Subject: [PATCH 2/2] Add a RoboDojo end-effector actor binding with keyframe
+ memory
+
+Connects actors that use RoboDojo's native end-effector layout, such as
+WALL-OSS through XPolicyLab, to Hybrid mode:
+
+- robodojo_x5_ee profile and binding: native EE poses and gripper,
+  converted at the binding boundary to the grasp site and executed with
+  the native pose solver; at most 16 actions per chunk.
+- The RoboDojo environment can record one head-camera frame per control
+  step and include the recent frames in captures (off by default).
+- The XPolicyLab bridge can forward the model's client-held keyframe
+  memory through the infer call, restarting it when actor control was
+  interrupted. Memory never crosses episodes.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+---
+ docs/services.md                              | 19 ++++
+ examples/services/xpolicylab_wallx_x5_ee.toml | 91 ++++++++++++++++++
+ .../integrations/robodojo/action_binding.py   | 92 ++++++++++++++++++-
+ .../integrations/robodojo/actor_profiles.py   | 44 ++++++++-
+ .../integrations/robodojo/deployment.py       |  3 +
+ .../robodojo/environment/adapter.py           | 40 +++++++-
+ .../robodojo/environment/server.py            |  5 +-
+ .../actor/backends/xpolicylab/backend.py      | 19 +++-
+ .../actor/backends/xpolicylab/client.py       |  5 +
+ .../actor/backends/xpolicylab/config.py       | 18 ++++
+ .../actor/backends/xpolicylab/kfmem.py        | 85 +++++++++++++++++
+ 11 files changed, 412 insertions(+), 9 deletions(-)
+ create mode 100644 examples/services/xpolicylab_wallx_x5_ee.toml
+ create mode 100644 uni_robot_agent/services/actor/backends/xpolicylab/kfmem.py
+
+diff --git a/docs/services.md b/docs/services.md
+index 0c0e451..61614e2 100644
+--- a/docs/services.md
++++ b/docs/services.md
+@@ -298,6 +298,7 @@ native dependencies. Copy and edit the appropriate TOML example:
+ - [`gr00t_arena_g1.toml`](../examples/services/gr00t_arena_g1.toml)
+ - [`navila_8b.toml`](../examples/services/navila_8b.toml)
+ - [`xpolicylab_x5.toml`](../examples/services/xpolicylab_x5.toml)
++- [`xpolicylab_wallx_x5_ee.toml`](../examples/services/xpolicylab_wallx_x5_ee.toml)
+ - [`sam3.toml`](../examples/services/sam3.toml)
+ 
+ From the repository root:
+@@ -608,3 +609,21 @@ Agent implementation lives in `uni_robot_agent/agents/`. See
+ Claude Messages route. Session owns endpoint and artifact lifetimes; each
+ agent supplies its protocol, upstream adapter, response binding and record
+ finalizer. Existing Responses adapters continue to receive Responses requests.
++
++### RoboDojo end-effector actors with keyframe memory (fork addition)
++
++`--action-model-binding robodojo_x5_ee` connects actors that use RoboDojo's native
++end-effector layout, such as WALL-OSS (XPolicyLab `policy/WallX`):
++
++- Observations and actions are 16 numbers per step: for each arm the native
++  `{arm}_ee_pose` (position, quaternion wxyz) and the native gripper value. The binding
++  converts poses to and from the registered grasp site and executes them with the native
++  pose solver. At most 16 actions run per chunk.
++- The RoboDojo environment then records one head-camera frame per control step
++  (`--head-history-frames 17`, set automatically), and captures carry the last 17 frames.
++- With `keyframe_memory = true`, the XPolicyLab bridge forwards WALL-OSS's client-held
++  memory state through the `infer` call. Memory is kept across uninterrupted actor control
++  and restarted when frames are missing or more than `memory_replan_steps` passed since the
++  previous request (for example after the planner moved the arm itself). It never crosses
++  episodes. `memory_task_id` must be the native task name.
++
+diff --git a/examples/services/xpolicylab_wallx_x5_ee.toml b/examples/services/xpolicylab_wallx_x5_ee.toml
+new file mode 100644
+index 0000000..3cddde5
+--- /dev/null
++++ b/examples/services/xpolicylab_wallx_x5_ee.toml
+@@ -0,0 +1,91 @@
++# WALL-OSS-1.0-lite (XPolicyLab policy/WallX) as the hybrid actor on RoboDojo X5.
++# Native end-effector actions, 32-step chunks of which the binding runs at most 16,
++# and client-held keyframe memory. Use with --action-model-binding robodojo_x5_ee.
++# Start one bridge per episode and set memory_task_id to the native task name.
++backend = "xpolicylab"
++upstream_url = "ws://127.0.0.1:19000"
++xpolicylab_root = "/absolute/path/to/XPolicyLab"
++upstream_revision = "6baccd57ff958570d0db1588370289ee36c8bb70"
++model = "wall-oss-1.0-lite-robodojo"
++model_config_name = "WallX deploy.yml at upstream_revision"
++# SHA-256 of checkpoint/model.safetensors; deployment-owned, not attested by the server.
++checkpoint_sha256 = "0000000000000000000000000000000000000000000000000000000000000000"
++language_conditioned = true
++fresh_observation_predictions = true
++exclusive_upstream = true
++request_timeout_s = 120
++keyframe_memory = true
++memory_task_id = "fill_pen_holder"
++memory_replan_steps = 16
++
++[camera_mapping]
++cam_head = "head"
++cam_left_wrist = "left_wrist"
++cam_right_wrist = "right_wrist"
++
++[observation_mapping]
++left_ee_pose = ["left_ee_x", "left_ee_y", "left_ee_z", "left_ee_qw", "left_ee_qx", "left_ee_qy", "left_ee_qz"]
++left_ee_joint_state = ["left_gripper"]
++right_ee_pose = ["right_ee_x", "right_ee_y", "right_ee_z", "right_ee_qw", "right_ee_qx", "right_ee_qy", "right_ee_qz"]
++right_ee_joint_state = ["right_gripper"]
++
++[action_mapping]
++left_ee_pose = ["left_ee_x", "left_ee_y", "left_ee_z", "left_ee_qw", "left_ee_qx", "left_ee_qy", "left_ee_qz"]
++left_ee_joint_state = ["left_gripper"]
++right_ee_pose = ["right_ee_x", "right_ee_y", "right_ee_z", "right_ee_qw", "right_ee_qx", "right_ee_qy", "right_ee_qz"]
++right_ee_joint_state = ["right_gripper"]
++
++[profile]
++name = "robodojo_x5_ee"
++cameras = ["head", "left_wrist", "right_wrist"]
++action_horizon = 32
++control_frequency_hz = 25
++image_convention = "RGB HWC; model preprocessing belongs to the upstream adapter"
++history = { head = { min_frames = 1, max_frames = 17, scope = "recent" } }
++observation_fields = [
++  { name = "left_ee_x", unit = "m", semantics = "position", frame = "robodojo_native_ee" },
++  { name = "left_ee_y", unit = "m", semantics = "position", frame = "robodojo_native_ee" },
++  { name = "left_ee_z", unit = "m", semantics = "position", frame = "robodojo_native_ee" },
++  { name = "left_ee_qw", unit = "unit_quaternion", semantics = "orientation_wxyz", frame = "robodojo_native_ee" },
++  { name = "left_ee_qx", unit = "unit_quaternion", semantics = "orientation_wxyz", frame = "robodojo_native_ee" },
++  { name = "left_ee_qy", unit = "unit_quaternion", semantics = "orientation_wxyz", frame = "robodojo_native_ee" },
++  { name = "left_ee_qz", unit = "unit_quaternion", semantics = "orientation_wxyz", frame = "robodojo_native_ee" },
++  { name = "left_gripper", unit = "normalized", semantics = "native_gripper_command" },
++  { name = "right_ee_x", unit = "m", semantics = "position", frame = "robodojo_native_ee" },
++  { name = "right_ee_y", unit = "m", semantics = "position", frame = "robodojo_native_ee" },
++  { name = "right_ee_z", unit = "m", semantics = "position", frame = "robodojo_native_ee" },
++  { name = "right_ee_qw", unit = "unit_quaternion", semantics = "orientation_wxyz", frame = "robodojo_native_ee" },
++  { name = "right_ee_qx", unit = "unit_quaternion", semantics = "orientation_wxyz", frame = "robodojo_native_ee" },
++  { name = "right_ee_qy", unit = "unit_quaternion", semantics = "orientation_wxyz", frame = "robodojo_native_ee" },
++  { name = "right_ee_qz", unit = "unit_quaternion", semantics = "orientation_wxyz", frame = "robodojo_native_ee" },
++  { name = "right_gripper", unit = "normalized", semantics = "native_gripper_command" },
++]
++action_fields = [
++  { name = "left_ee_x", unit = "m", semantics = "position", frame = "robodojo_native_ee" },
++  { name = "left_ee_y", unit = "m", semantics = "position", frame = "robodojo_native_ee" },
++  { name = "left_ee_z", unit = "m", semantics = "position", frame = "robodojo_native_ee" },
++  { name = "left_ee_qw", unit = "unit_quaternion", semantics = "orientation_wxyz", frame = "robodojo_native_ee" },
++  { name = "left_ee_qx", unit = "unit_quaternion", semantics = "orientation_wxyz", frame = "robodojo_native_ee" },
++  { name = "left_ee_qy", unit = "unit_quaternion", semantics = "orientation_wxyz", frame = "robodojo_native_ee" },
++  { name = "left_ee_qz", unit = "unit_quaternion", semantics = "orientation_wxyz", frame = "robodojo_native_ee" },
++  { name = "left_gripper", unit = "normalized", semantics = "native_gripper_command" },
++  { name = "right_ee_x", unit = "m", semantics = "position", frame = "robodojo_native_ee" },
++  { name = "right_ee_y", unit = "m", semantics = "position", frame = "robodojo_native_ee" },
++  { name = "right_ee_z", unit = "m", semantics = "position", frame = "robodojo_native_ee" },
++  { name = "right_ee_qw", unit = "unit_quaternion", semantics = "orientation_wxyz", frame = "robodojo_native_ee" },
++  { name = "right_ee_qx", unit = "unit_quaternion", semantics = "orientation_wxyz", frame = "robodojo_native_ee" },
++  { name = "right_ee_qy", unit = "unit_quaternion", semantics = "orientation_wxyz", frame = "robodojo_native_ee" },
++  { name = "right_ee_qz", unit = "unit_quaternion", semantics = "orientation_wxyz", frame = "robodojo_native_ee" },
++  { name = "right_gripper", unit = "normalized", semantics = "native_gripper_command" },
++]
++
++[http]
++host = "127.0.0.1"
++port = 8601
++
++[batching]
++max_batch_size = 1
++max_queue_size = 8
++
++[sessions]
++max_sessions = 1
+diff --git a/uni_robot_agent/integrations/robodojo/action_binding.py b/uni_robot_agent/integrations/robodojo/action_binding.py
+index f93fd67..bacaa4f 100644
+--- a/uni_robot_agent/integrations/robodojo/action_binding.py
++++ b/uni_robot_agent/integrations/robodojo/action_binding.py
+@@ -1,10 +1,16 @@
+ """RoboDojo semantic policy over reusable hybrid arm capabilities."""
++import numpy as np
++from PIL import Image
++
++from uni_robot_agent.services.actor.contracts import HistoryFrame, NumericChunk
++from uni_robot_agent.services.actor.images import encode_image
++from uni_robot_agent.services.environment.contracts import PoseCommand
+ from uni_robot_agent.tools.hybrid.adapters.arm_gripper import (
+     ArmActionLayout,
+     ArmGripperBinding,
+ )
+ 
+-from .actor_profiles import profile_for, validate_x5_joint_profile
++from .actor_profiles import X5_EE_HISTORY_FRAMES, profile_for, validate_x5_ee_profile, validate_x5_joint_profile
+ 
+ X5_JOINT_NAMES = tuple(f"joint{index}" for index in range(1, 7))
+ 
+@@ -43,5 +49,89 @@ class ActionBinding(ArmGripperBinding):
+             camera_map=cameras, clip_grippers=legacy)
+ 
+ 
++class X5EEBinding(ArmGripperBinding):
++    """Native RoboDojo end-effector actors (WALL-OSS layout) with head-camera history.
++
++    The actor sees and predicts RoboDojo's own `{arm}_ee_pose` frame. Poses are converted
++    to the registered grasp site only at this boundary and executed through the native
++    end-effector path (solver "native"), the same command family RoboDojo uses for EE
++    policies. At most 16 actions run per chunk, the replanning period the model was
++    evaluated with, so its within-episode memory sees every executed frame.
++    """
++
++    REPLAN_STEPS = 16
++
++    def __init__(self, args, description, actor_info):
++        environment = description.environment
++        if (description.integration != "robodojo" or tuple(arm.name for arm in environment.arms) != ("left", "right")
++                or environment.control_frequency_hz != 25):
++            raise ValueError("RoboDojo binding requires the dual X5 environment at 25 Hz")
++        for arm in environment.arms:
++            if arm.control_frame != "x5_grasp_site" or arm.control is None or "pose" not in arm.control.commands:
++                raise ValueError("RoboDojo must publish grasp-site pose control")
++        history = environment.metadata.get("camera_history", {}).get("head", {})
++        if history.get("period_ticks") != 1 or history.get("max_frames", 0) < X5_EE_HISTORY_FRAMES:
++            raise ValueError("robodojo_x5_ee needs per-step head history; start the environment with "
++                             f"--head-history-frames {X5_EE_HISTORY_FRAMES}")
++        validate_x5_ee_profile(actor_info.profile)
++        layout = {arm: ArmActionLayout(position=tuple(f"{arm}_ee_{a}" for a in "xyz"),
++                                     quaternion=tuple(f"{arm}_ee_q{a}" for a in "wxyz"),
++                                     gripper=f"{arm}_gripper") for arm in ("left", "right")}
++        super().__init__(name="robodojo_x5_ee", description=description, actor_info=actor_info,
++            action_layout=layout, observation_encoder=encode_native_ee_state,
++            action_kind="cartesian_absolute", clip_grippers=True,
++            default_actions=self.REPLAN_STEPS, max_actions=self.REPLAN_STEPS, default_max_chunks=6)
++
++    def encode_observation(self, inputs, instruction):
++        observation = super().encode_observation(inputs, instruction)
++        frames = []
++        for sample in inputs.history.get("head", [])[-X5_EE_HISTORY_FRAMES:]:
++            with Image.open(sample.path) as image:
++                frames.append(HistoryFrame(frame_id=sample.frame_id, captured_at=sample.captured_at,
++                    simulation_time_s=sample.simulation_time_s, state_version=sample.state_version,
++                    image=encode_image(np.asarray(image.convert("RGB")))))
++        return observation.model_copy(update={"history": {"head": frames}})
++
++    def decode_prediction(self, prediction, manifest, images, scope):
++        if not isinstance(prediction, NumericChunk):
++            raise ValueError("This binding requires numeric actor predictions")
++        native = np.asarray(prediction.actions, dtype=float)
++        if native.shape != (self.action_horizon, len(self.indices)) or not np.isfinite(native).all():
++            raise ValueError("Actor returned an invalid action matrix")
++        from .environment.kinematics import grasp_pose
++
++        converted = native.copy()
++        for row in converted:
++            for arm, layout in self.layout.items():
++                columns = [self.indices[name] for name in (*layout.position, *layout.quaternion)]
++                site = grasp_pose(row[columns])
++                row[columns] = [*site["position"], *site["quaternion_wxyz"]]
++        proposal = super().decode_prediction(NumericChunk(actions=converted.tolist()), manifest, images, scope)
++        proposal.metadata["native_ee_actions"] = native.tolist()
++        return proposal
++
++    def _compile(self, row, state):
++        command = super()._compile(row, state)
++        if isinstance(command, PoseCommand):
++            # RoboDojo's native EE path (CuRobo IK), not the bounded local DLS used for edits.
++            return PoseCommand(arms=command.arms, solver="native")
++        return command
++
++
++def encode_native_ee_state(state):
++    """Grasp-site control pose back to RoboDojo's native EE pose, plus the applied gripper."""
++    from .environment.kinematics import native_pose
++
++    values = []
++    for arm in ("left", "right"):
++        current = state["arms"][arm]
++        pose = current["control_pose"]
++        values.extend(native_pose(pose["position"], pose["quaternion"]).tolist())
++        values.append(float(current["metadata"]["gripper_applied_command"]))
++    return values
++
++
+ def create_binding(name, args, description, actor_info):
++    if name == "robodojo_x5_ee":
++        return X5EEBinding(args, description, actor_info)
+     return ActionBinding(args, description, actor_info, name=name)
+diff --git a/uni_robot_agent/integrations/robodojo/actor_profiles.py b/uni_robot_agent/integrations/robodojo/actor_profiles.py
+index aeed538..f7bfc8d 100644
+--- a/uni_robot_agent/integrations/robodojo/actor_profiles.py
++++ b/uni_robot_agent/integrations/robodojo/actor_profiles.py
+@@ -1,6 +1,6 @@
+ """Explicit model-independent profiles for supported observation/control semantics."""
+ 
+-from uni_robot_agent.services.actor.contracts import ActorField, ActorProfile
++from uni_robot_agent.services.actor.contracts import ActorField, ActorProfile, HistoryRequirement
+ 
+ X5_CAMERAS = ("head", "left_wrist", "right_wrist")
+ X5_FIELDS = tuple(
+@@ -56,3 +56,45 @@ def profile_for(name: str) -> ActorProfile:
+             image_convention="RGB HWC; pinned runtime resizes with padding to 224 and converts to CHW",
+         )
+     raise ValueError(f"Unknown Pi0.5 profile: {name}")
++
++
++# End-effector profile for actors trained on RoboDojo's native EE layout (e.g. WALL-OSS).
++X5_EE_HORIZON = 32
++X5_EE_HISTORY_FRAMES = 17  # current frame + one replan window of 16 executed steps
++
++
++def x5_ee_fields() -> list[ActorField]:
++    """Native RoboDojo EE pose per arm: position (m), quaternion wxyz, applied gripper 0-1.
++
++    The pose is RoboDojo's own end-effector frame (`{arm}_ee_pose` in native observations
++    and EE actions), not uni-robot-agent's registered grasp site.
++    """
++    fields = []
++    for arm in ("left", "right"):
++        fields.extend(ActorField(name=f"{arm}_ee_{axis}", unit="m", semantics="position",
++                                 frame="robodojo_native_ee") for axis in ("x", "y", "z"))
++        fields.extend(ActorField(name=f"{arm}_ee_q{part}", unit="unit_quaternion",
++                                 semantics="orientation_wxyz", frame="robodojo_native_ee")
++                      for part in ("w", "x", "y", "z"))
++        fields.append(ActorField(name=f"{arm}_gripper", unit="normalized",
++                                 semantics="native_gripper_command"))
++    return fields
++
++
++def x5_ee_profile(cameras: list[str] | None = None, horizon: int = X5_EE_HORIZON) -> ActorProfile:
++    """Absolute native EE targets at 25 Hz with dense head-camera history for actor memory."""
++    cameras = list(X5_CAMERAS) if cameras is None else cameras
++    if not cameras or not set(cameras) <= set(X5_CAMERAS) or "head" not in cameras:
++        raise ValueError("X5 EE actor cameras must include head and use head, left_wrist or right_wrist")
++    return ActorProfile(
++        name="robodojo_x5_ee", cameras=cameras,
++        observation_fields=x5_ee_fields(), action_fields=x5_ee_fields(),
++        action_horizon=horizon, control_frequency_hz=25,
++        image_convention="RGB HWC; model preprocessing belongs to the upstream adapter",
++        history={"head": HistoryRequirement(min_frames=1, max_frames=X5_EE_HISTORY_FRAMES, scope="recent")},
++    )
++
++
++def validate_x5_ee_profile(profile: ActorProfile) -> None:
++    if profile != x5_ee_profile(profile.cameras, profile.action_horizon):
++        raise ValueError("Actor must declare the complete robodojo_x5_ee profile")
+diff --git a/uni_robot_agent/integrations/robodojo/deployment.py b/uni_robot_agent/integrations/robodojo/deployment.py
+index 151e495..48054a9 100644
+--- a/uni_robot_agent/integrations/robodojo/deployment.py
++++ b/uni_robot_agent/integrations/robodojo/deployment.py
+@@ -129,6 +129,9 @@ def plan(args, runtime, output, run_id):
+         command.append('--no-depth')
+     if getattr(args, 'camera_calibration', None) is False:
+         command.append('--no-camera-calibration')
++    if getattr(args, 'action_model_binding', None) == 'robodojo_x5_ee':
++        # The end-effector actor keeps memory and needs every executed head frame.
++        command.extend(['--head-history-frames', '17'])
+     connect_host = '127.0.0.1' if args.host == '0.0.0.0' else args.host
+     return LaunchPlan(tuple(command), f'http://{connect_host}:{port}',
+                       {'integration': 'robodojo', 'episode_id': run_id, 'task': task,
+diff --git a/uni_robot_agent/integrations/robodojo/environment/adapter.py b/uni_robot_agent/integrations/robodojo/environment/adapter.py
+index 7a8e325..0640585 100644
+--- a/uni_robot_agent/integrations/robodojo/environment/adapter.py
++++ b/uni_robot_agent/integrations/robodojo/environment/adapter.py
+@@ -5,6 +5,7 @@ from __future__ import annotations
+ import hashlib
+ import math
+ import time
++from collections import deque
+ from pathlib import Path
+ from typing import Any
+ 
+@@ -45,7 +46,7 @@ from uni_robot_agent.services.environment.contracts import (
+     RequestRejected,
+     StepReceipt,
+ )
+-from uni_robot_agent.services.environment.snapshots import CameraFrame, CapturedObservation
++from uni_robot_agent.services.environment.snapshots import CameraFrame, CapturedHistoryFrame, CapturedObservation
+ 
+ 
+ def _quaternion_distance(left, right) -> float:
+@@ -66,7 +67,7 @@ class Adapter:
+ 
+     def __init__(self, env, output, layout, layout_sha256, *, episode_id="episode", slot=0,
+                  ik_joint_delta_guard=True, depth_enabled=True, calibration_enabled=True,
+-                 native_call=native_call, solver_factory=None):
++                 native_call=native_call, solver_factory=None, head_history_frames=0):
+         if depth_enabled and not calibration_enabled:
+             raise ValueError("Disabling camera calibration requires depth_enabled=False")
+         self._native_call, self._solver_factory = native_call, solver_factory
+@@ -105,6 +106,14 @@ class Adapter:
+                       "layout_sha256": layout_sha256, "physics_per_tick": self.physics_per_tick,
+                       "workspace_bounds": [[-1., -.8, .5], [1., .8, 1.3]]},
+         )
++        # Optional head-camera frames, one per 25 Hz control step, for actors that keep
++        # their own within-episode memory (robodojo_x5_ee). Off by default.
++        if head_history_frames < 0:
++            raise ValueError("head_history_frames must be nonnegative")
++        self.head_history = deque(maxlen=head_history_frames) if head_history_frames else None
++        if self.head_history is not None:
++            self.description.metadata["camera_history"] = {"head": {
++                "max_frames": head_history_frames, "period_ticks": 1, "frame": "after each control step"}}
+         self.fk = None
+         self.gripper_commands: dict[str, float] = {}
+         self.ik_solvers = {}
+@@ -134,7 +143,9 @@ class Adapter:
+         self.fk = DualKinematics(self.env, slot=self.slot)
+         self.fk.check()
+         self._initialize_robot_geometry()
+-        native = self.env.get_obs()["state"]
++        raw = self.env.get_obs()
++        native = raw["state"]
++        self._record_head(raw)
+         self.gripper_commands = {name: float(native[f"{name}_ee_joint_state"][0]) for name in self.robots}
+         from .ik.curobo import acquire_solvers
+         self.ik_solvers = self._native_call(self.env, self._solver_factory or acquire_solvers)
+@@ -277,7 +288,23 @@ class Adapter:
+         # Commit only after native execution: queued and rejected requests have no effect.
+         # Native slew limiting reports an intermediate target, not the intent to retain.
+         self.gripper_commands = {name: float(command["gripper"]) for name, command in commands.items()}
+-        self.env.get_obs_batch(env_idx_list=[self.slot], last_frame=True)
++        raw = self.env.get_obs_batch(env_idx_list=[self.slot], last_frame=True)
++        self._record_head(raw[0] if isinstance(raw, (list, tuple)) else raw)
++
++    def _record_head(self, raw):
++        if self.head_history is None:
++            return
++        vision = raw.get("vision", {}) if isinstance(raw, dict) else {}
++        source = next((alias for alias in CAMERA_ALIASES["head"] if alias in vision), None)
++        if source is None:
++            raise RequestRejected("Head camera history requires the head camera")
++        rgb = np.asarray(vision[source]["color"], dtype=np.uint8)[..., :3].copy()
++        step = self.steps
++        if self.head_history and self.head_history[-1].state_version == step:
++            self.head_history.pop()  # the same tick observed twice keeps its latest render
++        self.head_history.append(CapturedHistoryFrame(
++            f"{self.episode_id}:head:{step}", time.time(), step / 25, step,
++            CameraFrame(rgb, calibration={"status": "disabled", "reason": "history frame"})))
+ 
+     def _recovery(self, arm):
+         from .ik.recovery import Recovery
+@@ -399,9 +426,12 @@ class Adapter:
+                                if self.calibration_enabled else "Camera calibration is disabled for this episode")})
+         state = self.read_state()
+         truncated = self.ended and self.steps >= int(self.env.step_lim) and not self.env.success[self.slot]
++        history = {}
++        if self.head_history and "head" in frames:
++            history["head"] = tuple(self.head_history)
+         return CapturedObservation(
+             self.episode_id, state.state_version, time.time(), state.model_dump(mode="json"), frames,
+-            terminated=bool(self.ended and not truncated), truncated=bool(truncated),
++            terminated=bool(self.ended and not truncated), truncated=bool(truncated), history=history,
+         ).freeze()
+ 
+     def outcome(self):
+diff --git a/uni_robot_agent/integrations/robodojo/environment/server.py b/uni_robot_agent/integrations/robodojo/environment/server.py
+index dd78646..1deff91 100644
+--- a/uni_robot_agent/integrations/robodojo/environment/server.py
++++ b/uni_robot_agent/integrations/robodojo/environment/server.py
+@@ -147,6 +147,8 @@ def main(argv=None, *, integration="robodojo", runtime=native_compat):
+                         help="Capture calibrated RGB only; never acquire depth images")
+     parser.add_argument("--no-camera-calibration", action="store_true",
+                         help="With --no-depth, capture RGB without camera intrinsics or extrinsics")
++    parser.add_argument("--head-history-frames", type=int, default=0,
++                        help="Keep the last N head-camera frames (one per control step) in captures")
+     args = parser.parse_args(argv)
+     if args.no_camera_calibration and not args.no_depth:
+         parser.error("--no-camera-calibration requires --no-depth")
+@@ -186,7 +188,8 @@ def main(argv=None, *, integration="robodojo", runtime=native_compat):
+         native = runtime.create_native(args.task, app, args.output_dir, root=native_root)
+         adapter = runtime.create_adapter(native, args.output_dir, args.layout, args.layout_sha256,
+                           episode_id=args.run_id, ik_joint_delta_guard=args.ik_joint_delta_guard, depth_enabled=not args.no_depth,
+-                          calibration_enabled=not args.no_camera_calibration)
++                          calibration_enabled=not args.no_camera_calibration,
++                          head_history_frames=args.head_history_frames)
+         _serve(adapter, args, app, integration=integration)
+     except BaseException:
+         (args.output_dir / "server_error.txt").write_text(traceback.format_exc())
+diff --git a/uni_robot_agent/services/actor/backends/xpolicylab/backend.py b/uni_robot_agent/services/actor/backends/xpolicylab/backend.py
+index 1043c99..75881d2 100644
+--- a/uni_robot_agent/services/actor/backends/xpolicylab/backend.py
++++ b/uni_robot_agent/services/actor/backends/xpolicylab/backend.py
+@@ -9,6 +9,7 @@ from uni_robot_agent.services.errors import ServiceError
+ 
+ from .client import XPolicyLabClient
+ from .config import XPolicyLabConfig
++from .kfmem import MemorySession, load_state_type
+ from .mapping import action_matrix, observation_payload
+ 
+ 
+@@ -43,6 +44,16 @@ class XPolicyLabBackend:
+                 if client is not None:
+                     client.close()
+                 raise
++            if self.config.keyframe_memory:
++                try:
++                    client.memory = MemorySession(
++                        client, load_state_type(self.config.xpolicylab_root),
++                        task_id=self.config.memory_task_id, camera=self.config.memory_camera,
++                        replan_steps=self.config.memory_replan_steps, context_key=f"ura-{client.trial_id[:16]}")
++                except Exception:
++                    self._failed = True
++                    client.close()
++                    raise
+             self._active = client
+             return client
+ 
+@@ -55,7 +66,13 @@ class XPolicyLabBackend:
+                 return [RuntimeError("XPolicyLab session is not available")]
+             try:
+                 observation = observation_payload(work.observation, self.config)
+-                actions = self._active.infer(observation)
++                memory = getattr(self._active, "memory", None)
++                if memory is None:
++                    actions = self._active.infer(observation)
++                else:
++                    # INFER would call update_obs/get_action and drop the memory state.
++                    request = memory.prepare(work.observation, observation)
++                    actions = memory.accept(self._active.call("infer", request))
+                 return [NumericChunk(actions=action_matrix(actions, self.config))]
+             except Exception as error:  # noqa: BLE001 - report upstream failures through actor receipts.
+                 # No replay after an ambiguous inference or invalid action result.
+diff --git a/uni_robot_agent/services/actor/backends/xpolicylab/client.py b/uni_robot_agent/services/actor/backends/xpolicylab/client.py
+index 34e5d71..93fb3f8 100644
+--- a/uni_robot_agent/services/actor/backends/xpolicylab/client.py
++++ b/uni_robot_agent/services/actor/backends/xpolicylab/client.py
+@@ -65,6 +65,11 @@ class XPolicyLabClient:
+     def reset(self):
+         self.client.call("reset")
+ 
++    def call(self, func_name, obs=None):
++        """Generic model method; used for actors whose results carry more than actions."""
++        result = self.client.call(func_name=func_name, obs=obs) if obs is not None else self.client.call(func_name)
++        return result
++
+     def infer(self, observation: dict):
+         # One INFER holds the upstream model lock across update_obs/get_action.
+         reply = self.client._run(self.client._client.infer(
+diff --git a/uni_robot_agent/services/actor/backends/xpolicylab/config.py b/uni_robot_agent/services/actor/backends/xpolicylab/config.py
+index c1b9c6b..24843bd 100644
+--- a/uni_robot_agent/services/actor/backends/xpolicylab/config.py
++++ b/uni_robot_agent/services/actor/backends/xpolicylab/config.py
+@@ -29,6 +29,11 @@ class XPolicyLabConfig(BaseModel):
+     fresh_observation_predictions: Literal[True]
+     exclusive_upstream: Literal[True]
+     request_timeout_s: float = Field(default=120, gt=0, le=300)
++    # Client-held keyframe memory (WALL-OSS). The task id selects the checkpoint's
++    # per-task memory settings; it is the native task name, as in RoboDojo evaluation.
++    keyframe_memory: bool = False
++    memory_task_id: str | None = None
++    memory_replan_steps: int = Field(default=16, gt=0, le=48)
+ 
+     @model_validator(mode="after")
+     def validate_deployment(self):
+@@ -48,8 +53,21 @@ class XPolicyLabConfig(BaseModel):
+                 raise ValueError("Wire mappings require nonempty keys and field groups")
+             if len(set(names)) != len(names) or set(names) != {field.name for field in fields}:
+                 raise ValueError("Wire mapping must cover each profile field exactly once")
++        if self.keyframe_memory:
++            if not self.memory_task_id:
++                raise ValueError("Keyframe memory requires memory_task_id")
++            if len(self.profile.history) != 1 or self.memory_camera_slot is None:
++                raise ValueError("Keyframe memory requires one history camera mapped to a wire slot")
+         return self
+ 
++    @property
++    def memory_camera(self):
++        return next(iter(self.profile.history), None)
++
++    @property
++    def memory_camera_slot(self):
++        return next((slot for slot, camera in self.camera_mapping.items() if camera == self.memory_camera), None)
++
+     def identity(self) -> dict:
+         """Record semantic deployment identity, excluding local paths and addresses."""
+         return self.model_dump(mode="json", exclude={
+diff --git a/uni_robot_agent/services/actor/backends/xpolicylab/kfmem.py b/uni_robot_agent/services/actor/backends/xpolicylab/kfmem.py
+new file mode 100644
+index 0000000..8430712
+--- /dev/null
++++ b/uni_robot_agent/services/actor/backends/xpolicylab/kfmem.py
+@@ -0,0 +1,85 @@
++"""Client-held keyframe memory for WALL-OSS checkpoints served by XPolicyLab.
++
++WALL-OSS keeps its within-episode memory on the client: every request carries the memory
++state and the head-camera frames executed since the previous request, and the reply carries
++the updated state back (XPolicyLab policy/WallX/deploy.py and memory_client.py at
++XPOLICYLAB_REVISION). The model server rejects a request whose frame advanced by more than
++one replanning period since the previous one.
++
++Under a planner, the robot model does not control every step: the planner may move the arm
++with its own tools between actor calls. Memory is therefore kept across each uninterrupted
++run of actor control and restarted, with the frame count starting again at 0, whenever the
++frames since the previous request are not all available or exceed one replanning period.
++Memory never crosses episodes: each actor session starts with a reset.
++"""
++
++from __future__ import annotations
++
++import hashlib
++import importlib.util
++from pathlib import Path
++
++import numpy as np
++
++from uni_robot_agent.services.actor.images import decode_image
++
++MEMORY_CLIENT = "policy/WallX/memory_client.py"
++MEMORY_CLIENT_SHA256 = "faa55f3b644f86289b32055fa5b67d24b6eea9d83de990e659ead54ec9c3da5b"
++STATE_KEY, HISTORY_KEY, RESPONSE_KEY = "kfmem_client_state_v1", "kfmem_history", "kfmem_state"
++
++
++def load_state_type(root: Path):
++    """Load the reviewed upstream client-state class without importing model code."""
++    path = Path(root).expanduser().resolve() / MEMORY_CLIENT
++    if not path.is_file() or hashlib.sha256(path.read_bytes()).hexdigest() != MEMORY_CLIENT_SHA256:
++        raise ValueError(f"XPolicyLab memory client source mismatch: {MEMORY_CLIENT}")
++    spec = importlib.util.spec_from_file_location("_xpolicylab_wallx_memory_client", path)
++    module = importlib.util.module_from_spec(spec)
++    spec.loader.exec_module(module)
++    return module.KFMemClientState
++
++
++class MemorySession:
++    def __init__(self, client, state_type, *, task_id: str, camera: str, replan_steps: int, context_key: str):
++        self.client, self.state_type = client, state_type
++        self.task_id, self.camera, self.replan = task_id, camera, replan_steps
++        self.context_key = context_key
++        self.state = None
++        self.origin = self.last_native = None
++        self.restarts = 0
++
++    def _restart(self, now: int, image: np.ndarray) -> None:
++        state = self.state_type(self.context_key)
++        state.reset(self.client.call("reset"))
++        state.record_frame(0, image)
++        self.state, self.origin, self.last_native = state, now, None
++        self.restarts += 1
++
++    def prepare(self, observation, payload: dict) -> dict:
++        """Add the memory fields to one XPolicyLab observation payload."""
++        history = observation.history.get(self.camera, [])
++        frames = {frame.state_version: frame for frame in history}
++        if not frames:
++            raise ValueError("Keyframe memory needs head-camera history")
++        now = max(frames)
++        previous = self.last_native
++        contiguous = (
++            self.state is not None and previous is not None and 0 < now - previous <= self.replan
++            and all(step in frames for step in range(previous + 1, now + 1))
++        )
++        if not contiguous:
++            self._restart(now, decode_image(frames[now].image))
++        else:
++            for step in range(previous + 1, now + 1):
++                self.state.record_frame(step - self.origin, decode_image(frames[step].image))
++        local = now - self.origin
++        self._pending = local
++        return {**payload, "task_id": self.task_id, "sim_frame": local,
++                STATE_KEY: self.state.request_state(local), HISTORY_KEY: self.state.history(local)}
++
++    def accept(self, result) -> list:
++        if not isinstance(result, dict) or not isinstance(result.get(RESPONSE_KEY), dict):
++            raise ValueError("WALL-OSS must return actions with its updated memory state")
++        self.state.accept_result(result[RESPONSE_KEY])
++        self.last_native = self.origin + self._pending
++        return result["actions"]

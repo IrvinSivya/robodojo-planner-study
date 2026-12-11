@@ -1,11 +1,16 @@
-"""Keep upstream patches as small as we say they are (patches/README.md)."""
+"""Keep the uni-robot-agent fork changes as small and as scoped as patches/README.md says."""
 
 from pathlib import Path
 
-PATCH = Path(__file__).parents[1] / "patches/uni-robot-agent/0001-keep-claude-plan-login.patch"
+PATCHES = Path(__file__).parents[1] / "patches/uni-robot-agent"
 
 
-def changed_lines(text: str) -> list[str]:
+def diff_part(name: str) -> str:
+    text = next(PATCHES.glob(name)).read_text()
+    return text[text.index("diff --git") :]
+
+
+def changed(text: str) -> list[str]:
     return [
         line
         for line in text.splitlines()
@@ -13,21 +18,35 @@ def changed_lines(text: str) -> list[str]:
     ]
 
 
+def files(text: str) -> list[str]:
+    return [line.split(" b/")[-1] for line in text.splitlines() if line.startswith("diff --git")]
+
+
+def test_there_are_exactly_two_patches():
+    assert len(list(PATCHES.glob("*.patch"))) == 2
+
+
 def test_login_patch_touches_only_the_oauth_lines():
-    text = PATCH.read_text()
-    files = [line for line in text.splitlines() if line.startswith("diff --git")]
-    assert files == [
-        "diff --git a/uni_robot_agent/agents/claude_code/agent.py "
-        "b/uni_robot_agent/agents/claude_code/agent.py"
-    ]
-    lines = changed_lines(text)
-    assert len(lines) <= 6
-    removed = [line for line in lines if line.startswith("-")]
-    added = [line[1:].strip() for line in lines if line.startswith("+")]
-    assert len(removed) == 2
-    for line in added:
+    text = diff_part("0001-*.patch")
+    assert files(text) == ["uni_robot_agent/agents/claude_code/agent.py"]
+    lines = changed(text)
+    assert len([line for line in lines if line.startswith("-")]) == 2
+    for line in (x[1:].strip() for x in lines if x.startswith("+")):
         assert (
             line.startswith("#")
             or "CLAUDE_CODE_OAUTH_TOKEN" in line
             or line == '"CLAUDE_CODE_USE_FOUNDRY": "0",'
         ), line
+
+
+def test_ee_patch_stays_out_of_planner_prompts_tools_and_scoring():
+    touched = files(diff_part("0002-*.patch"))
+    allowed = (
+        "uni_robot_agent/integrations/robodojo/",
+        "uni_robot_agent/services/actor/backends/xpolicylab/",
+        "examples/services/",
+        "docs/services.md",
+    )
+    assert touched and all(path.startswith(allowed) for path in touched), touched
+    forbidden = ("prompt", "resources/", "tools/", "agents/", "reward", "context/")
+    assert not any(word in path for path in touched for word in forbidden), touched

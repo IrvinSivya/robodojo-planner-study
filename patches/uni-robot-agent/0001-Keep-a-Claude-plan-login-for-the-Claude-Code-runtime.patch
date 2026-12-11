@@ -1,3 +1,17 @@
+From a04d81b816529cad3994b4238ed6391d22fb2cdb Mon Sep 17 00:00:00 2001
+From: IrvinSivya <122709176+IrvinSivya@users.noreply.github.com>
+Date: Thu, 10 Dec 2026 22:30:11 -0500
+Subject: [PATCH 1/2] Keep a Claude plan login for the Claude Code runtime
+
+The runtime set CLAUDE_CODE_OAUTH_TOKEN to an empty string, so a token
+from `claude setup-token` never reached Claude Code. Pass it through
+when no API key is configured; clear it when one is, as before.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+---
+ uni_robot_agent/agents/claude_code/agent.py | 6 ++++--
+ 1 file changed, 4 insertions(+), 2 deletions(-)
+
 diff --git a/uni_robot_agent/agents/claude_code/agent.py b/uni_robot_agent/agents/claude_code/agent.py
 index a233be3..046ec70 100644
 --- a/uni_robot_agent/agents/claude_code/agent.py

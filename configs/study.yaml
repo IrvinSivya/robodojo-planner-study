@@ -21,9 +21,11 @@ layouts_per_task: 10
 upstream:
   robodojo: ee67a1468510da7624a089164402359f2afc72c8
   xpolicylab: 6baccd57ff958570d0db1588370289ee36c8bb70
-  # Amendment A2: harness fork, branch planner-study. Commit pinned once pushed.
+  # Amendment A2: harness fork, branch planner-study.
   uni_robot_agent_fork: https://github.com/IrvinSivya/uni-robot-agent
+  uni_robot_agent_fork_commit: 7859dfbaec6b3dd4e001bdfd0777e43684e89a1d
   uni_robot_agent_base: 5e97206af530228bfcb5678a59800fefe3f4a55c
+  wallx_robodojo_binding: robodojo_x5_ee
   robot_model: x-square-robot/wall-oss-1.0-lite-robodojo@9b20e7051e60d9a9cf9da085a93874ea5f55f9e0
 
 # Amendment A3: phase 2 training runs (same steps, same hyperparameters).
