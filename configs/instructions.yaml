@@ -1,0 +1,12 @@
+# Task instruction every arm receives (amendment A5): RoboDojo's native instruction at commit
+# ee67a1468510da7624a089164402359f2afc72c8, from gen_instruction() in
+# task/RoboDojo/tasks/<task>.py (one fixed template per task). The longer official Detail
+# Description was added to RoboDojo later (commit 771a3ca, 2026-11-15) and is not used.
+fill_pen_holder: "Hold the pen holder with one hand, place all pens into it with the other hand, then put it back down."
+classify_objects: "Sort the objects by category into the three baskets."
+put_bottles_into_dustbin: "Pick up the bottles and throw them into the dustbin, using handover when needed."
+play_tic_tac_toe: "Play tic-tac-toe as the first player and fill the board with the opponent."
+fill_egg_holder: "Place the four eggs from the basket into the egg holder, then close the lid."
+organize_table: "Place the mouse on the mouse pad, push the keyboard into the frame, put the figurine on the stand, place the alarm clock on the drawer, then open the drawer and put all remaining miscellaneous items inside."
+make_kong: "Wait for the opponent to discard a tile, then declare a kong with the matching tiles."
+play_stacking_toy: "Place all stacking toy pieces onto the correct pegs."

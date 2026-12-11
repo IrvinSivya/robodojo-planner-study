@@ -1,0 +1,34 @@
+# Packaged skills the planner can read (amendment A5). uni-robot-agent fork commit
+# 7859dfbaec6b3dd4e001bdfd0777e43684e89a1d, resources/skills/{general,robodojo}/.
+# Read-only during runs (--no-skill-writing). tests/fork checks the installed files match.
+fork_commit: 7859dfbaec6b3dd4e001bdfd0777e43684e89a1d
+files:
+  general/SKILL.md: 8691076230d7975c5ece87a4aca4e9ac26198ceb68916e3426a2ce861a28e5db
+  general/gripper/contact-effect/SKILL.md: 2bbe8428abd12bc09d9c0a8b64c70ac8305764341b1709b28c126f44036e51e9
+  general/gripper/contact-effect/references/exact-count-cycles.md: ea21ae14f6503a58750f6f70125b517de6c15e39458c315c1c89f82561f1a888
+  general/gripper/contents-transfer/SKILL.md: 7afba024e4945fce46f33abf300019f7e61f5acbb25d724ac14b3b8b44089989
+  general/gripper/deformable-material/SKILL.md: 9ea8f9a431176266b2838e1640ccd2b50cc1de13d0d24c7e6b9afef6059f4433
+  general/gripper/grasp-geometry/SKILL.md: 53c02385f7bf2a2e4b4b9f5adff31119377c5aa90e70c36d1f050d3abd787e95
+  general/gripper/grasp-geometry/references/contact-calculation.md: b28fb2c9df83219d953779a47d51c015cbd07590331e628a38806af38e14ed9b
+  general/gripper/grasp-geometry/references/shape-based-grasping.md: 6ee974d9f2a61951efd46e0292def786fe745c2ea248750d6bf8775fbfd7251d
+  general/gripper/handover/SKILL.md: 735badc3c57ac0fac99b39f4cc1df1ea930c460437385086d3417a86b0ff7044
+  general/gripper/held-object-geometry/SKILL.md: 3c4b78eff5b372e00ae899d086dbd31e4bdec61638eaa72ebcb86ea64bbcbd24
+  general/gripper/motion-recovery/SKILL.md: 595078b429236a9cc3e8dee36ef0ceaaaa81591b61580016d1a69ba8b7e13150
+  general/gripper/moving-target-control/SKILL.md: 6ccd80929dd6606f84f0f0d5a629c7181355a7e56b7defa73bc580b60fbba618
+  general/gripper/placement-and-engagement/SKILL.md: fa421d694f7e164d2c2deba87ae5598fd9a6c0261d6b57dc68a6b08dd0b2c1a2
+  general/gripper/pose-targeting/SKILL.md: ea216e18ee8e4bdd98a1f9664e50389cad44be940544f6cdedf8f384d25a6d4d
+  general/gripper/reachability-and-recovery/SKILL.md: 43589fbbcc2e71a7fc9048e079c9625c290916f5b429d6434476ecfd99c2e636
+  general/gripper/return-to-start/SKILL.md: 68a690d4736c2f02873ddcd4f83d2e06e21ad05f7c463f3d248fd7348737a1f6
+  general/gripper/scene-memory/SKILL.md: e2843ca0df84d0e738536fb62a473aeed2fd3986b70102e9ab878aea5f9ba2e0
+  general/gripper/scene-memory/references/pose-and-order-memory.md: 47e35d0835696a918f188c6bfe7227da805d29d2da0968378a42d35159f03b31
+  general/gripper/state-verification/SKILL.md: 95f3d612b56450b90d0dc5e89e7a0b0e8c7caeed74b837af2a9242ed9746a0ff
+  general/gripper/supported-contact/SKILL.md: 8ebc370ba80fe23acf619209a8c238e5d912efb2c79ef61e35f2bee9c86a4e2d
+  general/gripper/tool-selection/SKILL.md: 9ec11eba902f9e60a2a101216a46143a1ed1fdeb794389174e3e9cb623250459
+  general/gripper/tool-selection/references/depth-grounding.md: e891bdd028ceb4c423586b3f94abc94286015cc076324d44c75a560add44906d
+  general/gripper/tool-selection/references/rgb-grounding.md: bf90ccc978f5dd3fca7a5ce38def9e8deb2df1646f17380ef9ce089653913028
+  general/index.md: 98e4a5d920fcd30ce9b49be0532f397737f1fbc21c39d6023dc0f17df2d4c0c3
+  robodojo/gripper/motion-control/SKILL.md: 8938fe19385dc42ef482aa8efc6a8a222f8bfc11a417701ba93dc09d16d2705a
+  robodojo/gripper/return-to-start/SKILL.md: bb1dbadf7f36a3015f9160b241cb62c6c9d1e900f3af6d31b87a3730f0fd3eb7
+  robodojo/index.md: 7712bac70f8e27054db222dbfbc6e62ddda3ec6ca272a27f348d242301f1a2db
+  robodojo/perception-reference.md: ab86af7745edb243d9e96f01f02b7ce6b2d82ff4eaf22592dc784c14cbb48212
+  robodojo/robot-reference.md: 47d9a5d46a64b36f08b128b83da73bcc80e42749550eee02ac1cb7b8127ce24c

@@ -7,6 +7,8 @@ Settings that every planner condition must share live in configs/study.yaml unde
   planner prompt. The flag is always passed explicitly, never left to the harness default.
 - `vla_review: false`: uni-robot-agent's Hybrid reviewer needs an API key; the study runs on
   plan logins only.
+- `skill_writing: false`, `sam3: false`, `depth: false` (amendment A5): packaged skills are
+  read-only, no segmentation service, RGB images only.
 """
 
 from __future__ import annotations
@@ -14,7 +16,24 @@ from __future__ import annotations
 from collections.abc import Mapping, Sequence
 from pathlib import Path
 
-REQUIRED_PLANNER_RUN = {"include_extra_task_requirements": False, "vla_review": False}
+REQUIRED_PLANNER_RUN = {
+    "include_extra_task_requirements": False,
+    "vla_review": False,
+    "skill_writing": False,
+    "sam3": False,
+    "depth": False,
+}
+FIXED_FLAGS = (
+    "include-extra-task-requirements",
+    "vla-review",
+    "skill-writing",
+    "sam3",
+    "sam3-url",
+    "depth",
+    "action-profile",
+    "tool-profile",
+    "agent",
+)
 ARM_PROFILE = {"planner_alone": "direct", "planner_plus_model": "hybrid"}
 
 
@@ -46,8 +65,8 @@ def planner_command(
     if not planner.get("model"):
         name = condition["planner"]
         raise ValueError(f"planner {name}: model not fixed yet (set after the pilot)")
-    for flag in ("include-extra-task-requirements", "vla-review", "action-profile", "agent"):
-        if any(arg.lstrip("-").endswith(flag) for arg in extra):
+    for flag in FIXED_FLAGS:
+        if any(arg.split("=")[0].lstrip("-").removeprefix("no-") == flag for arg in extra):
             raise ValueError(f"--{flag} is fixed by the study and cannot be passed in extra")
 
     profile = ARM_PROFILE[condition["arm"]]
@@ -58,6 +77,9 @@ def planner_command(
         "--action-profile", profile,
         "--no-include-extra-task-requirements",
         "--no-vla-review",
+        "--no-skill-writing",
+        "--no-sam3",
+        "--no-depth",
         "--output-dir", str(output_dir),
     ]  # fmt: skip
     if planner.get("reasoning_effort"):

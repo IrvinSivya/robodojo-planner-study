@@ -17,7 +17,8 @@ Sealed layouts are never used for any of these checks.
 |---|---|---|
 | Claude plan token through the proxy | `claude setup-token`, then `scripts/check_claude_plan_login.py --live` (also works on a laptop) | Prints `live check: PASS` |
 | Codex plan login | `codex login --device-auth`, then one Direct-mode episode on a task outside the 8 with `--agent codex`, no `--provider-url` | Episode runs; planner turns appear in `trajectory.jsonl` |
-| Model names | Record the exact model strings both CLIs report | Written in `configs/` |
+| Model names | For each of the five planners (Opus 5.5, Sonnet 5.5, Haiku 5.5, GPT-6.2 Sol, GPT-6 Luna), the exact model string each plan login accepts | Set in `configs/study.yaml` `planners` before the first sealed episode |
+| Run settings | One planner episode on a task outside the 8: check the resolved config shows no depth, no SAM3, skill writing off, hints off | All four as in `planner_run` |
 
 ## 2. Simulator version (amendment A1)
 
@@ -46,7 +47,7 @@ Sealed layouts are never used for any of these checks.
 | GPU memory, arm C | Simulator + WallX server + harness, one episode | Record; must fit 48 GB |
 | Head-history cost | Time per capture with and without `--head-history-frames 17` | Record; flag if over 1 s per capture |
 | Minutes per episode | Arms A, B, C, one episode each on unsealed layouts | Record; replaces the brief's estimates |
-| Plan-limit use | Messages used per planner episode | Record per planner |
+| Plan-limit use | Episodes per 5-hour window, per planner (all five) | Record; then estimate whether 880 episodes fit 7 days |
 
 ## 5. Decisions still open
 

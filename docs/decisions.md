@@ -33,7 +33,7 @@ author gave it, not taken from a source.
   lowered the average but raised the Long-Horizon score, so the answer is not obvious.
 - **Implemented:** `docs/analysis_plan.md` sections 1-2 (`587f1b2`); `configs/study.yaml`.
 
-### D2. Five conditions, 400 episodes (2026-12-10, decided)
+### D2. Five conditions, 400 episodes (2026-12-10, replaced by D31)
 - **Decision:** conditions A, B-P1, B-P2, C-P1, C-P2; 80 episodes each, 400 in all. A third
   planner would add two conditions (560 episodes).
 - **Options:** 2 or 3 planners.
@@ -59,9 +59,12 @@ author gave it, not taken from a source.
   library or version, unlike a random generator. Seed 0 only because uni-robot-agent refuses
   other seeds (`deployment.py:14-15`). Why 10 per task: 8 tasks x 10 gives 80 paired episodes per
   condition, 400 in all for two planners, which was the most that fits the plan-login usage limits
-  and the GPU budget (design discussion, 2026-12-10). The number was not chosen from a power
-  calculation. The sensitivity estimate in analysis plan section 6 was computed afterwards and
-  shows only large effects are likely to be detected.
+  and the GPU budget (design discussion, 2026-12-10). The number first appears in the brief with
+  no derivation, and it was not chosen from a power calculation.
+- **Sensitivity, computed after the choice from the design (not from results):** with 80 paired
+  episodes, a baseline success of 32% and Holm at alpha/4, the planned McNemar test detects a true
+  gain of 25 points about 80% of the time, 15 points about 30% and 10 points about 10% (analysis
+  plan section 6; own simulation, an estimate).
 - **Limit:** 10 episodes per task is a small sample. Conclusions are drawn on the pooled 80
   episodes per condition; per-task numbers are descriptive only.
 - **Implemented:** analysis plan section 3; `src/planner_study/layouts.py` (`5c55499`);
@@ -70,14 +73,14 @@ author gave it, not taken from a source.
 
 ### D5. Agent Track rules followed (2026-12-10, decided)
 - **Decision:** no memory across episodes, no task-specific prompts, harness defaults for
-  prompts, tools, step and time limits (changes: D9, D14, D17), no tuning on the 8 test tasks, one
+  prompts, tools, step and time limits (changes: D9, D14, D17, D28, D29), no tuning on the 8 test tasks, one
   seed for agent runs. All results are labelled local, not official.
 - **Reason:** the question is asked under RoboDojo's current Agent Track rules (brief, section 4).
 - **Implemented:** analysis plan section 2; D17 enforces "no task-specific prompts" in code.
 
 ## Models and harness
 
-### D6. Planners: one fixed model per provider (2026-12-10, decided; model strings settled in the pilot)
+### D6. Planners: one fixed model per provider (2026-12-10, replaced by D31)
 - **Decision:** P1 Claude Sonnet 5.5 (Claude Code / Agent SDK); P2 GPT-6.2 Sol (Codex). Fallback
   for P2: GPT-6 Luna, only if P2 cannot finish the pilot; the condition is then renamed and the
   switch reported. Optional third: a GLM model through the Z.ai plan, not tested with
@@ -114,11 +117,15 @@ author gave it, not taken from a source.
   connecting WALL-OSS takes more than two days. The official planner-alone baseline cannot use a
   plan login and adds task-specific recipes, so it is a reference number only (integration notes,
   "Other facts").
-- **Why not RPent** (design discussion, 2026-12-10; sources in the brief's source list): on
+- **Why not RPent** (design discussion, 2026-12-10; sources in the brief's source list): plan
+  login was not a reason. RPent's plan logins (Claude Code, Codex, Gemini CLI) were confirmed
+  working; uni-robot-agent was the harness where plan login was unconfirmed (see D9). The reasons:
+  on
   RoboDojo it supports only VPP2 and Awomo-0.5 as robot models; its memory cannot be turned off
   in tools mode, which conflicts with the no-memory-across-episodes rule (D5); the Awomo weights
   are licensed to authorised evaluators only (D10); its headline number is self-reported, with
-  one seed and memory on; and the download is about 252 GB.
+  one seed and memory on; the download is about 250 GB; and its path for 48 GB GPUs with VPP2 was
+  merged on 2026-12-09 and untested.
 - **Implemented:** `THIRD_PARTY.md`; `scripts/setup_uni_robot_agent.sh`.
 
 ### D9. Claude login: change only the login lines (2026-12-10, decided, unverified on GPU)
@@ -162,12 +169,12 @@ author gave it, not taken from a source.
   branch `planner-study`, commit `7859dfb`, based on upstream `5e97206`, with exactly two commits:
   the Claude login (D9) and the WALL-OSS connector (D14). The exact diffs are in `patches/`.
 - **Options:** patch files applied at setup; a public fork.
-- **Reason:** both changes are needed, and harness changes must be published and reported
-  (integration notes, section b). The patch files show the exact diff, and the setup script
-  checks that they reproduce the fork. A fork rather than patch files alone because the
-  connector is a few hundred lines: a fork with normal commit history is easier to read and
-  review than a large patch. The patch files are kept as the exact, checkable record of the
-  difference from upstream (design discussion, 2026-12-10).
+- **Reason (design discussion, 2026-12-10):** the WALL-OSS connector needs code changes anyway,
+  so running the harness unchanged was no longer possible; publishing the exact difference is the
+  honest alternative. A secondary reason: the connector is a few hundred lines, and a fork with
+  normal commit history is easier to read and review than a large patch. The patch files are kept
+  as the exact, checkable record of the difference from upstream, and the setup script checks
+  that they reproduce the fork.
 - **Implemented:** analysis plan A2; `THIRD_PARTY.md`; `scripts/setup_uni_robot_agent.sh`;
   `tests/test_patches.py` checks that the patches stay out of prompts, tools and scoring
   (`1c488d5`).
@@ -205,6 +212,8 @@ author gave it, not taken from a source.
 - **Decision:** every planner condition runs with `--no-include-extra-task-requirements`.
 - **Options:** keep uni-robot-agent's default (hints on); turn them off.
 - **Reason:** the default adds a per-task hint to the planner prompt (7 of the 8 tasks have one).
+  RoboDojo's Agent Track rules (section 1, read 2026-12-10) prohibit "task-specific hints,
+  examples, or workflow instructions prepared before testing".
   That is a task-specific prompt (D5), and arm A gets no such text. An existing option turns it
   off, so no code change is needed.
 - **Implemented:** analysis plan A4; `configs/study.yaml` (`planner_run`);
@@ -295,13 +304,81 @@ author gave it, not taken from a source.
   weights, and has an explicit patent grant.
 - **Implemented:** `LICENSE`, `CITATION.cff`, README (`8740896`).
 
+### D27. Packaged skills on, skill writing off, amendment A5 (2026-12-10, decided)
+- **Decision:** planners can read uni-robot-agent's packaged skill library (`general/` and
+  `robodojo/`, 29 files); skill writing stays off (`--no-skill-writing`). The file list and
+  SHA-256 hashes are frozen in `configs/skills_manifest.yaml`.
+- **Options:** default skills on; `--tool-profile clean` (no skills, and a smaller tool set).
+- **Reason:** the rules permit "a general skill library that is reusable across multiple tasks"
+  (RoboDojo Agent Track rules, https://robodojo-benchmark.com/leaderboard/protocol, read 2026-12-10, sections 2 and 4). A search of the skills for the 8 task names and their objects
+  found nothing, and the RoboDojo skill index tells the agent to choose skills by instruction and
+  observation, "not a task identifier or object recipe". Keeping the default changes the harness
+  least. The uni-robot-agent paper (arXiv 2611.01560v2, section 5.2) reports a small effect:
+  score 31.39 with skills, 30.31 without. Writing stays off so nothing carries across episodes.
+- **Limit:** the rules also forbid skill libraries improved from RoboDojo rollout feedback.
+  Whether upstream built them that way is not documented; this is disclosed.
+- **Implemented:** analysis plan A5; `configs/study.yaml` (`planner_run`);
+  `src/planner_study/ura.py`; `tests/fork/` checks the installed files against the manifest.
+
+### D28. No SAM3 segmentation service, amendment A5 (2026-12-10, decided)
+- **Decision:** arms B and C run with `--no-sam3`.
+- **Options:** deploy a SAM3 server (`--sam3-url`); no SAM3.
+- **Reason:** SAM 3 weights are gated on Hugging Face behind Meta's terms (a sign-up) and use the
+  custom SAM License, not an open licence (github.com/facebookresearch/sam3, arXiv 2511.16719,
+  read 2026-12-10). It is about 850M parameters and would add GPU load to arm C, which already
+  shares 48 GB between the simulator and WALL-OSS. The main text of the uni-robot-agent paper does
+  not mention it. Without it, the planner's `locate` tool triangulates from the calibrated RGB
+  cameras (RoboDojo has three). The rules would allow it as a general perception component.
+- **Limit:** planner perception may be weaker than with the harness's full setup, which could
+  lower arms B and C.
+- **Implemented:** analysis plan A5; `configs/study.yaml`; `src/planner_study/ura.py`.
+
+### D29. RGB only, no depth, amendment A5 (2026-12-10, decided)
+- **Decision:** arms B and C run with `--no-depth`, keeping camera calibration.
+- **Options:** uni-robot-agent's default (depth on for RoboDojo); RGB only.
+- **Reason:** the rules list "RGB images, robot proprioceptive state, camera intrinsics and
+  extrinsics, action execution results, and official control signals" as permitted observations;
+  depth is not listed (RoboDojo Agent Track rules, https://robodojo-benchmark.com/leaderboard/protocol, read 2026-12-10, section 2). The uni-robot-agent paper's primary results are
+  RGB-only (Table 1). Arm A also sees RGB only, so all arms match.
+- **Implemented:** analysis plan A5; `configs/study.yaml`; `src/planner_study/ura.py`.
+
+### D30. Native short instruction in every arm, amendment A5 (2026-12-10, decided)
+- **Decision:** every arm gets RoboDojo's native instruction at `ee67a146`; the exact string per
+  task is in `configs/instructions.yaml`.
+- **Options:** (a) the native instruction; (b) the official Detail Description from RoboDojo
+  main, which the current rules name as the only task text (section 1).
+- **Reason:** the Detail Description was added to RoboDojo on 2026-11-15 (commit `771a3ca`), after
+  the pinned commit. Using it would need a harness change and mix RoboDojo versions, which undoes
+  D12.
+- **Limit:** with the hints off (D17), the short instruction may under-specify some tasks for the
+  planner arms (for example `make_kong`). All arms get the same text.
+- **Implemented:** analysis plan A5; `configs/instructions.yaml`.
+
+### D31. Five planner models, all run to the end, amendment A6 (2026-12-10, decided)
+- **Decision:** replaces D2 and D6. Planners P1 Claude Sonnet 5.5, P2 GPT-6.2 Sol, P3 Claude Opus
+  5.5, P4 Claude Haiku 5.5, P5 GPT-6 Luna; B and C for each, plus A: 11 conditions, 880 episodes.
+  Every condition runs all 80 episodes whatever the others score; no drop rule. Run order: A,
+  then P3, then P1 and P2, then P4 and P5. Target: finish in 7 days (a goal, not a rule). The
+  optional GLM planner is not run.
+- **Options:** keep two planners (400 episodes); three (560); five (880). Drop a model if the
+  pilot shows it is too slow, or no drop rule.
+- **Reason:** both plan logins give access to every model of their provider, so the study is not
+  limited to one model each; run order as chosen in the design discussion (2026-12-10). The rules forbid
+  using rollout results for model or version selection (RoboDojo Agent Track rules, https://robodojo-benchmark.com/leaderboard/protocol, read 2026-12-10, section 3), so the full list is
+  fixed now and every model runs regardless of results.
+- **Statistics:** the original families for P1 and P2 are unchanged; the added planners form
+  their own Holm family (analysis plan A6).
+- **Cautions:** cheap planners alone score near zero on the leaderboard (DeepSeek V4.1 Flash
+  2.12, GPT-5.5 0.70), so P4 and P5 may be floor results, which is still a finding. Usage per
+  plan window is unverified (estimates: GPT-6.2 Sol about 8 to 10 episodes per 5 hours, GPT-6
+  Luna about 100 or more). Exact model strings are checked against each plan login in the pilot.
+- **Implemented:** analysis plan A6; `configs/study.yaml` (`conditions`, `run_order`,
+  `planners`); `scripts/run_study.py` follows `run_order`; `tests/test_ura.py`.
+
 ## Open questions
 
-Every entry above has a recorded reason (2026-12-10). Still to decide:
+Every entry above has a recorded reason (2026-12-10). Still to decide or measure:
 
-1. Exact planner model strings and reasoning effort (pilot, D6).
-2. Whether to add the third planner (pilot, D2).
-3. Whether uni-robot-agent's packaged skills count as task-specific prompts; if so, run with
-   `--tool-profile clean` (read them before the pilot).
-4. SAM3 perception in arms B and C: uni-robot-agent needs either a SAM3 server or `--no-sam3`.
-5. Phase 2 training dry run: confirm fine-tuning starts from the released checkpoint and fix N.
+1. Exact planner model strings and reasoning effort for the five planners (pilot, D31).
+2. Whether 880 episodes fit the 7-day target; measured in the pilot (D31).
+3. Phase 2 training dry run: confirm fine-tuning starts from the released checkpoint and fix N.

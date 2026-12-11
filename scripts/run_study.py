@@ -35,7 +35,7 @@ def main() -> None:
     if not args.sealed.exists():
         raise SystemExit(f"{args.sealed} missing: compute it with planner_study.layouts first")
     sealed = yaml.safe_load(args.sealed.read_text())["layouts"]
-    conds = [c["id"] for c in cfg["conditions"]]
+    conds = cfg.get("run_order") or [c["id"] for c in cfg["conditions"]]
     if args.conditions:
         conds = [c for c in conds if c in args.conditions]
     jobs = plan_jobs(conds, cfg["tasks"], sealed)

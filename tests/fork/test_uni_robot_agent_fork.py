@@ -384,3 +384,25 @@ def test_claude_plan_token_reaches_claude_code(monkeypatch):
 def test_claude_api_key_still_wins(monkeypatch):
     env = run_claude_agent(monkeypatch, "sk-test")
     assert env["CLAUDE_CODE_OAUTH_TOKEN"] == "" and env["ANTHROPIC_AUTH_TOKEN"] == "sk-test"
+
+
+# --- frozen skill library (amendment A5) -------------------------------------
+
+
+def test_installed_skills_match_the_frozen_manifest():
+    import hashlib
+
+    import uni_robot_agent
+    import yaml
+
+    manifest = yaml.safe_load(
+        (Path(__file__).parents[2] / "configs/skills_manifest.yaml").read_text()
+    )
+    root = Path(uni_robot_agent.__file__).parent / "resources/skills"
+    found = {
+        p.relative_to(root).as_posix(): hashlib.sha256(p.read_bytes()).hexdigest()
+        for d in ("general", "robodojo")
+        for p in (root / d).rglob("*")
+        if p.is_file()
+    }
+    assert found == manifest["files"]

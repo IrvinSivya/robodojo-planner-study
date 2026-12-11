@@ -22,17 +22,44 @@ def command(cfg, condition, extra=()):
     )
 
 
-def test_study_config_turns_task_hints_and_reviewer_off():
-    cfg = yaml.safe_load((ROOT / "configs/study.yaml").read_text())
-    assert cfg["planner_run"] == {"include_extra_task_requirements": False, "vla_review": False}
+STUDY = yaml.safe_load((ROOT / "configs/study.yaml").read_text())
+PLANNER_CONDITIONS = [c["id"] for c in STUDY["conditions"] if c["id"] != "A"]
+FIXED = [
+    "--no-include-extra-task-requirements",
+    "--no-vla-review",
+    "--no-skill-writing",
+    "--no-sam3",
+    "--no-depth",
+]
 
 
-@pytest.mark.parametrize("condition", ["B-P1", "B-P2", "C-P1", "C-P2"])
-def test_every_planner_command_has_hints_off(condition):
+def test_study_config_fixes_the_shared_planner_settings():
+    assert STUDY["planner_run"] == {
+        "include_extra_task_requirements": False,
+        "vla_review": False,
+        "skill_writing": False,
+        "sam3": False,
+        "depth": False,
+    }
+
+
+def test_five_planners_eleven_conditions_and_fixed_run_order():
+    assert len(STUDY["planners"]) == 5 and len(STUDY["conditions"]) == 11
+    assert sorted(STUDY["run_order"]) == sorted(c["id"] for c in STUDY["conditions"])
+    assert STUDY["run_order"][:3] == ["A", "B-P3", "C-P3"]
+
+
+def test_instructions_cover_exactly_the_study_tasks():
+    instructions = yaml.safe_load((ROOT / "configs/instructions.yaml").read_text())
+    assert set(instructions) == set(STUDY["tasks"])
+    assert all(isinstance(v, str) and v for v in instructions.values())
+
+
+@pytest.mark.parametrize("condition", PLANNER_CONDITIONS)
+def test_every_planner_command_has_the_fixed_settings(condition):
     args = command(config(), condition)
-    assert "--no-include-extra-task-requirements" in args
-    assert "--include-extra-task-requirements" not in args
-    assert "--no-vla-review" in args
+    assert all(flag in args for flag in FIXED)
+    assert "--include-extra-task-requirements" not in args and "--depth" not in args
 
 
 def test_arm_c_uses_hybrid_with_the_ee_binding():
@@ -47,8 +74,11 @@ def test_arm_c_uses_hybrid_with_the_ee_binding():
 def test_hints_cannot_be_turned_back_on():
     with pytest.raises(ValueError, match="include_extra_task_requirements"):
         command(config(include_extra_task_requirements=True), "B-P1")
-    with pytest.raises(ValueError, match="fixed by the study"):
-        command(config(), "B-P1", ["--include-extra-task-requirements"])
+    for flag in ("--include-extra-task-requirements", "--sam3-url=http://x", "--depth"):
+        with pytest.raises(ValueError, match="fixed by the study"):
+            command(config(), "B-P1", [flag])
+    with pytest.raises(ValueError, match="depth"):
+        command(config(depth=True), "C-P3")
 
 
 def test_refuses_model_alone_and_unfixed_model():

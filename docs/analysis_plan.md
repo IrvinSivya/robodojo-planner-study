@@ -256,6 +256,44 @@ Every planner condition (B and C) runs with the existing option
 command without it. This is the one harness default the study changes; every B and C result is
 reported with this note.
 
+**A5 (2026-12-10): planner run settings.** Every planner condition (B and C) runs with:
+uni-robot-agent's packaged general skill library on and skill writing off
+(`--no-skill-writing`; the frozen file list and hashes are in `configs/skills_manifest.yaml`);
+no SAM3 segmentation service (`--no-sam3`); RGB only, no depth (`--no-depth`, camera calibration
+kept). Every arm gets RoboDojo's native task instruction at `ee67a146`, listed per task in
+`configs/instructions.yaml`. Reasons: RoboDojo's Agent Track rules list RGB images,
+proprioception and camera intrinsics and extrinsics as permitted observations, not depth, and
+allow a general skill library; the SAM3 weights are gated and not openly licensed; the official
+Detail Description the current rules name was added to RoboDojo on 2026-11-15, after the pinned
+commit (A1). Limits, reported with the results: planner perception may be weaker than the
+harness default, and the short instruction may under-specify some tasks for the planner arms.
+Details and sources: `docs/decisions.md`.
+
+**A6 (2026-12-10): five planner models.** Replaces "one fixed model per provider" (section 2).
+The planner conditions are, with B and C for each:
+
+| Id | Planner | Provider plan |
+|---|---|---|
+| P1 | Claude Sonnet 5.5 | Claude |
+| P2 | GPT-6.2 Sol | ChatGPT (Codex) |
+| P3 | Claude Opus 5.5 | Claude |
+| P4 | Claude Haiku 5.5 | Claude |
+| P5 | GPT-6 Luna | ChatGPT (Codex) |
+
+That is 11 conditions and 880 episodes. The list is fixed now. Every condition runs all 80
+episodes whatever the results of the others; there is no rule for dropping one, and GPT-6 Luna is
+no longer a fallback for P2. Run order (fixed, not result-dependent): arm A, then P3, then P1
+and P2, then P4 and P5. Exact model strings are read from each plan login in the pilot, on
+tasks outside the 8, and recorded before the first sealed episode.
+
+Statistics. The section 6 families stay as written for P1 and P2. A third family, the model
+family, covers the added planners: for each of P3, P4 and P5, C vs A and C vs B (6 tests), plus
+arm C within each provider: P3 vs P1, P1 vs P4, P2 vs P5 (3 tests); Holm-Bonferroni at
+alpha = 0.05 over these 9 tests, with the same methods as section 6. The same 9 comparisons are
+repeated on the RoboDojo score as their own family. More tests per family lower the power for
+each one (section 6 sensitivity). Phase 2 (section 9) picks its collection planner among all
+five by the same rule.
+
 ## Change log
 
 - 2026-12-10: first version.
@@ -267,3 +305,4 @@ reported with this note.
 - 2026-12-10: amendment A4 added. The login patch file named above is now
   `patches/uni-robot-agent/0001-Keep-a-Claude-plan-login-for-the-Claude-Code-runtime.patch`
   (amendment A2); its content is unchanged.
+- 2026-12-10: amendments A5 (run settings) and A6 (five planner models) added, before any run.
