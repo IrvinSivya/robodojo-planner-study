@@ -63,14 +63,23 @@ the login in `~/.codex/auth.json` from `codex login --device-auth` (lines 194, 2
   sits in between (`session.py:795-825`); the only credential path is `UNI_ROBOT_AGENT_API_KEY`
   or `ANTHROPIC_AUTH_TOKEN`, sent as a bearer token (lines 108-110).
 
-Making it work needs a small patch: stop blanking `CLAUDE_CODE_OAUTH_TOKEN`, leave the API-key
-variables unset, and point the provider URL at `https://api.anthropic.com`. Whether the plan
-token then passes through the gateway correctly is not confirmed. This conflicts with "harness
-used unchanged". Options, for a decision:
+**Decision (2026-12-10): patch only the login lines.** The patch
+(`patches/uni-robot-agent/0001-keep-claude-plan-login.patch`) passes `CLAUDE_CODE_OAUTH_TOKEN`
+through and still blanks it when an API key is given. Run with
+`--provider-url https://api.anthropic.com` and no `ANTHROPIC_API_KEY`, `ANTHROPIC_AUTH_TOKEN` or
+`UNI_ROBOT_AGENT_API_KEY` set. Why this works on paper:
 
-1. Patch only the login lines, publish the diff, and say so next to every Claude result.
-2. Run Claude through an API key (no patch, but paid per token).
-3. Write a small planner loop on the official evaluator (the brief's fallback).
+- The Claude Agent SDK starts the CLI with `{**os.environ, **options.env}`
+  (`claude_agent_sdk/_internal/transport/subprocess_cli.py:819-823`, version 0.2.165), so the
+  shipped `""` overrides any token; with the patch the token reaches the CLI.
+- With the default `passthrough.messages` profile the gateway forwards the request body unchanged
+  (`provider/backends/passthrough.py`) and all request headers except hop-by-hop, `host` and
+  `accept-encoding` (`provider/gateway.py:177-183`), so the CLI's own login headers reach the API.
+
+Checked: `scripts/check_claude_plan_login.py --offline` (stub SDK, no network) passes on the
+patched code and fails on the original. Not yet checked: `--live`, a real one-line request
+through the gateway with the plan token. Rejected options: an API key (paid per token) and our
+own planner loop (more code, further from the published harness).
 
 **Both planners, Hybrid mode:** the RoboDojo integration turns on a "reviewer" by default
 (`integrations/robodojo/__init__.py:29-30`), which needs its own Responses API URL and key
@@ -229,7 +238,7 @@ task's partial score / 100; the run score is 100 x the mean (`eval_env.py:952-98
 ## Open items to check on the GPU machine
 
 1. WallX arm A on RoboDojo `ee67a146` runs and scores near the leaderboard.
-2. Claude plan token through the patched URA gateway (or decide option 2 or 3 above).
+2. `scripts/check_claude_plan_login.py --live` passes (can run on a laptop, no GPU).
 3. Codex plan login inside URA with the chosen model and reasoning effort.
 4. End-effector frame for WallX in URA's pose binding.
 5. Official dataset: `action[k] == observation.state[k+1]`?

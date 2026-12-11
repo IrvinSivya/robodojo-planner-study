@@ -23,6 +23,8 @@ training data, does the robot model alone get better on layouts it never saw dur
 Planners (one fixed model per provider):
 
 - P1: Claude Sonnet 5.5, through Claude Code / the Claude Agent SDK on a Claude plan login.
+  uni-robot-agent blocks plan logins, so P1 runs with a 2-line patch that only passes the
+  login token through (`patches/uni-robot-agent/`). Every P1 result is reported with that note.
 - P2: GPT-6.2 Sol, through Codex on a ChatGPT plan login. Fallback: GPT-6 Luna, used only if
   P2 cannot complete the pilot (section 8). If the fallback is used, the condition is renamed and
   the switch is reported.
@@ -219,3 +221,7 @@ phase 2 results are labelled local study only.
 ## Change log
 
 - 2026-12-10: first version.
+- 2026-12-10: P1 (Claude) runs on uni-robot-agent with a login-only patch
+  (`patches/uni-robot-agent/0001-keep-claude-plan-login.patch`). Reason: the shipped runtime
+  blanks `CLAUDE_CODE_OAUTH_TOKEN` and accepts only API keys. Prompts, tools, limits and the
+  model gateway are unchanged. Decided before any run.
