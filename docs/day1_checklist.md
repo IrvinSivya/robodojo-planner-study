@@ -50,10 +50,5 @@ Sealed layouts are never used for any of these checks.
 
 ## 5. Decisions still open
 
-- **Task supplements.** uni-robot-agent adds per-task hint text to the planner prompt by
-  default (`--include-extra-task-requirements`, file
-  `resources/prompts/robodojo/instruction_supplements.json`, 7 of the 8 Long-Horizon tasks have
-  one). The analysis plan forbids task-specific prompts, and arm A does not get these hints.
-  Recommended: run with `--no-include-extra-task-requirements`, an existing option (no code
-  change), and add this as an amendment before the pilot.
-- **Reviewer off.** `--no-vla-review` for both planners (the reviewer needs an API key).
+See the open questions at the end of `docs/decisions.md`. Per-task hints are off (A4) and the
+reviewer is off; `src/planner_study/ura.py` adds both flags to every planner command.

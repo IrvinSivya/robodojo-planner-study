@@ -280,7 +280,8 @@ task's partial score / 100; the run score is 100 x the mean (`eval_env.py:952-98
   (`--include-extra-task-requirements`; `resources/prompts/robodojo/instruction_supplements.json`,
   revision 2026-10-28.1, one hint for 7 of the 8 Long-Horizon tasks, none for `make_kong`).
   This conflicts with the no-task-specific-prompts rule and arm A gets no such hints.
-  `--no-include-extra-task-requirements` turns it off without a code change. Open decision.
+  Decided: off for every planner condition with `--no-include-extra-task-requirements`
+  (analysis plan A4, decisions D17).
 
 - The official planner-alone baseline (`XPL policy/GPT_6_Astra_Direct_EEF`) calls an
   OpenAI-compatible API with keys from `ARK_API_KEY`, default endpoint an internal company URL

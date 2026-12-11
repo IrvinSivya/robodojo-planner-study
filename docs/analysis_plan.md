@@ -246,6 +246,16 @@ of training steps (section 9, runs 1 and 2). This replaces the project brief's "
 successes alone". Reason: it measures what the planner data adds on top of the demos the model
 already learned from, and avoids comparing against a model that may forget its demos.
 
+**A4 (2026-12-10): per-task hints off.** uni-robot-agent adds a short hint per task to the
+planner prompt by default (`--include-extra-task-requirements`, from its
+`resources/prompts/robodojo/instruction_supplements.json`; 7 of the 8 Long-Horizon tasks have
+one). That is a task-specific prompt, which section 2 rules out, and arm A gets no such text.
+Every planner condition (B and C) runs with the existing option
+`--no-include-extra-task-requirements`; no code change. The setting is fixed in
+`configs/study.yaml` (`planner_run`) and `src/planner_study/ura.py` refuses to build a planner
+command without it. This is the one harness default the study changes; every B and C result is
+reported with this note.
+
 ## Change log
 
 - 2026-12-10: first version.
@@ -254,3 +264,6 @@ already learned from, and avoids comparing against a model that may forget its d
   blanks `CLAUDE_CODE_OAUTH_TOKEN` and accepts only API keys. Prompts, tools, limits and the
   model gateway are unchanged. Decided before any run.
 - 2026-12-10: amendments A1, A2 and A3 added.
+- 2026-12-10: amendment A4 added. The login patch file named above is now
+  `patches/uni-robot-agent/0001-Keep-a-Claude-plan-login-for-the-Claude-Code-runtime.patch`
+  (amendment A2); its content is unchanged.

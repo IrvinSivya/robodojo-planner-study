@@ -1,4 +1,5 @@
-# Phase 1 conditions and tasks. See docs/analysis_plan.md (amendments A1-A3).
+# Phase 1 conditions and tasks. See docs/analysis_plan.md (amendments A1-A4) and
+# docs/decisions.md.
 # Sealed layouts are added in configs/sealed_layouts.yaml once the Assets folder is read.
 conditions:
   - {id: A, arm: model_alone}
@@ -6,6 +7,14 @@ conditions:
   - {id: B-P2, arm: planner_alone, planner: codex}
   - {id: C-P1, arm: planner_plus_model, planner: claude}
   - {id: C-P2, arm: planner_plus_model, planner: codex}
+# Planner models: exact CLI model strings are fixed after the pilot (analysis plan, section 8).
+planners:
+  claude: {agent: claude_code, model: null, reasoning_effort: null}  # Claude Sonnet 5.5
+  codex: {agent: codex, model: null, reasoning_effort: null}  # GPT-6.2 Sol; fallback GPT-6 Luna
+# Shared by every planner condition; checked by planner_study.ura.
+planner_run:
+  include_extra_task_requirements: false  # amendment A4: no per-task hints
+  vla_review: false  # the Hybrid reviewer needs an API key
 tasks:
   - fill_pen_holder
   - classify_objects

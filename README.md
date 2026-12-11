@@ -27,18 +27,23 @@ The full design, metrics and statistics are fixed in [docs/analysis_plan.md](doc
 before any run. How the upstream code fits together is in
 [docs/integration_notes.md](docs/integration_notes.md).
 
+Every design decision, with the options considered, the reason and where it is implemented, is
+listed in [docs/decisions.md](docs/decisions.md). A new decision gets an entry there in the same
+commit that implements it.
+
 ## Rules followed
 
 RoboDojo Agent Track rules (in force since 2026-11-14): no memory across episodes, no
-task-specific prompts, harness used unchanged, no tuning on the test tasks, one seed for agent
-runs. The flywheel trains on RoboDojo rollouts, which the rules forbid for official entries, so
+task-specific prompts, no tuning on the test tasks, one seed for agent runs. The harness runs
+with its defaults except three documented changes: the Claude plan login, the WALL-OSS connector,
+and per-task prompt hints turned off ([decisions](docs/decisions.md) D9, D14, D17). The flywheel trains on RoboDojo rollouts, which the rules forbid for official entries, so
 phase 2 is a local study only.
 
 ## Layout
 
 ```
 configs/   run configs (conditions, tasks, sealed layouts)
-docs/      analysis plan, integration notes
+docs/      analysis plan, decisions, integration notes, day-1 checklist
 results/   per-episode results (committed), summary tables
 scripts/   runners
 src/       planner_study package (layout selection, recorder, stats)
