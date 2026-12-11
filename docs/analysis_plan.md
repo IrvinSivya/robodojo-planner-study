@@ -218,6 +218,34 @@ phase 2 results are labelled local study only.
 - Raw per-episode rows committed in `results/`.
 - Limits stated next to the results: one seed, hosted models that change, local results only.
 
+## Amendments
+
+Dated changes decided after the first version and before any run. Where an amendment and the
+text above disagree, the amendment wins.
+
+**A1 (2026-12-10): one RoboDojo version for all arms.** uni-robot-agent only runs on RoboDojo
+`ee67a1468510da7624a089164402359f2afc72c8` (2026-08-31). Arm A runs on the same commit, with
+the WallX adapter from XPolicyLab `6baccd57ff958570d0db1588370289ee36c8bb70` (the XPolicyLab
+version uni-robot-agent's robot-model bridge is pinned to). So all arms share the task code,
+rewards and scoring. The leaderboard was probably scored on a newer RoboDojo, so the arm A
+sanity check (section 8) stays a rough check; a gap is reported with this reason in mind.
+
+**A2 (2026-12-10): forked harness.** Arms B and C run on a public fork of uni-robot-agent
+(github.com/IrvinSivya/uni-robot-agent, branch `planner-study`, based on upstream
+`5e97206af530228bfcb5678a59800fefe3f4a55c`) with two documented changes, listed with their exact
+diffs in `patches/`:
+1. Claude plan login: the token is passed to Claude Code instead of being blanked (P1 only).
+2. End-effector robot-model connector for WALL-OSS-1.0-lite (arm C only): an X5 end-effector
+   action profile, and forwarding of the model's within-episode memory fields between chunks.
+   No planner prompt, tool, step limit or scoring code changes. Memory never crosses episodes.
+Every B and C result is reported with this note.
+
+**A3 (2026-12-10): flywheel training mix confirmed.** The flywheel run trains on official demos
+plus filtered planner successes, and is compared with official demos alone for the same number
+of training steps (section 9, runs 1 and 2). This replaces the project brief's "planner
+successes alone". Reason: it measures what the planner data adds on top of the demos the model
+already learned from, and avoids comparing against a model that may forget its demos.
+
 ## Change log
 
 - 2026-12-10: first version.
@@ -225,3 +253,4 @@ phase 2 results are labelled local study only.
   (`patches/uni-robot-agent/0001-keep-claude-plan-login.patch`). Reason: the shipped runtime
   blanks `CLAUDE_CODE_OAUTH_TOKEN` and accepts only API keys. Prompts, tools, limits and the
   model gateway are unchanged. Decided before any run.
+- 2026-12-10: amendments A1, A2 and A3 added.

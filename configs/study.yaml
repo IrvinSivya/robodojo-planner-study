@@ -1,4 +1,4 @@
-# Phase 1 conditions and tasks. See docs/analysis_plan.md.
+# Phase 1 conditions and tasks. See docs/analysis_plan.md (amendments A1-A3).
 # Sealed layouts are added in configs/sealed_layouts.yaml once the Assets folder is read.
 conditions:
   - {id: A, arm: model_alone}
@@ -16,3 +16,18 @@ tasks:
   - make_kong
   - play_stacking_toy
 layouts_per_task: 10
+
+# Amendment A1: one simulator version for every arm.
+upstream:
+  robodojo: ee67a1468510da7624a089164402359f2afc72c8
+  xpolicylab: 6baccd57ff958570d0db1588370289ee36c8bb70
+  # Amendment A2: harness fork, branch planner-study. Commit pinned once pushed.
+  uni_robot_agent_fork: https://github.com/IrvinSivya/uni-robot-agent
+  uni_robot_agent_base: 5e97206af530228bfcb5678a59800fefe3f4a55c
+  robot_model: x-square-robot/wall-oss-1.0-lite-robodojo@9b20e7051e60d9a9cf9da085a93874ea5f55f9e0
+
+# Amendment A3: phase 2 training runs (same steps, same hyperparameters).
+flywheel_runs:
+  - {id: F1, data: [official_demos, planner_successes_filtered]}
+  - {id: F2, data: [official_demos]}  # control
+  - {id: F3, data: [official_demos, planner_episodes_unfiltered], optional: true}
