@@ -73,6 +73,8 @@ setup has been run end to end.
 ## Limits
 
 - One seed per agent condition, as the rules require. Small differences will not be significant.
+- 10 layouts per task, set by usage limits and budget, not by a power calculation. Conclusions
+  use the pooled 80 episodes per condition; per-task numbers are descriptive only.
 - Planners are hosted models that change over time. The model name and date are recorded per
   episode, but runs cannot be repeated exactly.
 - Results are local. They have not been checked by the RoboDojo team.

@@ -19,6 +19,8 @@ Status values:
 "Brief" means the project brief, version 3 (2026-12-10), which is not in the repo. Its sources are
 cited in the analysis plan and README where they matter.
 "Reason not recorded" means no written reason was found; those are listed under open questions.
+"Author's choice" marks a detail chosen while writing the analysis plan, with the reason as the
+author gave it, not taken from a source.
 
 ## Scope and design
 
@@ -55,7 +57,13 @@ cited in the analysis plan and README where they matter.
 - **Options:** random draw with a seeded generator; first 10 ids; hash rule.
 - **Reason:** the rule does not depend on any result, and a hash gives the same list with any
   library or version, unlike a random generator. Seed 0 only because uni-robot-agent refuses
-  other seeds (`deployment.py:14-15`). Why 10 per task: reason not recorded (see open questions).
+  other seeds (`deployment.py:14-15`). Why 10 per task: 8 tasks x 10 gives 80 paired episodes per
+  condition, 400 in all for two planners, which was the most that fits the plan-login usage limits
+  and the GPU budget (design discussion, 2026-12-10). The number was not chosen from a power
+  calculation. The sensitivity estimate in analysis plan section 6 was computed afterwards and
+  shows only large effects are likely to be detected.
+- **Limit:** 10 episodes per task is a small sample. Conclusions are drawn on the pooled 80
+  episodes per condition; per-task numbers are descriptive only.
 - **Implemented:** analysis plan section 3; `src/planner_study/layouts.py` (`5c55499`);
   `configs/sealed_layouts.yaml` is written once the Assets folder is read (day 1).
 - **Status:** decided; the layout count per task is unverified on GPU.
@@ -74,10 +82,14 @@ cited in the analysis plan and README where they matter.
   for P2: GPT-6 Luna, only if P2 cannot finish the pilot; the condition is then renamed and the
   switch reported. Optional third: a GLM model through the Z.ai plan, not tested with
   uni-robot-agent.
-- **Options:** several models per provider; low-cost planners.
+- **Options:** top-tier models; several models per provider with per-subtask routing; low-cost
+  planners.
 - **Reason:** low-cost planners are dropped because they score near zero alone on the
-  leaderboard (brief, section 2). Why these two models within each provider: reason not
-  recorded (see open questions).
+  leaderboard (brief, section 2). Each chosen model is a strong current model from its provider
+  that can finish the episode count inside subscription usage limits; top-tier models would hit
+  the limits after a few episodes (estimate for GPT-6.2 Sol: about 8 to 10 episodes per 5 hours,
+  unverified). One fixed model per provider, rather than routing subtasks to different models,
+  so that each condition is one clearly named planner (design discussion, 2026-12-10).
 - **Implemented:** analysis plan section 2; `configs/study.yaml` (`planners`, model strings
   `null` until the pilot).
 
@@ -101,7 +113,12 @@ cited in the analysis plan and README where they matter.
   Fallback triggers from the brief, section 7: uni-robot-agent cannot use a plan login, or
   connecting WALL-OSS takes more than two days. The official planner-alone baseline cannot use a
   plan login and adds task-specific recipes, so it is a reference number only (integration notes,
-  "Other facts"). Why RPent was dropped as the harness: reason not recorded (see open questions).
+  "Other facts").
+- **Why not RPent** (design discussion, 2026-12-10; sources in the brief's source list): on
+  RoboDojo it supports only VPP2 and Awomo-0.5 as robot models; its memory cannot be turned off
+  in tools mode, which conflicts with the no-memory-across-episodes rule (D5); the Awomo weights
+  are licensed to authorised evaluators only (D10); its headline number is self-reported, with
+  one seed and memory on; and the download is about 252 GB.
 - **Implemented:** `THIRD_PARTY.md`; `scripts/setup_uni_robot_agent.sh`.
 
 ### D9. Claude login: change only the login lines (2026-12-10, decided, unverified on GPU)
@@ -147,8 +164,10 @@ cited in the analysis plan and README where they matter.
 - **Options:** patch files applied at setup; a public fork.
 - **Reason:** both changes are needed, and harness changes must be published and reported
   (integration notes, section b). The patch files show the exact diff, and the setup script
-  checks that they reproduce the fork. Why a fork rather than patch files alone: reason not
-  recorded (see open questions).
+  checks that they reproduce the fork. A fork rather than patch files alone because the
+  connector is a few hundred lines: a fork with normal commit history is easier to read and
+  review than a large patch. The patch files are kept as the exact, checkable record of the
+  difference from upstream (design discussion, 2026-12-10).
 - **Implemented:** analysis plan A2; `THIRD_PARTY.md`; `scripts/setup_uni_robot_agent.sh`;
   `tests/test_patches.py` checks that the patches stay out of prompts, tools and scoring
   (`1c488d5`).
@@ -206,8 +225,12 @@ cited in the analysis plan and README where they matter.
 - **Decision:** each failed episode is labelled planner, robot model or other, from a blinded
   video and step list in random order; 20% are labelled again at least 7 days later and Cohen's
   kappa is reported.
-- **Reason:** the brief asks for a failure label per failed episode (section 4). Why blinding and
-  a 20% relabel: reason not recorded beyond the plan text.
+- **Reason:** the brief asks for a failure label per failed episode (section 4). Blinding and the
+  relabel are the author's choice: the label decides whether the planner or the robot model is
+  blamed, which is the comparison the study is about, so the labeller should not know which
+  planner or condition produced the episode. With one labeller there is no second opinion, so a
+  delayed relabel of a random 20% measures how consistent the labels are while keeping the extra
+  work small. Writing style can still give the planner away (plan section 7).
 - **Implemented:** analysis plan section 7.
 
 ### D20. Arm A sanity check against the leaderboard (2026-12-10, decided, unverified on GPU)
@@ -223,7 +246,10 @@ cited in the analysis plan and README where they matter.
   logged. Usage-limit pauses are not failures. No early stopping. If a planner model is retired
   or changed during a run, that condition stops and is reported as partial.
 - **Reason:** an infrastructure fault is not a failure of the system being tested (runner
-  docstring). Why 3 and not another number: reason not recorded (see open questions).
+  docstring). The cap of 3 is the author's choice: two retries cover short faults such as a
+  network drop or an expired login, while a fault that keeps coming back may be caused by the
+  system itself (for example a planner action that crashes the harness), so it should count
+  against it rather than be retried without end. The cap also bounds GPU time.
 - **Implemented:** analysis plan section 8; `src/planner_study/runner.py` (`MAX_ATTEMPTS = 3`,
   `0c03c89`); `tests/test_runner.py`.
 
@@ -271,20 +297,11 @@ cited in the analysis plan and README where they matter.
 
 ## Open questions
 
-Reasons not recorded (to be confirmed, then added to the entry above):
+Every entry above has a recorded reason (2026-12-10). Still to decide:
 
-1. D4: why 10 layouts per task (and not more or fewer).
-2. D6: why Claude Sonnet 5.5 and GPT-6.2 Sol rather than another model from the same provider.
-3. D8: why RPent was dropped as the harness.
-4. D13: why a public fork rather than patch files applied at setup.
-5. D19: why blinding and a 20% relabel.
-6. D21: why the cap is 3 attempts.
-
-Still to decide:
-
-7. Exact planner model strings and reasoning effort (pilot, D6).
-8. Whether to add the third planner (pilot, D2).
-9. Whether uni-robot-agent's packaged skills count as task-specific prompts; if so, run with
+1. Exact planner model strings and reasoning effort (pilot, D6).
+2. Whether to add the third planner (pilot, D2).
+3. Whether uni-robot-agent's packaged skills count as task-specific prompts; if so, run with
    `--tool-profile clean` (read them before the pilot).
-10. SAM3 perception in arms B and C: uni-robot-agent needs either a SAM3 server or `--no-sam3`.
-11. Phase 2 training dry run: confirm fine-tuning starts from the released checkpoint and fix N.
+4. SAM3 perception in arms B and C: uni-robot-agent needs either a SAM3 server or `--no-sam3`.
+5. Phase 2 training dry run: confirm fine-tuning starts from the released checkpoint and fix N.
