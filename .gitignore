@@ -52,3 +52,6 @@ data/
 .DS_Store
 .idea/
 .vscode/
+
+# Upstream checkouts and their environments
+third_party/

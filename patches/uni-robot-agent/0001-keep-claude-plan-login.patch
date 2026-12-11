@@ -1,0 +1,24 @@
+diff --git a/uni_robot_agent/agents/claude_code/agent.py b/uni_robot_agent/agents/claude_code/agent.py
+index a233be3..046ec70 100644
+--- a/uni_robot_agent/agents/claude_code/agent.py
++++ b/uni_robot_agent/agents/claude_code/agent.py
+@@ -87,7 +87,9 @@ class ClaudeCodeAgent(ClaudeConfig):
+         try:
+             env = {
+                 "CLAUDE_CODE_USE_BEDROCK": "0", "CLAUDE_CODE_USE_VERTEX": "0",
+-                "CLAUDE_CODE_USE_FOUNDRY": "0", "CLAUDE_CODE_OAUTH_TOKEN": "",
++                "CLAUDE_CODE_USE_FOUNDRY": "0",
++                # Local patch: keep a Claude plan login (claude setup-token) when no API key is set.
++                "CLAUDE_CODE_OAUTH_TOKEN": os.environ.get("CLAUDE_CODE_OAUTH_TOKEN", ""),
+                 "CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC": "1",
+                 # uni-robot-agent retries a complete buffered exchange, before tool delivery.
+                 "CLAUDE_CODE_MAX_RETRIES": "0",
+@@ -107,7 +109,7 @@ class ClaudeCodeAgent(ClaudeConfig):
+                 env.update(NO_PROXY=bypass, no_proxy=bypass)
+             token = self._api_key or os.environ.get("ANTHROPIC_AUTH_TOKEN")
+             if token:
+-                env.update(ANTHROPIC_AUTH_TOKEN=token, ANTHROPIC_API_KEY="")
++                env.update(ANTHROPIC_AUTH_TOKEN=token, ANTHROPIC_API_KEY="", CLAUDE_CODE_OAUTH_TOKEN="")
+             if session_dir is not None:
+                 config_dir = Path(session_dir) / ".claude"
+                 config_dir.mkdir(parents=True, exist_ok=True)
