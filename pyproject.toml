@@ -1,0 +1,35 @@
+[build-system]
+requires = ["hatchling==1.29.0"]
+build-backend = "hatchling.build"
+
+[project]
+name = "planner-study"
+version = "0.1.0"
+description = "Planner alone, robot model alone, and planner + robot model on RoboDojo long-horizon tasks, plus a data flywheel"
+readme = "README.md"
+requires-python = ">=3.11,<3.12"
+license = "Apache-2.0"
+dependencies = [
+    "numpy==2.4.6",
+    "pyarrow==26.0.1",
+    "pyyaml==6.0.4",
+]
+
+[dependency-groups]
+dev = [
+    "pytest==9.2.0",
+    "ruff==0.17.7",
+]
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/planner_study"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py311"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP"]

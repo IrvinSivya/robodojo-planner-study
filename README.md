@@ -1,0 +1,76 @@
+# Planner study on RoboDojo
+
+Does a general AI planner help a strong open robot model on long tasks? And can the planner's
+successful episodes be used to train that robot model?
+
+Status: **design stage. No runs yet.** Every number in this repo will be a local result, not an
+official RoboDojo leaderboard entry.
+
+## Question
+
+A robot system can have two parts: a robot model that turns one instruction into arm movements,
+and a planner (a general agent such as Claude or GPT) that splits a task into steps. We compare,
+on the same tasks and the same layouts:
+
+| Arm | What runs | Tool |
+|---|---|---|
+| A. Robot model alone | WALL-OSS-1.0-lite gets the full task instruction | XPolicyLab `policy/WallX` adapter |
+| B. Planner alone | The planner moves the arm with basic motion tools | uni-robot-agent, Direct mode |
+| C. Planner + robot model | The planner sends step instructions to the robot model | uni-robot-agent, Hybrid mode |
+
+Phase 1 runs these arms on RoboDojo's 8 Long-Horizon tasks, 10 layouts each, with two planners
+(5 conditions, 400 episodes). Phase 2 is a data flywheel: keep the planner + robot model
+successes on other layouts, fine-tune the robot model on them, and test it alone on the held-out
+layouts against an equal-steps control trained on official demos only.
+
+The full design, metrics and statistics are fixed in [docs/analysis_plan.md](docs/analysis_plan.md)
+before any run. How the upstream code fits together is in
+[docs/integration_notes.md](docs/integration_notes.md).
+
+## Rules followed
+
+RoboDojo Agent Track rules (in force since 2026-11-14): no memory across episodes, no
+task-specific prompts, harness used unchanged, no tuning on the test tasks, one seed for agent
+runs. The flywheel trains on RoboDojo rollouts, which the rules forbid for official entries, so
+phase 2 is a local study only.
+
+## Layout
+
+```
+configs/   run configs (conditions, tasks, sealed layouts)
+docs/      analysis plan, integration notes
+results/   per-episode results (committed), summary tables
+scripts/   runners
+src/       planner_study package (layout selection, recorder, stats)
+tests/     unit tests (no simulator needed)
+```
+
+## Reproduce
+
+Code in this repo runs without a GPU:
+
+```bash
+uv sync
+uv run pytest
+```
+
+Running the simulator needs an RTX-class GPU with 48 GB, Isaac Sim 5.1 and the pinned upstream
+repos in [THIRD_PARTY.md](THIRD_PARTY.md). Step-by-step instructions will be added once the
+setup has been run end to end.
+
+## Limits
+
+- One seed per agent condition, as the rules require. Small differences will not be significant.
+- Planners are hosted models that change over time. The model name and date are recorded per
+  episode, but runs cannot be repeated exactly.
+- Results are local. They have not been checked by the RoboDojo team.
+
+## Licence
+
+Code in this repo: Apache-2.0 (see [LICENSE](LICENSE)). Apache-2.0 was chosen because it matches
+the main upstream code we build on (XPolicyLab, wall-x) and the WALL-OSS weights, and because it
+includes an explicit patent grant.
+
+Third-party code and weights keep their own licences; see [THIRD_PARTY.md](THIRD_PARTY.md).
+In short: RoboDojo and uni-robot-agent are MIT; XPolicyLab, wall-x and the WALL-OSS-1.0-lite
+weights are Apache-2.0. None of their code or weights is copied into this repo.

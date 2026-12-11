@@ -1,0 +1,54 @@
+# Private notes, never committed
+notes/
+
+# Secrets and sign-in files
+.env
+.env.*
+*.pem
+*.key
+auth.json
+.codex/
+.claude/
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+.pytest_cache/
+.ruff_cache/
+*.egg-info/
+build/
+dist/
+
+# Run outputs (raw per-episode summaries go in results/ on purpose; bulky files do not)
+runs/
+outputs/
+logs/
+*.log
+wandb/
+results/**/raw_steps/
+results/**/videos/
+
+# Videos and images
+*.mp4
+*.avi
+*.mov
+*.webm
+*.gif
+
+# Model weights, checkpoints and datasets
+*.safetensors
+*.ckpt
+*.pt
+*.pth
+*.bin
+*.onnx
+checkpoints/
+weights/
+datasets/
+data/
+
+# OS / editors
+.DS_Store
+.idea/
+.vscode/
