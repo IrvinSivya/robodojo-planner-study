@@ -1,0 +1,237 @@
+# Integration notes
+
+How the upstream code fits our three arms and the recorder. Read from source on 2026-12-10, no
+GPU, nothing run. "Not confirmed" means the code does not settle it and it must be checked on
+the GPU machine.
+
+Commits read:
+
+| Repo | Commit | Date |
+|---|---|---|
+| RoboDojo-Benchmark/RoboDojo | `a2bf7a7e640eea2d9df9e8d8b967c809d079ad13` (main) | 2026-12-04 |
+| RoboDojo-Benchmark/RoboDojo | `ee67a1468510da7624a089164402359f2afc72c8` (pinned by uni-robot-agent) | 2026-08-31 |
+| XPolicyLab/XPolicyLab | `a286899bb8abf79184fcf7648769dfda78c63462` (main) | 2026-12-09 |
+| XPolicyLab/XPolicyLab | `6baccd57ff958570d0db1588370289ee36c8bb70` (pinned by uni-robot-agent) | 2026-11-04 |
+| Open-RUA/uni-robot-agent | `5e97206af530228bfcb5678a59800fefe3f4a55c` (main) | 2026-12-09 |
+| StarrickLiu/wall-x | `b18112d879bbc524363ddce32eb7c5b18448124a` (`starrick/oss-training`) | 2026-11-02 |
+| HF dataset RoboDojo-Benchmark/RoboDojo | `7289160159f99f9a65d3dc56921b053e14676326` | 2026-12-01 |
+| HF model x-square-robot/wall-oss-1.0-lite-robodojo | `9b20e7051e60d9a9cf9da085a93874ea5f55f9e0` | 2026-10-24 |
+
+Paths below are relative to each repo root. `URA` = uni-robot-agent, `XPL` = XPolicyLab.
+
+## Biggest finding: two RoboDojo versions
+
+uni-robot-agent runs the simulator itself (it does not use RoboDojo's eval server) and refuses
+to start unless RoboDojo is checked out at exactly `ee67a146` with a clean tree
+(`URA uni_robot_agent/integrations/robodojo/environment/native_compat.py:3,11`;
+`deployment.toml:4`). RoboDojo main is 30 commits later and changes task code and rewards:
+56 files under `task/RoboDojo` and `env/reward_manager` differ, including fixes to
+`organize_table`'s instruction and to the `make_kong` check, both Long-Horizon tasks
+(`git log ee67a146..a2bf7a7`).
+
+So arms B and C run on the August RoboDojo. If arm A ran on RoboDojo main, the arms would differ
+in the task code, not only in the system. **Arm A must run on `ee67a146` too.** Its own
+XPolicyLab submodule (`432f82b`, 2026-08-07) has no WallX, so the WallX adapter has to come
+from a later XPolicyLab. Whether WallX's `deploy.py` runs against the August RoboDojo is not
+confirmed. The leaderboard check (49.94 / 32.25%) was probably made on a newer RoboDojo, which is
+one more reason it is only a rough check. Decision needed before the pilot.
+
+## (a) Can the Claude Code and Codex runtimes run on a plan login?
+
+**Codex: yes, without changes.** `URA agents/codex/agent.py` drives the Codex binary through the
+`openai-codex==0.147.0` SDK and passes the full environment (`env = {**os.environ, ...}`, line
+199). With no `--provider-url`, no gateway runs and `CODEX_HOME` is not overridden, so Codex uses
+the login in `~/.codex/auth.json` from `codex login --device-auth` (lines 194, 215-219;
+`session.py:795`). Rules:
+
+- Do not pass `--provider-url`, `UNI_ROBOT_AGENT_PROVIDER_URL` or any `--provider-*` flag (with
+  them, `CODEX_HOME` moves to the run folder and an API key is required; `config.py:75-79`).
+- Set `--model` to the exact model id and `--reasoning-effort` explicitly (default is `max`,
+  `config.py:27-28`; whether `max` is accepted on a plan is not confirmed).
+- Cost: without the gateway, no `codex_responses/` trace or `train.jsonl` is written
+  (`agent.py:84-86`). Planner turns must be counted from `trajectory.jsonl` instead.
+- Your own `~/.codex/config.toml` is also loaded. Keep it empty on the GPU machine so it cannot
+  change behaviour (which settings take effect is not confirmed).
+
+**Claude Code: no, not as shipped.** `URA agents/claude_code/agent.py` runs Claude Code through
+`claude-agent-sdk==0.2.165` and deliberately blocks a plan login:
+
+- line 90 sets `CLAUDE_CODE_OAUTH_TOKEN` to `""`, which removes the token from
+  `claude setup-token`;
+- lines 111-114 point `CLAUDE_CONFIG_DIR` at the run folder, hiding any stored login;
+- `config.py:38-39` requires `--provider-url` or `ANTHROPIC_BASE_URL`, and a local gateway always
+  sits in between (`session.py:795-825`); the only credential path is `UNI_ROBOT_AGENT_API_KEY`
+  or `ANTHROPIC_AUTH_TOKEN`, sent as a bearer token (lines 108-110).
+
+Making it work needs a small patch: stop blanking `CLAUDE_CODE_OAUTH_TOKEN`, leave the API-key
+variables unset, and point the provider URL at `https://api.anthropic.com`. Whether the plan
+token then passes through the gateway correctly is not confirmed. This conflicts with "harness
+used unchanged". Options, for a decision:
+
+1. Patch only the login lines, publish the diff, and say so next to every Claude result.
+2. Run Claude through an API key (no patch, but paid per token).
+3. Write a small planner loop on the official evaluator (the brief's fallback).
+
+**Both planners, Hybrid mode:** the RoboDojo integration turns on a "reviewer" by default
+(`integrations/robodojo/__init__.py:29-30`), which needs its own Responses API URL and key
+(`tools/hybrid/reviewer.py:44,69`). On plan logins pass `--no-vla-review`. With the reviewer off,
+chunks are auto-accepted (`reviewer.py:41-43`). This is a harness option, not a code change, but
+it must be the same for both planners and recorded.
+
+## (b) WALL-OSS-1.0-lite as the Hybrid robot model
+
+How Hybrid works: the planner calls the `actor_act` tool with a step instruction; the harness
+captures the cameras and state, asks the robot model ("actor") for an action chunk over HTTP
+(`uni_robot_agent.actor.v3`, `URA services/actor/contracts.py:8`, routes in `routes.py:21-48`),
+and executes it (`tools/hybrid/runner.py:56-158`; at most 6 chunks of up to 40 actions,
+`adapters/arm_gripper.py:39`).
+
+Shipped actor backends: `openpi`/`pi05`, `gr00t`, `navila`, `xpolicylab`
+(`services/actor/registry.py:30-39`). The `xpolicylab` backend (runtime label `xpolicylab_ws`)
+forwards each request to an XPolicyLab WebSocket model server (`backends/xpolicylab/`), one
+session at a time (`config.py:64-65`), pinned to XPolicyLab `6baccd57` with source-hash checks on
+the client files (`config.py:11`, `client.py:16-33`). WallX exists at `6baccd57`.
+
+What is missing:
+
+1. **Joint vs end-effector.** The RoboDojo actor profiles are joint-only: 6 joint angles + gripper
+   per arm, 14 numbers (`integrations/robodojo/actor_profiles.py:13-34`), and the binding accepts
+   only `robodojo_pi05` and `robodojo_x5_joint` (`action_binding.py:14-15`). WallX outputs only
+   end-effector poses: `{left,right}_ee_pose` (x, y, z, qw, qx, qy, qz) + gripper, 16 numbers, and
+   raises an error for any other action type (`XPL policy/WallX/model.py:39-44,85-90`). The
+   generic `ArmGripperBinding` already supports `cartesian_absolute`
+   (`adapters/arm_gripper.py:48-80`), and the environment accepts pose commands, so the fix is a
+   new `robodojo_x5_ee` profile + binding, not a new controller. Which frame the poses are in
+   (robot link vs `x5_grasp_site`, `integrations/robodojo/environment/adapter.py:333`) must match
+   the frame WallX was trained in; not confirmed.
+2. **WallX keeps memory across chunks.** The released checkpoint uses keyframe memory: each
+   request carries `sim_frame`, `task_id`, `kfmem_client_state_v1` and the history, and the reply
+   carries memory state back (`wall-x wall_x/serving/robodojo/memory_protocol.py:119-144`;
+   `XPL policy/WallX/deploy.py:100-137`). The URA bridge sends none of this and keeps only the
+   actions. Without it WallX runs without memory, which may lower its success in arm C for a
+   reason unrelated to the planner. This memory is within one episode, so it does not break the
+   no-memory-across-episodes rule.
+3. **Instruction.** WallX reads `obs["instruction"]` and refuses an empty one
+   (`wall-x wall_x/serving/robodojo/policy.py:370-372`). In arm C this will be the planner's step
+   instruction, which the model was never trained on (known risk from the brief).
+
+Effort estimate (mine): a new actor profile and binding plus forwarding the memory fields is a
+few hundred lines in a fork of URA. It is a harness change and must be published and reported.
+
+## (c) Where to hook the per-step recorder, and the target format
+
+Target format, read from the official dataset (folder `data/RoboDojo_ee_lerobot_v30_video`,
+`meta/info.json`): LeRobot `v3.0`, 3,500 episodes, 35 tasks, 25 fps; `observation.state` and
+`action` are float32[16] in the order `l_x l_y l_z l_w l_wx l_wy l_wz l_g r_x ... r_g`
+(position, quaternion w-first, gripper; left then right); three AV1 videos
+`observation.images.{cam_high,cam_left_wrist,cam_right_wrist}`, 480x640; data in
+`data/chunk-000/file-NNN.parquet`, per-episode metadata and stats in `meta/episodes/`, task strings
+(the full instruction) in `meta/tasks.parquet`. Our schema copies this exactly
+(`src/planner_study/recorder/schema.py`); a test compares it with the official `info.json`.
+
+Simulator side: RoboDojo's observation dict has `state.{left,right}_ee_pose` as
+`[x, y, z, qw, qx, qy, qz]` relative to the env origin and `{left,right}_ee_joint_state` as the
+gripper in 0-1 (`RoboDojo env/observation_manager/obs_manager.py:188-214`,
+`env/robot_manager/robot_manager.py:131-166`), and the cameras are called `cam_head`,
+`cam_left_wrist`, `cam_right_wrist`; `cam_head` is renamed `cam_high` in the dataset
+(`XPL scripts/transform_lerobot_v30_format.py:38-48`). The control rate is 25 Hz
+(`env_cfg/arx_x5.yml:10`), the same as the dataset.
+
+Action column: wall-x builds the end-effector action at frame k as the pose at frame k+1
+(`wall-x wall_x/data/backends/lerobot/robodojo/poses.py:28-31`). The converter does the same by
+default and can also store the commanded action. Whether the official export did this is not
+confirmed; check by comparing `action[k]` with `observation.state[k+1]` in one official episode.
+
+Hook points:
+
+- **Arm A (RoboDojo evaluator + WallX):** the policy's `deploy.py` loop sees the observation
+  (including `instruction`) and the action dict it sends to `take_action`
+  (`XPL policy/WallX/deploy.py`). Success and score come from `EvalEnv.run_eval`
+  (`RoboDojo src/eval_client/eval_env.py:952-980`). A wrapper around `eval_one_episode` avoids
+  editing the policy.
+- **Arms B and C (uni-robot-agent):** every 25 Hz primitive, in both modes, passes through
+  `EnvironmentService._run` (`URA services/environment/service.py:307-355`), which already archives
+  state before and after, the command and a snapshot. Per-tick commanded joints/gripper are in
+  `Adapter._step` (`integrations/robodojo/environment/adapter.py:267-280`), observations in
+  `Adapter.read_state` / `capture` (lines 198-231, 374-405), success in `Adapter.outcome()`
+  (lines 407-419). Step instructions are in `actor_sessions/<id>/NN.json`
+  (`artifacts/actor.py:16`).
+- In arm B the commanded action is joint angles from the IK of a `move` tool call, not an
+  end-effector pose; the recorder should store the measured pose (the next-state action rule
+  above handles this).
+
+What exists today: RoboDojo saves per-camera mp4s and a `_result.json` with layout id, success and
+score per episode (`eval_env.py:987,1158`), but no per-step state, action or instruction. URA writes
+`trajectory.jsonl` events, actor request files and environment artifacts, not in training format.
+
+## (d) How layouts and seeds are chosen
+
+RoboDojo: `SeedManager.init_eval` lists `Assets/Eval_Layout/RoboDojo/<config>/<seed>/<task>_<N>.json`,
+sorts by N and numbers them 0, 1, 2, ... (`RoboDojo env/seed_manager/seed_manager.py:25-60`).
+`--seed` picks the layout set; summaries expect seeds 0, 1, 2 (`scripts/internal/summarize_result.py`).
+Episodes per task: `eval_nums: 50` (`task/RoboDojo/config/_task.yml:8`); the Long-Horizon tasks
+do not override it. There is no flag to run a chosen list of layouts; `init_eval` accepts
+completed/abandoned ids for resuming, and `XPL scripts/run_robodojo_layout_range.sh` uses that to
+run a range by marking the rest abandoned. `EVAL_NUM` / `--eval-num` caps the count
+(`src/eval_client/main.py:347-351`).
+
+uni-robot-agent: one episode per process; `--layout <path to layout json>` (optionally
+`--layout-sha256`) picks the layout, default `<task>_0.json` in seed 0; any seed other than 0 is
+refused (`URA integrations/robodojo/deployment.py:14-15,113-127`).
+
+Enforcing the sealed set: our runner passes each layout file explicitly (URA) or the explicit
+id list (RoboDojo), computed by `src/planner_study/layouts.py`, and records the layout file's
+SHA-256. The collector refuses any sealed layout. The number of layout files per task and
+whether demo (training) scenes overlap eval layouts are not confirmed: the Assets folder is not
+in git.
+
+Long-Horizon tasks (`RoboDojo scripts/internal/task_inventory.py:58-67`) and step limits
+(`self.step_lim` in each task file): `fill_pen_holder` 1100, `classify_objects` 1100,
+`put_bottles_into_dustbin` 700, `play_tic_tac_toe` 1100, `fill_egg_holder` 700,
+`organize_table` 1000, `make_kong` 600, `play_stacking_toy` 1200.
+
+Scoring: an episode succeeds when reward > 1 - 1e-3; its score is 1.0 on success, otherwise the
+task's partial score / 100; the run score is 100 x the mean (`eval_env.py:952-980`,
+`env/reward_manager/reward_manager.py:143-175`).
+
+## (e) Several episodes at once on one GPU
+
+- **Arm A:** yes. RoboDojo batches environments in one process (`num_envs: 10`,
+  `env_cfg/sim/sim_config.yml:5`) when the policy sets `eval_batch: true`, which WallX does
+  (`XPL policy/WallX/deploy.yml`). WallX uses about 19 GB with 10 environments batched (WallX
+  README). Simulator memory for 10 environments is not confirmed.
+- **Arms B and C:** one episode per process and per environment server; the native env is forced
+  to `num_envs=1` (`URA .../native_compat.py:43,64`). Parallel runs mean several processes with
+  different `--env-port`, `--env-gpu` and `--output-dir`; documented but not tested
+  (`docs/getting-started.md:376`). In arm C each episode also needs its own XPolicyLab server
+  (one connection, one evaluation id each: `XPL client_server/ws/model_server.py:216-225,304-313`),
+  so two parallel arm C episodes means two WallX copies (about 2 x 19 GB, does not fit 48 GB with
+  two simulators). In practice: arm A batched; arms B and C one at a time, or two at a time for
+  arm B. The plan limits will bound B and C anyway. Measure in the pilot.
+
+## Other facts
+
+- The official planner-alone baseline (`XPL policy/GPT_6_Astra_Direct_EEF`) calls an
+  OpenAI-compatible API with keys from `ARK_API_KEY`, default endpoint an internal company URL
+  (`inspect/policy.py:143-276`), and appends task-specific recipes from `inspect/recipes/<task>.md`
+  (off with `L4_INSPECT_USE_RECIPE=0`). It cannot use a plan login and its recipes are
+  task-specific prompts, so it is a reference number only, not one of our arms.
+- WallX checkpoint: about 24 GB in float32 on disk, cast to bfloat16 at load. Its serving code is
+  pinned to wall-x branch `starrick/robodojo-serving` at `39fa65b9`, an ancestor of the
+  training branch head (`XPL policy/WallX/README.md:31-32`).
+- uni-robot-agent's simulator runtime pins Python 3.11, `isaacsim==5.1.0`, `torch==2.7.0`,
+  `numpy==1.26.0` (`URA integrations/robodojo/deployment.toml`). WallX needs `torch==2.10.0` and
+  `transformers==5.2.0`, so it must run in its own environment (it already does, as a server).
+- No memory across episodes by default in URA. `--skill-writing` is off; packaged skills are
+  read-only and are removed with `--tool-profile clean` (`tools/skills.py:20-26`). Whether the
+  packaged skills count as task-specific prompts must be checked by reading them before the pilot.
+
+## Open items to check on the GPU machine
+
+1. WallX arm A on RoboDojo `ee67a146` runs and scores near the leaderboard.
+2. Claude plan token through the patched URA gateway (or decide option 2 or 3 above).
+3. Codex plan login inside URA with the chosen model and reasoning effort.
+4. End-effector frame for WallX in URA's pose binding.
+5. Official dataset: `action[k] == observation.state[k+1]`?
+6. Number of layout files per Long-Horizon task in Assets; demo vs eval scene overlap.
+7. GPU memory: simulator + WallX on 48 GB; time per episode per arm.
