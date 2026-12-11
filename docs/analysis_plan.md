@@ -267,7 +267,8 @@ allow a general skill library; the SAM3 weights are gated and not openly license
 Detail Description the current rules name was added to RoboDojo on 2026-11-15, after the pinned
 commit (A1). Limits, reported with the results: planner perception may be weaker than the
 harness default, and the short instruction may under-specify some tasks for the planner arms.
-Details and sources: `docs/decisions.md`.
+A5 changes two more harness defaults (depth, and the SAM3 choice), so A4's "the one harness
+default the study changes" no longer holds. Details and sources: `docs/decisions.md`.
 
 **A6 (2026-12-10): five planner models.** Replaces "one fixed model per provider" (section 2).
 The planner conditions are, with B and C for each:
