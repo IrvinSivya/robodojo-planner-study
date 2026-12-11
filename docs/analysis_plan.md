@@ -1,0 +1,221 @@
+# Analysis plan
+
+Written 2026-12-10, before any episode was run. Changes after this date go in the change log at
+the end, with the date and the reason. Nothing here is changed after seeing results without a
+change-log entry that says so.
+
+## 1. Question
+
+Under RoboDojo's current Agent Track rules, does a general AI planner help or hurt a strong open
+robot model on long tasks, and does the answer depend on which planner is used?
+
+Phase 2 asks a second question: if the planner + robot model's successful episodes are used as
+training data, does the robot model alone get better on layouts it never saw during collection?
+
+## 2. Arms and conditions
+
+| Arm | What runs | Harness |
+|---|---|---|
+| A. Robot model alone | WALL-OSS-1.0-lite, full task instruction | RoboDojo evaluator + XPolicyLab `policy/WallX` |
+| B. Planner alone | Planner moves the arm with the harness's basic motion tools | uni-robot-agent, Direct mode |
+| C. Planner + robot model | Planner sends step instructions to WALL-OSS-1.0-lite (`actor_act`) and may also use the basic tools | uni-robot-agent, Hybrid mode |
+
+Planners (one fixed model per provider):
+
+- P1: Claude Sonnet 5.5, through Claude Code / the Claude Agent SDK on a Claude plan login.
+- P2: GPT-6.2 Sol, through Codex on a ChatGPT plan login. Fallback: GPT-6 Luna, used only if
+  P2 cannot complete the pilot (section 8). If the fallback is used, the condition is renamed and
+  the switch is reported.
+
+Conditions: A, B-P1, B-P2, C-P1, C-P2. That is 5 conditions x 80 episodes = 400 episodes.
+
+Rules for all arms: no memory across episodes, no task-specific prompts, harness used unchanged
+(default prompts, tools, step and time limits), no tuning on the 8 test tasks, one seed for agent
+runs. Any setting that must be chosen (for example reasoning effort) is fixed during the pilot on
+tasks outside the 8 and then frozen.
+
+## 3. Tasks and sealed layouts
+
+Tasks: the 8 tasks in RoboDojo's Long-Horizon suite, as listed in RoboDojo at the commit pinned
+in THIRD_PARTY.md. The exact names go in `configs/sealed_layouts.yaml`.
+
+Layouts: 10 per task, the same 10 in every condition. They are chosen by this rule, which does
+not depend on any result:
+
+1. Layout set: RoboDojo evaluation seed 0 (`--seed 0`), the default. RoboDojo's evaluator loads
+   the files `Assets/Eval_Layout/RoboDojo/<config>/0/<task>_<N>.json`, sorts them by N, and
+   numbers them 0, 1, 2, ... (`env/seed_manager/seed_manager.py`, `init_eval`). That number is
+   the layout id. Candidates are all layout ids for the task (50 expected for each Long-Horizon
+   task, `eval_nums: 50`; the real count is read from the Assets folder and written down).
+2. Each candidate gets the key `SHA-256("robodojo-planner-study-2026-12-10:<task>:<layout_id>")`.
+3. The 10 candidates with the smallest keys (as hex strings) are sealed.
+
+Layout sets for seeds 1 and 2 are not used in phase 1.
+
+The rule is implemented in `src/planner_study/layouts.py` and tested. The resulting list is
+committed to `configs/sealed_layouts.yaml` before the first main run. Sealed layouts are never
+used for training, prompt design, pilot runs or debugging.
+
+## 4. What is recorded per episode
+
+- Condition, task, layout id, simulator seed, start and end time (UTC).
+- Success (RoboDojo's own success check) and the RoboDojo score for the episode.
+- Planner: provider, exact model string as reported by the CLI, CLI and SDK versions, reasoning
+  setting, login type (plan), and whether a usage limit paused the episode.
+- Upstream commits (RoboDojo, XPolicyLab, uni-robot-agent), checkpoint id and revision.
+- Number of planner turns, robot model calls, wall-clock minutes, GPU memory peak.
+- For arms B and C: the planner transcript (kept out of git if it contains anything private).
+- Video of every episode (kept out of git; published on the results site).
+
+Raw per-episode rows go in `results/` as JSON lines and are committed.
+
+## 5. Metrics
+
+Primary: success rate (share of the 80 episodes that RoboDojo marks successful).
+
+Secondary: mean RoboDojo score (the benchmark's partial-progress score, 0 to 100).
+
+Also reported, not tested: minutes per episode, planner turns, robot model calls, and usage-limit
+pauses.
+
+## 6. Comparisons and statistics
+
+All comparisons are paired: the same task and layout in both conditions.
+
+Primary family (success rate, 4 tests):
+
+1. C-P1 vs A, 2. C-P2 vs A (does the planner help the robot model?)
+3. C-P1 vs B-P1, 4. C-P2 vs B-P2 (does the robot model help the planner?)
+
+Secondary family (success rate, 2 tests): C-P1 vs C-P2, B-P1 vs B-P2.
+
+Score family: the same 6 comparisons on the RoboDojo score.
+
+Tests and intervals:
+
+- Success: exact two-sided McNemar test on the discordant pairs. Difference in success rate with a
+  95% confidence interval from a paired bootstrap that resamples layouts within each task
+  (10,000 resamples, seed 20261210).
+- Score: mean paired difference, 95% CI from the same bootstrap, and a two-sided paired sign-flip
+  permutation test (100,000 random flips, seed 20261210).
+- Multiple tests: Holm-Bonferroni at alpha = 0.05 within each family. Adjusted p-values are
+  reported for every test, significant or not.
+- Per-task results are shown for description only (10 episodes per task is too few to test).
+
+Expected sensitivity (estimate, my own simulation, not from a source): with 80 pairs, a baseline
+success of 32%, and Holm at alpha/4, a true gain of 25 points is detected about 80% of the time,
+15 points about 30% of the time, and 10 points about 10% of the time. So a null result on a
+small effect is not evidence of no effect, and it will be reported that way.
+
+## 7. Failure labels
+
+Every failed episode gets one label:
+
+- **planner**: the planner gave a wrong, impossible or badly ordered step, stopped early, or
+  claimed success when the task was not done.
+- **robot model**: the planner gave a correct, doable step and the robot model did not carry it
+  out (arm C), or the model failed on its own (arm A).
+- **other**: simulator or harness fault, physics glitch, or a time limit hit for reasons outside
+  both parts.
+
+Arm A failures can only be robot model or other; arm B failures can only be planner or other.
+
+Blinding: the labeller sees the video and the planner's step list with the planner name,
+condition and episode id replaced by a random code. Episodes are shown in random order (seed
+20261210). The key is kept in `notes/` until labelling is finished. Planner identity can sometimes
+be guessed from writing style; this is a known limit.
+
+Check on consistency: a random 20% of labelled episodes (seed 20261210) are labelled a second time
+at least 7 days later, without seeing the first label. Agreement (Cohen's kappa) is reported. If a
+second person is available, they label the same 20% instead.
+
+## 8. Sanity checks and stopping rules
+
+Checks (before main runs):
+
+- Arm A vs the leaderboard: WALL-OSS-1.0-lite's Long-Horizon entry is 49.94 score and 32.25%
+  success (leaderboard read 2026-12-10). After arm A's 80 episodes, if 32.25% lies outside the
+  95% Wilson interval of our success rate, we stop and find the cause before running B and C.
+  The cause and fix are reported. Note: the leaderboard figure probably covers all three layout
+  sets (summaries expect seeds 0, 1, 2), ours covers 10 seed-0 layouts per task, so only a
+  large gap is a warning sign.
+- Arm B vs published planner-alone numbers (official leaderboard GPT-6 Astra Long-Horizon 21.45;
+  uni-robot-agent paper). These are different planners, so this is a plausibility check only:
+  a planner-alone result near zero on every task points to a setup fault and is investigated.
+
+Pilot (on tasks outside the 8; never on sealed layouts): about 10 episodes to measure time,
+memory and usage-limit use, and to fix any free settings. After the pilot, all versions and
+settings are frozen and recorded in `configs/`.
+
+Stopping rules:
+
+- No early stopping for good or bad results. Each condition runs all 80 episodes.
+- Infrastructure failures (simulator crash, harness error, login expiry, network error before the
+  episode ends) are rerun from the start, up to 2 times. Every attempt is logged. If the third
+  attempt also fails for infrastructure reasons, the episode counts as a failure labelled other.
+- Usage-limit pauses are not failures. The run waits and continues the same episode if the harness
+  allows it; otherwise the episode is restarted and the restart is logged.
+- If a planner model is retired or changed by the provider during a run, that condition stops.
+  The finished episodes are reported as a partial condition and are not merged with a new model.
+
+## 9. Phase 2: data flywheel
+
+Goal: test whether planner + robot model successes improve the robot model alone.
+
+Sealed test set: the phase 1 sealed layouts (section 3). Nothing from them is used for training.
+`src/planner_study/layouts.py` is used by the collector to refuse sealed layouts.
+
+Collection:
+
+- Condition: arm C with the planner that had the higher arm C success rate in phase 1 (ties: the
+  one with fewer minutes per episode). Same harness and settings as phase 1.
+- Layouts: the 40 unsealed seed-0 layouts of each chosen task, in order of the same SHA-256 key
+  after the sealed ones. If more are needed, the seed-1 and seed-2 layout sets follow. Before any
+  layout file is used for collection, its content hash is compared with the sealed layout files;
+  a match is skipped and logged.
+- Tasks: start with the 3 Long-Horizon tasks with the highest arm C success in phase 1 (ties broken
+  by task name), as a proof; extend to all 8 if the proof shows any gain and budget allows.
+- Recording: every step, in the official dataset's LeRobot v3.0 layout (section c of the
+  integration notes).
+
+Filters (fixed now):
+
+- Success only: keep episodes RoboDojo marks successful.
+- Idle frames: a frame is idle if, against the previous frame, the commanded end-effector position
+  changes by less than 1 mm, the rotation by less than 0.01 rad, and the gripper command by less
+  than 0.01 (normalised). Runs of more than 10 idle frames (0.4 s at 25 fps) are cut to their
+  first frame. Thresholds may be checked on the official demos (they should remove almost
+  nothing there) but not tuned on collected data.
+
+Training runs (wall-x training code, same hyperparameters, same number of extra steps N from the
+released RoboDojo checkpoint):
+
+1. Flywheel: official demos of the chosen tasks + filtered planner successes.
+2. Control: official demos of the chosen tasks only.
+3. Optional: official demos + unfiltered planner episodes (successes and failures, no idle
+   filter), to show what filtering does.
+
+N is fixed after the training dry run and before any collected data is used: N = steps for 3
+passes over the filtered flywheel data, rounded up to the next 500. Training seeds: 1, 2, 3 if the
+budget allows; otherwise seed 1 only, and that is stated.
+
+Test: each fine-tuned model alone (arm A setup) on the sealed layouts of the chosen tasks.
+
+- Primary: run 1 vs run 2, success rate, paired by layout (McNemar + paired bootstrap, as in
+  section 6). With several training seeds, the per-layout success is averaged over seeds and the
+  paired bootstrap is used; the McNemar test is then run on seed 1 only.
+- Secondary: run 1 vs the original model (the arm A results), run 3 vs run 1. Holm within the
+  phase 2 family.
+
+Labels: phase 2 trains on RoboDojo rollouts, which the rules forbid for official entries. All
+phase 2 results are labelled local study only.
+
+## 10. Reporting
+
+- All conditions, all tests, all adjusted p-values, including null results.
+- Raw per-episode rows committed in `results/`.
+- Limits stated next to the results: one seed, hosted models that change, local results only.
+
+## Change log
+
+- 2026-12-10: first version.
