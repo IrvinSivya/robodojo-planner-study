@@ -375,6 +375,19 @@ author gave it, not taken from a source.
 - **Implemented:** analysis plan A6; `configs/study.yaml` (`conditions`, `run_order`,
   `planners`); `scripts/run_study.py` follows `run_order`; `tests/test_ura.py`.
 
+### D32. First week: arm A, Opus, Sonnet and Sol (2026-12-10, decided)
+- **Decision:** the first week of main runs covers arm A, P3 (Claude Opus 5.5), P1 (Claude Sonnet
+  5.5) and P2 (GPT-6.2 Sol): 560 episodes, in the D31 order. P4 (Claude Haiku 5.5) and P5 (GPT-6 Luna)
+  stay in the plan and follow afterwards.
+- **Options:** all five planners in 7 days; the three most capable first.
+- **Reason:** the rough estimate for all 880 episodes is 120 to 270 GPU hours plus usage-limit
+  waits (GPT-6.2 Sol alone about 80 to 100 hours of 5-hour windows), more than 7 days at all but
+  the optimistic end; the first three are about 80 to 170 GPU hours. All estimates are unverified
+  until the pilot.
+- **Rule kept from D31:** whether P4 and P5 run may not depend on week-1 results. If they are not
+  run, the reason may only be time or budget, and it is reported as a deviation.
+- **Implemented:** `configs/study.yaml` `run_order` already puts P4 and P5 last.
+
 ## Open questions
 
 Every entry above has a recorded reason (2026-12-10). Still to decide or measure:
