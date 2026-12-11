@@ -16,5 +16,6 @@ version on the machine that runs it. Licences read 2026-12-10.
 | Isaac Sim 5.1.0 | Simulator runtime | NVIDIA software licence | 5.1.0 |
 
 Pins are updated only with a note in the analysis plan's change log, before any main run.
-Planner models (Claude Sonnet 5.5, GPT-6.2 Sol) are hosted services; their exact model string and
+Planner models (Claude Opus 5.5, Sonnet 5.5 and Haiku 5.5; GPT-6.3 Astra and GPT-6 Luna) are hosted
+services; their exact model string and
 CLI versions are recorded per episode.

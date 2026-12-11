@@ -1,12 +1,12 @@
-# Phase 1 conditions and tasks. See docs/analysis_plan.md (amendments A1-A6) and
+# Phase 1 conditions and tasks. See docs/analysis_plan.md (amendments A1-A7) and
 # docs/decisions.md.
 # Sealed layouts are added in configs/sealed_layouts.yaml once the Assets folder is read.
 conditions:  # amendment A6: run order A, P3, then P1 and P2, then P4 and P5
   - {id: A, arm: model_alone}
   - {id: B-P1, arm: planner_alone, planner: claude_sonnet}
   - {id: C-P1, arm: planner_plus_model, planner: claude_sonnet}
-  - {id: B-P2, arm: planner_alone, planner: gpt_sol}
-  - {id: C-P2, arm: planner_plus_model, planner: gpt_sol}
+  - {id: B-P2, arm: planner_alone, planner: gpt_astra}
+  - {id: C-P2, arm: planner_plus_model, planner: gpt_astra}
   - {id: B-P3, arm: planner_alone, planner: claude_opus}
   - {id: C-P3, arm: planner_plus_model, planner: claude_opus}
   - {id: B-P4, arm: planner_alone, planner: claude_haiku}
@@ -18,7 +18,8 @@ run_order: [A, B-P3, C-P3, B-P1, C-P1, B-P2, C-P2, B-P4, C-P4, B-P5, C-P5]
 # first sealed episode (analysis plan A6). The builder refuses to run while a model is null.
 planners:
   claude_sonnet: {agent: claude_code, model: null, reasoning_effort: null}  # Claude Sonnet 5.5
-  gpt_sol: {agent: codex, model: null, reasoning_effort: null}  # GPT-6.2 Sol
+  # A7: GPT-6.3 Astra replaces GPT-6.2 Sol; Codex Persistent mode off.
+  gpt_astra: {agent: codex, model: null, reasoning_effort: null}  # GPT-6.3 Astra
   claude_opus: {agent: claude_code, model: null, reasoning_effort: null}  # Claude Opus 5.5
   claude_haiku: {agent: claude_code, model: null, reasoning_effort: null}  # Claude Haiku 5.5
   gpt_luna: {agent: codex, model: null, reasoning_effort: null}  # GPT-6 Luna

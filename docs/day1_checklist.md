@@ -17,7 +17,7 @@ Sealed layouts are never used for any of these checks.
 |---|---|---|
 | Claude plan token through the proxy | `claude setup-token`, then `scripts/check_claude_plan_login.py --live` (also works on a laptop) | Prints `live check: PASS` |
 | Codex plan login | `codex login --device-auth`, then one Direct-mode episode on a task outside the 8 with `--agent codex`, no `--provider-url` | Episode runs; planner turns appear in `trajectory.jsonl` |
-| Model names | For each of the five planners (Opus 5.5, Sonnet 5.5, Haiku 5.5, GPT-6.2 Sol, GPT-6 Luna), the exact model string each plan login accepts | Set in `configs/study.yaml` `planners` before the first sealed episode |
+| Model names | For each of the five planners (Opus 5.5, Sonnet 5.5, Haiku 5.5, GPT-6.3 Astra, GPT-6 Luna), the exact model string each plan login accepts | Set in `configs/study.yaml` `planners` before the first sealed episode |
 | Run settings | One planner episode on a task outside the 8: check the resolved config shows no depth, no SAM3, skill writing off, hints off | All four as in `planner_run` |
 
 ## 2. Simulator version (amendment A1)

@@ -295,6 +295,14 @@ repeated on the RoboDojo score as their own family. More tests per family lower 
 each one (section 6 sensitivity). Phase 2 (section 9) picks its collection planner among all
 five by the same rule.
 
+**A7 (2026-12-11): GPT-6.3 Astra replaces GPT-6.2 Sol as P2.** OpenAI released GPT-6.3 Astra on
+2026-12-11 in ChatGPT, Codex and the API (API identifier `gpt-6.3-astra`). P2 is now GPT-6.3
+Astra, through Codex on the ChatGPT plan login; conditions B-P2 and C-P2 keep their ids, place in
+the run order (week 1) and statistics (section 6 and A6). Codex's Persistent mode, which lets
+Astra work on one request for hours, stays off: each episode has the harness's own time budget
+and planner loop. The model string the plan login exposes, and that Astra is available on the
+plan, are checked in the pilot before the first sealed episode. Decided before any run.
+
 ## Change log
 
 - 2026-12-10: first version.
@@ -307,3 +315,4 @@ five by the same rule.
   `patches/uni-robot-agent/0001-Keep-a-Claude-plan-login-for-the-Claude-Code-runtime.patch`
   (amendment A2); its content is unchanged.
 - 2026-12-10: amendments A5 (run settings) and A6 (five planner models) added, before any run.
+- 2026-12-11: amendment A7 (P2 is GPT-6.3 Astra) added, before any run.

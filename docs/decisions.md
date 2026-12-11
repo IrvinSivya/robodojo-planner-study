@@ -354,7 +354,7 @@ author gave it, not taken from a source.
   planner arms (for example `make_kong`). All arms get the same text.
 - **Implemented:** analysis plan A5; `configs/instructions.yaml`.
 
-### D31. Five planner models, all run to the end, amendment A6 (2026-12-10, decided)
+### D31. Five planner models, all run to the end, amendment A6 (2026-12-10, decided; P2 changed by D33)
 - **Decision:** replaces D2 and D6. Planners P1 Claude Sonnet 5.5, P2 GPT-6.2 Sol, P3 Claude Opus
   5.5, P4 Claude Haiku 5.5, P5 GPT-6 Luna; B and C for each, plus A: 11 conditions, 880 episodes.
   Every condition runs all 80 episodes whatever the others score; no drop rule. Run order: A,
@@ -375,7 +375,7 @@ author gave it, not taken from a source.
 - **Implemented:** analysis plan A6; `configs/study.yaml` (`conditions`, `run_order`,
   `planners`); `scripts/run_study.py` follows `run_order`; `tests/test_ura.py`.
 
-### D32. First week: arm A, Opus, Sonnet and Sol (2026-12-10, decided)
+### D32. First week: arm A, Opus, Sonnet and Sol (2026-12-10, decided; Sol replaced by Astra, D33)
 - **Decision:** the first week of main runs covers arm A, P3 (Claude Opus 5.5), P1 (Claude Sonnet
   5.5) and P2 (GPT-6.2 Sol): 560 episodes, in the D31 order. P4 (Claude Haiku 5.5) and P5 (GPT-6 Luna)
   stay in the plan and follow afterwards.
@@ -387,6 +387,24 @@ author gave it, not taken from a source.
 - **Rule kept from D31:** whether P4 and P5 run may not depend on week-1 results. If they are not
   run, the reason may only be time or budget, and it is reported as a deviation.
 - **Implemented:** `configs/study.yaml` `run_order` already puts P4 and P5 last.
+
+### D33. GPT-6.3 Astra replaces GPT-6.2 Sol as P2, amendment A7 (2026-12-11, decided, unverified on GPU)
+- **Decision:** P2 is GPT-6.3 Astra (Codex, ChatGPT plan login). B-P2 and C-P2 keep their ids, run
+  order (week 1: arm A, Opus, Sonnet, Astra) and statistics. Codex Persistent mode is off.
+- **Options:** keep GPT-6.2 Sol; switch to GPT-6.3 Astra, OpenAI's newest model.
+- **Reason:** use OpenAI's newest and most capable model (design discussion, 2026-12-11). It was
+  released on 2026-12-11 for ChatGPT, Codex and the API (OpenAI, "GPT-6.3 Astra",
+  https://learn.chatgpt.com/docs/whats-new/gpt-63-astra, read 2026-12-11). No run has started, so
+  the change is made before any result exists. Persistent mode off is the author's choice: it lets
+  the model work on one request for hours, while each episode already has the harness's time
+  budget and planner loop.
+- **Cautions:** OpenAI's Codex pricing page gives Plus estimates per 5 hours of about 18 to 150
+  local messages for GPT-6.3 Astra and 17 to 180 for GPT-6.2 Sol (https://learn.chatgpt.com/docs/pricing,
+  read 2026-12-11, figures not checked verbatim). Messages are not episodes; episodes per window are
+  measured in the pilot. A new model's behaviour may change in the first weeks; the model string and
+  date are recorded per episode, and a changed model stops the condition (D21). The leaderboard's
+  planner-alone figure is for an older Astra (GPT-6), so the arm B plausibility check stays rough.
+- **Implemented:** analysis plan A7; `configs/study.yaml` (`gpt_astra`); README; day-1 checklist.
 
 ## Open questions
 

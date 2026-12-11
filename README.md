@@ -19,7 +19,7 @@ on the same tasks and the same layouts:
 | C. Planner + robot model | The planner sends step instructions to the robot model | uni-robot-agent, Hybrid mode |
 
 Phase 1 runs these arms on RoboDojo's 8 Long-Horizon tasks, 10 layouts each, with five planner
-models: Claude Opus 5.5, Sonnet 5.5 and Haiku 5.5, GPT-6.2 Sol and GPT-6 Luna (11 conditions,
+models: Claude Opus 5.5, Sonnet 5.5 and Haiku 5.5, GPT-6.3 Astra and GPT-6 Luna (11 conditions,
 880 episodes). Phase 2 is a data flywheel: keep the planner + robot model
 successes on other layouts, fine-tune the robot model on them, and test it alone on the held-out
 layouts against an equal-steps control trained on official demos only.
