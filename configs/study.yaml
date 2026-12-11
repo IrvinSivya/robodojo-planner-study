@@ -1,0 +1,18 @@
+# Phase 1 conditions and tasks. See docs/analysis_plan.md.
+# Sealed layouts are added in configs/sealed_layouts.yaml once the Assets folder is read.
+conditions:
+  - {id: A, arm: model_alone}
+  - {id: B-P1, arm: planner_alone, planner: claude}
+  - {id: B-P2, arm: planner_alone, planner: codex}
+  - {id: C-P1, arm: planner_plus_model, planner: claude}
+  - {id: C-P2, arm: planner_plus_model, planner: codex}
+tasks:
+  - fill_pen_holder
+  - classify_objects
+  - put_bottles_into_dustbin
+  - play_tic_tac_toe
+  - fill_egg_holder
+  - organize_table
+  - make_kong
+  - play_stacking_toy
+layouts_per_task: 10
