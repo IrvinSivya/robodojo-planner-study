@@ -273,3 +273,24 @@ def test_stop_group_still_signals_children_after_the_leader_exited(monkeypatch):
     group.returncode = 0  # leader done, a child still runs in its group
     stop(group, monkeypatch)
     assert group.signals == [signal.SIGTERM] and not group.alive
+
+
+def test_wallx_setup_stops_when_conda_is_not_on_path(wallx_machine, monkeypatch):
+    """The first GPU run of the day-1 checks (2026-12-16): the server script needs conda (D55)."""
+    cfg, mach, heads, root = wallx_machine
+    monkeypatch.setattr(machine, "find_conda", lambda: None)
+    git = FakeGit(heads, {str(root): ["?? wall-x/\n"]})
+    with pytest.raises(ConfigError, match="conda is not on PATH"):
+        wallx_setup(cfg, mach, git)
+    assert git.calls == []  # before any git call or checkpoint hash
+
+
+def test_find_conda_reads_path(tmp_path, monkeypatch, real_find_conda):
+    conda = tmp_path / "bin/conda"
+    conda.parent.mkdir()
+    conda.write_text("#!/bin/sh\n")
+    conda.chmod(0o755)
+    monkeypatch.setenv("PATH", str(conda.parent))
+    assert real_find_conda() == str(conda)
+    monkeypatch.setenv("PATH", str(tmp_path))
+    assert real_find_conda() is None

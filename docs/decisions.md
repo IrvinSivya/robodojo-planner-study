@@ -1001,6 +1001,26 @@ author gave it, not taken from a source.
   (`MIN_FREE_GB`, `disk_free_gb`), `src/planner_study/executors/planner.py`
   (`trim_kit_caches`), `docs/day1_checklist.md`, `README.md`, tests.
 
+### D55. Fixes from the first GPU run of the day-1 checks (2026-12-16, decided)
+- **Decision:** (1) `machine.wallx_setup`, the executors' WALL-OSS setup check, also requires
+  `conda` on PATH, before any git call or checkpoint hash; without it the run stops as a setup
+  error. (2) The day-1 leftovers check never counts the checks' own process or any of its
+  ancestors (the shell, tmux), found by walking parent ids (`/proc`, else `ps`).
+- **Options:** for (1), document the shell only; check in the day-1 script only; check where
+  arms A and C both pass. For (2), drop the words that matched; exclude ancestors.
+- **Reason:** on the VM the checks ran from a tmux shell started over SSH, without conda's shell
+  setup. Arm A's launch then failed after starting: RoboDojo's
+  `XPolicyLab/policy/WallX/setup_eval_policy_server.sh` (line 25) calls `conda`, so the WallX
+  server exited before opening its port. The study's executors pass PATH to their children
+  unchanged (`child_environment`), so the shell they start from decides; checking in
+  `wallx_setup` stops both arms that start the server (A and C) in seconds, and the day-1
+  `wallx-setup` check reports it before arm A launches. Arm B does not need conda. In the same
+  run the leftovers check failed on the tmux server running the checks, whose command line held
+  `--skip login-claude`: it excluded only the process and its parent. Excluding ancestors keeps
+  every word that marks a real leftover.
+- **Implemented:** `src/planner_study/executors/machine.py` (`find_conda`, `wallx_setup`),
+  `scripts/day1_checks.py` (`parent_pid`, `System.own_pids`), `docs/day1_checklist.md`, tests.
+
 ## Open questions
 
 Every entry above has a recorded reason (2026-12-10). Still to decide or measure:

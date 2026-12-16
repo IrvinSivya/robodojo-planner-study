@@ -11,8 +11,11 @@ Sealed layouts are never used for any of these checks.
 
 `scripts/day1_checks.py` runs every row it can check, one by one, and writes one short report.
 On the GPU machine, in this repo, from a plain terminal (not from inside Claude Code, D50), inside
-`tmux` so a dropped SSH connection does not stop it. Close other Claude Code or Codex sessions on
-the machine first: the leftovers checks count their processes as left over.
+`tmux` so a dropped SSH connection does not stop it. `conda` must be on PATH: RoboDojo's
+launcher and XPolicyLab's server script call it (D55); in a new shell, run
+`eval "$(<conda>/bin/conda shell.bash hook)"` first. Close other Claude Code or Codex sessions on
+the machine first: the leftovers checks count their processes as left over (the checks' own
+shell and tmux are not counted).
 
 1. Logins first (Irvin types these): `claude setup-token`, then
    `export CLAUDE_CODE_OAUTH_TOKEN=<token>` in the same shell; `codex login --device-auth`.

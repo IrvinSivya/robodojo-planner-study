@@ -768,3 +768,25 @@ def test_system_run_stops_the_group_only_when_the_command_did_not_end(behaviour)
         code, out = system.run(["x"], timeout=1, grace=540)
         assert (code, out) == ((0, "out") if behaviour == "done" else (None, ""))
     assert stops == ([] if behaviour == "done" else [540])
+
+
+def test_own_pids_cover_every_ancestor(monkeypatch):
+    """On the VM (2026-12-16) the tmux server that ran the checks was taken for a leftover:
+    its command line held `--skip login-claude` (D55)."""
+    chain = {500: 400, 400: 300, 300: 1}  # checks -> shell -> tmux server -> init
+    monkeypatch.setattr(day1.os, "getpid", lambda: 500)
+    monkeypatch.setattr(day1, "parent_pid", lambda pid: chain.get(pid, 0))
+    assert day1.System().own_pids() == {500, 400, 300}
+
+
+def test_own_pids_stop_on_a_loop_or_an_unknown_parent(monkeypatch):
+    monkeypatch.setattr(day1.os, "getpid", lambda: 7)
+    monkeypatch.setattr(day1, "parent_pid", lambda pid: {7: 8, 8: 7}[pid])
+    assert day1.System().own_pids() == {7, 8}
+
+
+def test_parent_pid_reads_the_real_system():
+    import os
+
+    assert day1.parent_pid(os.getpid()) == os.getppid()
+    assert os.getppid() in day1.System().own_pids()

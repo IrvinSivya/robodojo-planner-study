@@ -34,6 +34,7 @@ labels, the home folder by ~, and no environment value is written.
 from __future__ import annotations
 
 import argparse
+import contextlib
 import dataclasses
 import hashlib
 import json
@@ -271,7 +272,24 @@ class System:
         return time.monotonic()
 
     def own_pids(self) -> set[int]:
-        return {os.getpid(), os.getppid()}
+        """This process and all its ancestors (the shell, tmux): never leftovers (D55)."""
+        pids, pid = set(), os.getpid()
+        while pid > 1 and pid not in pids:
+            pids.add(pid)
+            pid = parent_pid(pid)
+        return pids
+
+
+def parent_pid(pid: int) -> int:
+    """The parent of `pid` (Linux /proc, else ps), or 0 if unknown."""
+    with contextlib.suppress(OSError, ValueError, IndexError):
+        stat = Path(f"/proc/{pid}/stat").read_text()
+        return int(stat.rpartition(")")[2].split()[1])  # the command name may hold spaces
+    with contextlib.suppress(OSError, ValueError, subprocess.SubprocessError):
+        out = subprocess.run(["ps", "-o", "ppid=", "-p", str(pid)], capture_output=True,
+                             text=True, timeout=10).stdout  # fmt: skip
+        return int(out.strip())
+    return 0
 
 
 @dataclass

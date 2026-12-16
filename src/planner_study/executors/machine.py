@@ -18,6 +18,7 @@ from __future__ import annotations
 
 import hashlib
 import os
+import shutil
 import signal
 import subprocess
 import time
@@ -153,12 +154,18 @@ def wallx_settings(machine: Machine) -> WallX:
     )
 
 
+def find_conda() -> str | None:
+    """`conda` on this process's PATH, which every child inherits (child_environment)."""
+    return shutil.which("conda")
+
+
 def wallx_setup(cfg: Mapping, machine: Machine, run: Callable = subprocess.run) -> WallX:
     """The WALL-OSS setup of the machine, checked against study.yaml once per process.
 
-    Checks: RoboDojo, XPolicyLab and wall-x at their pinned commits with clean trees, RoboDojo's
-    `Assets` resolving to assets_dir, and the checkpoint's SHA-256. Any difference is a setup
-    error (D47). `run` runs git (subprocess.run in use).
+    Checks: `conda` on PATH (XPolicyLab's server script and robodojo.sh call it, D55), RoboDojo,
+    XPolicyLab and wall-x at their pinned commits with clean trees, RoboDojo's `Assets` resolving
+    to assets_dir, and the checkpoint's SHA-256. Any difference is a setup error (D47). `run`
+    runs git (subprocess.run in use).
     """
     wallx = wallx_settings(machine)
     upstream = cfg["upstream"]
@@ -166,6 +173,11 @@ def wallx_setup(cfg: Mapping, machine: Machine, run: Callable = subprocess.run) 
     if key in _checked:
         return _checked[key]
 
+    if not find_conda():
+        raise ConfigError(
+            "conda is not on PATH: start from a shell where `conda activate` works, e.g. after "
+            '`eval "$(<conda>/bin/conda shell.bash hook)"`'
+        )
     checkouts = (
         ("wallx.robodojo_root", wallx.root, upstream["robodojo"]),
         ("XPolicyLab in wallx.robodojo_root", wallx.root / "XPolicyLab", upstream["xpolicylab"]),
