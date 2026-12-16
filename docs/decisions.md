@@ -893,6 +893,54 @@ author gave it, not taken from a source.
 - **Implemented:** `src/planner_study/runner.py` (`MAX_FAULTS_IN_A_ROW`, `InfraError.source`),
   `scripts/run_study.py`; `tests/test_runner.py`, `tests/test_run_study.py`; `.gitignore`.
 
+### D52. Analysis code and the choices the plan leaves open (2026-12-16, decided before any sealed run)
+- **Decision:** `src/planner_study/analysis.py` implements section 6, section 8's arm A check,
+  A6's model families, A10's lost-outcome sensitivity check (D39) and A12's usage report (D43);
+  `scripts/analyze.py` writes `analysis.json` and `analysis.md` for a run directory. Where the plan
+  does not fix a detail, it is fixed here:
+  - Differences are the first condition minus the second, in the order the plan lists each
+    comparison (so C-P3 vs C-P1 is P3 minus P1).
+  - A test that cannot run yet (a condition not run) counts as p = 1 in its family, so every
+    family keeps its planned size (4, 2, 6 or 9) and the other adjusted p-values can only be too
+    high, never too low. Fewer than 80 pairs is marked partial and still tested. A family with
+    any partial or missing test is marked provisional, including its "significant" column.
+    Nothing is imputed.
+  - Significant after Holm means an adjusted p of at most 0.05.
+  - Bootstrap: the pair (task, layout) is resampled within its task; percentile interval with
+    numpy's default interpolation. The bootstrap and the sign-flip test each start a new
+    generator from seed 20261210 for every comparison, so a result does not depend on which
+    other comparisons ran; success and score comparisons on the same pairs use the same
+    resamples.
+  - Sign-flip test: statistic the mean difference; flips drawn in fixed blocks of 10,000;
+    p = (1 + hits) / (1 + N) (Phipson and Smyth 2010), with a 1e-9 tolerance for ties.
+  - McNemar: computed with exact fractions; p = 1 with no discordant pairs.
+  - Wilson interval ends count as inside; before arm A has 80 episodes the check is provisional.
+    The stop rule uses all final episodes, as section 8 says; the rate without jobs that ended
+    as infrastructure failures is shown next to it as context, since RoboDojo's own count and the
+    leaderboard leave unstable episodes out (A8).
+  - The D39 sensitivity check drops only pairs with a lost outcome. Jobs that ended as
+    infrastructure failures stay in as failures with score 0 (section 8, D21); the runner now
+    writes that score.
+  - Descriptions use the final episode of each job. The share of arm C episodes with no
+    robot-model call is out of the episodes whose count is known; missing counts are shown.
+    Robot-model errors and supervisor backstop stops (D47) are counted on final episodes; a
+    missing field is shown as not recorded.
+  - The D43 note stands next to every C vs A and C vs B comparison.
+  - The note that P1 results carry the login patch (section 2) is shown for every Claude planner
+    (P1, P3, P4), since A6 put them on the same login and patch.
+- **Options:** for incomplete families, (a) count a missing test as p = 1, (b) adjust over the
+  tests that ran, (c) report nothing until the family is complete.
+- **Reason:** (b) would make early adjusted p-values smaller than the final ones, so a result
+  could look significant and then stop being so; (c) hides results while the study runs; (a) is
+  never anti-conservative. Fixed seeds per comparison make every number reproducible from the
+  committed log alone. All of this is fixed before the first sealed episode and was tested only on
+  synthetic data.
+- **Not built:** failure labels and their agreement (section 7; the labels do not exist yet), the
+  arm B plausibility check (a judgement, section 8), phase 2 (section 9).
+- **Implemented:** `src/planner_study/analysis.py`, `scripts/analyze.py`,
+  `src/planner_study/runner.py` (score 0 on a final infrastructure failure);
+  `tests/test_analysis.py`.
+
 ## Open questions
 
 Every entry above has a recorded reason (2026-12-10). Still to decide or measure:

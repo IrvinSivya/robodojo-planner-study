@@ -473,3 +473,7 @@ any sealed run (`docs/decisions.md` D47, D48):
 - 2026-12-16: amendment A13 (three fork fixes found in review) added, before any sealed run.
 - 2026-12-16: amendment A14 (how planner runs are started and classified) added, before any
   sealed run.
+- 2026-12-16: the analysis code (`src/planner_study/analysis.py`) written and tested on
+  synthetic data, before any sealed run. It fixes details section 6 leaves open, such as how
+  Holm treats a family with a test that cannot run yet (decisions.md D52); the methods are
+  unchanged.
