@@ -2,7 +2,7 @@
 # 1c1755931445fa74c4ccf3a6dcd240fc9bf2f85e, from gen_instruction() in
 # task/RoboDojo/tasks/<task>.py (one fixed template per task). The longer official Detail
 # Description (commit 771a3ca, 2026-11-15; observation extra_info.detailed_instruction) exists at
-# this commit and is not used (decisions D30, D34). Only organize_table differs from ee67a146.
+# this commit and is not used in any arm (decisions D30, D34, D40). Only organize_table differs from ee67a146.
 fill_pen_holder: "Hold the pen holder with one hand, place all pens into it with the other hand, then put it back down."
 classify_objects: "Sort the objects by category into the three baskets."
 put_bottles_into_dustbin: "Pick up the bottles and throw them into the dustbin, using handover when needed."

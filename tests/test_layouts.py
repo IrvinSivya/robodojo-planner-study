@@ -1,8 +1,15 @@
 import hashlib
+import re
+from pathlib import Path
 
 import pytest
+import yaml
 
 from planner_study.layouts import SALT, is_sealed, layout_key, sealed_layouts, sealed_set
+
+ROOT = Path(__file__).parents[1]
+SEALED = yaml.safe_load((ROOT / "configs/sealed_layouts.yaml").read_text())
+STUDY = yaml.safe_load((ROOT / "configs/study.yaml").read_text())
 
 
 def test_key_is_plain_sha256():
@@ -35,3 +42,22 @@ def test_sealed_set_and_membership():
     assert is_sealed("t1", s["t1"][0], s)
     unsealed = next(i for i in range(25) if i not in s["t1"])
     assert not is_sealed("t1", unsealed, s)
+
+
+def test_sealed_file_follows_the_rule_over_all_layout_ids():
+    # Analysis plan section 3 and A11 (decision D41): candidates are ids 0 to count-1.
+    assert list(SEALED["layouts"]) == STUDY["tasks"] == list(SEALED["candidates"])
+    assert SEALED["assets"] == STUDY["upstream"]["robodojo_assets"]
+    candidates = {task: range(n) for task, n in SEALED["candidates"].items()}
+    assert SEALED["layouts"] == sealed_set(candidates)
+    for task, ids in SEALED["layouts"].items():
+        assert len(ids) == STUDY["layouts_per_task"] == 10
+        assert list(SEALED["sha256"][task]) == ids
+        assert all(re.fullmatch("[0-9a-f]{64}", h) for h in SEALED["sha256"][task].values())
+
+
+def test_no_sealed_layout_was_used_in_a_setup_check():
+    # Day-1 and smoke runs (D34): make_kong ids 0-4 (arm A), play_tic_tac_toe ids 1-5 (arm A).
+    used = {"make_kong": range(5), "play_tic_tac_toe": range(1, 6)}
+    for task, ids in used.items():
+        assert not set(ids) & set(SEALED["layouts"][task])

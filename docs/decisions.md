@@ -49,7 +49,7 @@ author gave it, not taken from a source.
 - **Implemented:** `configs/study.yaml`; names checked against RoboDojo
   `scripts/internal/task_inventory.py` (integration notes, section d).
 
-### D4. 10 sealed layouts per task, chosen by a hash (2026-12-10, decided)
+### D4. 10 sealed layouts per task, chosen by a hash (2026-12-10, decided; list written by D41)
 - **Decision:** layout set of evaluation seed 0; each candidate layout id gets the key
   `SHA-256("robodojo-planner-study-2026-12-10:<task>:<layout_id>")`; the 10 smallest keys are
   sealed. Same layouts in every condition. Sealed layouts are never used for training, prompt
@@ -342,7 +342,7 @@ author gave it, not taken from a source.
   RGB-only (Table 1). Arm A also sees RGB only, so all arms match.
 - **Implemented:** analysis plan A5; `configs/study.yaml`; `src/planner_study/ura.py`.
 
-### D30. Native short instruction in every arm, amendment A5 (2026-12-10, decided; reason changed by D34)
+### D30. Native short instruction in every arm, amendment A5 (2026-12-10, decided; reason changed by D34, confirmed by D40)
 - **Decision:** every arm gets RoboDojo's native instruction at `ee67a146`; the exact string per
   task is in `configs/instructions.yaml`.
 - **Options:** (a) the native instruction; (b) the official Detail Description from RoboDojo
@@ -575,6 +575,62 @@ author gave it, not taken from a source.
 - **Implemented:** analysis plan A10; `src/planner_study/outcomes.py`; `src/planner_study/ura.py`
   (`MACHINE_FLAGS`); `tests/test_outcomes.py`, `tests/test_ura.py`.
 
+### D40. Short native instruction in every arm, amendment A11 (2026-12-16, decided)
+- **Decision:** answers open question 4. Every arm keeps RoboDojo's short native instruction at
+  `1c17559` (`configs/instructions.yaml`); the Detail Description is not used in any arm.
+- **Options:** (a) the short instruction in every arm; (b) the Detail Description for the planner
+  arms only (`--instruction`), with arm A on the short one; (c) the Detail Description in every
+  arm.
+- **Reason:** the study's comparisons are between systems on the same task, so every arm should
+  get the same task text. Arm A's WallX adapter reads the short instruction, as in RoboDojo's own
+  evaluation of WALL-OSS, so (c) would feed the robot model text it is not evaluated with; (b)
+  would give the planner arms information arm A never gets, so C vs A would mix the planner's
+  effect with the text's. (a) also needs no change to what the harness passes. Since D34 the
+  Detail Description exists at the pinned commit, so D30's original reason no longer holds;
+  these reasons replace it.
+- **Limit:** RoboDojo's current Agent Track rules name the Detail Description as the task text,
+  so the planner arms do not follow that rule exactly; all results are already labelled local,
+  not official (D5). With the per-task hints off (D17), the short text may under-specify some
+  tasks for the planners (D30); this is reported.
+- **Implemented:** analysis plan A11; `configs/instructions.yaml`; README.
+
+### D41. Sealed candidates are all layout ids; the sealed list, amendment A11 (2026-12-16, decided)
+- **Decision:** answers open question 7. The candidates are every seed-0 `arx_x5` layout id of the
+  task at assets `7289160` (ids 0 to count-1, 55 to 75 per task), as analysis plan section 3
+  says. The list is in `configs/sealed_layouts.yaml` with each file's SHA-256, written by
+  `scripts/seal_layouts.py` and checked by `tests/test_layouts.py`. Arm A runs exact ids through
+  RoboDojo's resume manifest, with every other id marked abandoned.
+- **Options:** (a) all ids, as written; (b) only ids 0-49 (`eval_nums: 50`); for arm A, (c) the
+  resume manifest, (d) a folder holding only the sealed files, (e) an executor that resets with
+  each id itself.
+- **Reason:** (a) is the rule already in the plan; ids after 49 are part of RoboDojo's own
+  evaluation pool, used as spares when a layout is unstable (`src/eval_client/main.py:364-369`,
+  `483-487`). (b) would seal make_kong id 4, which the day-1 setup check ran (ids 0-4, D34), so the
+  rule that sealed layouts are never used for debugging would not hold; under (a) no sealed id was
+  run in any setup check (`tests/test_layouts.py`). This was found by computing both lists before
+  any study episode; no result was looked at. (d) renumbers the files from 0
+  (`seed_manager.py:41-45`), so the ids and seeds would be wrong. (c) keeps them
+  (`seed_manager.py:46-58`) and uses RoboDojo's own code; (e) would need a new evaluator loop.
+- **Checked:** file counts and hashes read from the Hugging Face API for revision `7289160` on
+  2026-12-16: 55, 55, 55, 75, 65, 55, 65 and 55 files, ids without gaps. The arm A manifest run is
+  unverified on GPU (day-1 checklist section 2).
+- **Implemented:** analysis plan A11; `configs/sealed_layouts.yaml`; `scripts/seal_layouts.py`;
+  `tests/test_layouts.py`; `scripts/run_study.py --dry-run` lists the 880 jobs.
+
+### D42. play_tic_tac_toe layouts kept as the rule chooses, amendment A11 (2026-12-16, decided)
+- **Decision:** answers open question 8. The tic-tac-toe candidates are not changed. 9 of its 10
+  sealed ids use one layout file and differ only in the random seed (the layout id), which picks
+  every opponent move; id 62 uses the task's other file. Reported with the per-task results.
+- **Options:** (a) accept and report; (b) only ids 55-74, the file no setup check used; (c) drop
+  duplicate files from the candidates.
+- **Reason:** (b) and (c) would give one task its own rule, after its files were looked at, and
+  would not add variety: ids 55-74 are also one identical file. RoboDojo's own seed-0 set for this
+  task has the same two files, so the benchmark itself tests it as one board with different
+  opponents. The setup check that used ids 1-5 (same file) ran on the old RoboDojo, for arm A
+  only, and nothing in the study was tuned on it.
+- **Implemented:** analysis plan A11; `configs/sealed_layouts.yaml` (the shared SHA-256 is
+  visible there).
+
 ## Open questions
 
 Every entry above has a recorded reason (2026-12-10). Still to decide or measure:
@@ -582,26 +638,8 @@ Every entry above has a recorded reason (2026-12-10). Still to decide or measure
 1. Exact planner model strings and reasoning effort for the five planners (pilot, D31).
 2. Whether 880 episodes fit the 7-day target; measured in the pilot (D31).
 3. Phase 2 training dry run: confirm fine-tuning starts from the released checkpoint and fix N.
-4. Instruction under A8: keep the short native instruction in every arm, or give planners the
-   Detail Description that now exists (D34)?
+4. Settled by D40: the short native instruction in every arm.
 5. Settled by D38: unstable and PhysX-broken episodes are infrastructure failures in every arm.
 6. Settled by D37: PhysX checks follow RoboDojo's rule in every arm.
-7. Sealed layouts at assets `7289160`: candidates over all ids (55-75 per task, section 3 as
-   written) or only ids 0-49 (RoboDojo's `eval_nums: 50`); and how arm A runs exact sealed ids,
-   since its evaluator runs ids in order up to 50. Not with a folder holding only the sealed
-   files: `SeedManager.init_eval` numbers files by their place in the sorted folder, not by the
-   number in the name (`seed_manager.py:41-45`), so `make_kong_13.json` alone would run as layout
-   0 with seed 0. Use RoboDojo's resume manifest to mark every other id abandoned
-   (`seed_manager.py:46-58`), as XPolicyLab's `scripts/run_robodojo_layout_range.sh` does at
-   `e17e8b0`, which keeps the real ids and seeds (unverified on GPU), or an executor that calls
-   `env.reset(seed=[id])` itself.
-8. play_tic_tac_toe has 75 seed-0 layout files but only 2 distinct file contents at `7289160`
-   (ids 0-54 one file, 55-74 the other; same pattern in the older copy `35ab585`). With the fork
-   seeding by layout id, episodes with the same file differ only in the random seed, which picks
-   every opponent move (`play_tic_tac_toe.py:173-174`), in every arm. The seed also feeds
-   RoboDojo's other seeded steps (`layout_manager.py:152`, camera set-up `camera_manager.py:390-391`);
-   whether those draw anything for these tasks is unverified. The day-1 setup run used ids 1-5, the same file as 9 of the 10 sealed ids
-   (6, 7, 10, 18, 19, 20, 21, 36, 43; not 62; under the 0-49 rule of question 7, all 10), so the rule that sealed layouts are never used for
-   debugging (analysis plan section 3) holds only by id. Decide before sealing: accept and report
-   it, or change the tic-tac-toe candidates (for example only ids 55-74, the other file, which
-   day 1 did not use).
+7. Settled by D41: candidates are all layout ids; the sealed list is committed.
+8. Settled by D42: the tic-tac-toe layouts are kept as the rule chooses and reported.

@@ -394,6 +394,24 @@ D38, D39), fixed before any sealed run:
   section 5.
 The planner-arm rule is implemented in `src/planner_study/outcomes.py`.
 
+**A11 (2026-12-16): the choices A8 left open, and the sealed list.** Fixed before any sealed run
+(`docs/decisions.md` D40-D42):
+- Instruction: every arm keeps RoboDojo's short native instruction at `1c17559`
+  (`configs/instructions.yaml`). The longer Detail Description is not used in any arm.
+- Sealed candidates: every seed-0 layout id of the task, 0 to count-1, as section 3 says (55 to
+  75 per task at assets `7289160`), not only ids 0-49. RoboDojo's own evaluator also uses the ids
+  after 49, as spares for unstable layouts. The 80 sealed layouts and each file's SHA-256 are in
+  `configs/sealed_layouts.yaml`, written by `scripts/seal_layouts.py` from the Hugging Face file
+  list of that revision. The planner arms pass each hash as `--layout-sha256`, which the harness
+  checks against the file; the arm A executor checks it before a run. Arm A runs exact
+  ids through RoboDojo's resume manifest, with every other id marked abandoned, which keeps each
+  layout's own id and seed (`env/seed_manager/seed_manager.py:41-58` at `1c17559`); this is
+  checked on the GPU before the first sealed run (day-1 checklist).
+- play_tic_tac_toe: kept as the rule chooses. 9 of its 10 sealed ids (6, 7, 10, 18, 19, 20, 21,
+  36, 43) use one layout file and differ only in the random seed, which picks every opponent
+  move; id 62 uses the task's other file. RoboDojo's own layout set has the same structure. The
+  per-task description of this task says so.
+
 ## Change log
 
 - 2026-12-10: first version.
@@ -411,3 +429,5 @@ The planner-arm rule is implemented in `src/planner_study/outcomes.py`.
   added, before any sealed run. A1 is marked as replaced.
 - 2026-12-16: amendment A9 (fork commits 4-6) added, before any sealed run.
 - 2026-12-16: amendment A10 (episodes that end abnormally) added, before any sealed run.
+- 2026-12-16: amendment A11 (instruction, sealed candidates, tic-tac-toe) added and the
+  sealed list committed, before any sealed run.

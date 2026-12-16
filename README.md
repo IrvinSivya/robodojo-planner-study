@@ -41,7 +41,7 @@ except these documented changes: the Claude plan login, the WALL-OSS connector, 
 hints off, no SAM3 and no depth ([decisions](docs/decisions.md) D9, D14, D17, D28, D29). Every
 arm runs the same RoboDojo version, `1c17559` (RoboDojo Verified, D34). All arms get RoboDojo's
 short native instruction, the text WALL-OSS reads in arm A, so every arm sees the same task text;
-the longer official task description is not used (D30, D34; still to be confirmed). The
+the longer official task description is not used (D30, D40). The
 flywheel trains on RoboDojo rollouts, which the rules forbid for official entries, so phase 2 is
 a local study only.
 

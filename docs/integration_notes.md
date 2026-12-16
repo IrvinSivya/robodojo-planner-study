@@ -314,9 +314,10 @@ arm A (see "The fork"); the planner-visible metadata still says `"seed": 0`, the
 
 Enforcing the sealed set: our runner passes each layout file explicitly (URA) or the explicit
 id list (RoboDojo), computed by `src/planner_study/layouts.py`, and records the layout file's
-SHA-256. The collector refuses any sealed layout. The number of layout files per task and
-whether demo (training) scenes overlap eval layouts are not confirmed: the Assets folder is not
-in git.
+SHA-256. The collector refuses any sealed layout. The sealed list and each file's SHA-256 are in
+`configs/sealed_layouts.yaml` (A11, D41); the file counts per task were read from the Hugging
+Face API for assets `7289160`. Whether demo (training) scenes overlap eval layouts is not
+confirmed.
 
 Long-Horizon tasks (`RoboDojo scripts/internal/task_inventory.py:58-67`) and step limits
 (`self.step_lim` in each task file): `fill_pen_holder` 1100, `classify_objects` 1100,
