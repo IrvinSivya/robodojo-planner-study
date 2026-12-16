@@ -412,6 +412,17 @@ The planner-arm rule is implemented in `src/planner_study/outcomes.py`.
   move; id 62 uses the task's other file. RoboDojo's own layout set has the same structure. The
   per-task description of this task says so.
 
+**A12 (2026-12-16): robot-model use in arm C.** Arm C stays as section 2 defines it: the planner
+may send step instructions to WALL-OSS and may also use the basic motion tools. Nothing is added
+to the prompt or removed from the tools to make it call the robot model. In the GPU smoke test
+(2026-12-16, a task outside the 8) Claude Opus 5.5 finished a Hybrid episode without calling it.
+So the C comparisons measure what access to the robot model changes for the system, not the robot
+model's skill under a planner. Reported for every arm C condition, descriptive only: the share of
+episodes with no robot-model call, robot-model calls and chunks per episode (section 4), and
+memory restarts (A9). No test is run on the subset of episodes that called the model, because
+that choice is made by the planner during the episode. The pilot records the same numbers and
+they are not used to change arm C. Decided before any sealed run (`docs/decisions.md` D43).
+
 ## Change log
 
 - 2026-12-10: first version.
@@ -431,3 +442,4 @@ The planner-arm rule is implemented in `src/planner_study/outcomes.py`.
 - 2026-12-16: amendment A10 (episodes that end abnormally) added, before any sealed run.
 - 2026-12-16: amendment A11 (instruction, sealed candidates, tic-tac-toe) added and the
   sealed list committed, before any sealed run.
+- 2026-12-16: amendment A12 (robot-model use in arm C) added, before any sealed run.

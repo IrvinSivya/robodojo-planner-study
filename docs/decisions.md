@@ -631,6 +631,27 @@ author gave it, not taken from a source.
 - **Implemented:** analysis plan A11; `configs/sealed_layouts.yaml` (the shared SHA-256 is
   visible there).
 
+### D43. Arm C leaves robot-model use to the planner; usage is reported, amendment A12 (2026-12-16, decided)
+- **Decision:** arm C keeps uni-robot-agent's Hybrid mode as published: the planner may call
+  WALL-OSS (`actor_act`) and may use its own motion tools. No prompt text or tool change pushes it
+  to call the model. Every arm C condition reports the share of episodes with no model call, the
+  calls and chunks per episode, and memory restarts, as descriptions only.
+- **Options:** (a) as published, and report use; (b) add a task-agnostic prompt line asking the
+  planner to use `actor_act` for manipulation; (c) take the planner's own motion tools away in
+  arm C, so the model is the only way to move the arms.
+- **Reason:** in the GPU smoke test Claude Opus 5.5 solved swap_blocks in Hybrid mode without
+  calling the model (D34). That is one episode of one planner on one short task, too little to
+  redesign an arm on. (b) changes the planner prompt, which A2 rules out for the fork and the
+  study; (c) is not the harness's Hybrid mode and would change arm C from "a planner with a
+  robot model" into "a planner that must delegate". (a) keeps section 2's definition and makes
+  the planner's choice visible. A test restricted to episodes that called the model would compare
+  groups the planner chose during the episode, so it is not run.
+- **Consequence for reading the results:** if planners rarely call the model, C vs A answers
+  whether a planner with the model available beats the model alone, and C vs B is close to zero by
+  construction; the report says so next to those comparisons.
+- **Implemented:** analysis plan A12. Counted from the planner's tool calls in each run's
+  trajectory and `actor_sessions/` folder (executor, not written yet) and the bridge log (D36).
+
 ## Open questions
 
 Every entry above has a recorded reason (2026-12-10). Still to decide or measure:
