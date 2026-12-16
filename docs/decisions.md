@@ -941,6 +941,34 @@ author gave it, not taken from a source.
   `src/planner_study/runner.py` (score 0 on a final infrastructure failure);
   `tests/test_analysis.py`.
 
+### D53. Day-1 check runner (2026-12-16, decided, unverified on GPU)
+- **Decision:** `scripts/day1_checks.py` runs the day-1 checklist on the GPU machine. Each row has
+  an id in `docs/day1_checklist.md`. A row the script can check runs as one check; a row that
+  needs a person is printed with the exact step and recorded as manual, never as pass. Checks run
+  cheapest first (shell variables, driver, disk, checkouts, installed fork files and hashes before
+  any simulator), and each check names the checks it needs: a failed one stops the run, a skipped
+  one skips its dependents. A check that is partly manual but whose automated parts all passed
+  satisfies the checks that need it, and the report says so. Results count only for the study
+  commit and machine file they ran with; a rerun or failure makes everything that depends on it
+  stale. Planner checks skip while their planner's model is null in `configs/study.yaml`. After
+  every check that starts processes, a leftovers check reads `ps`, `nvidia-smi` and the
+  environment, bridge and WallX server ports. The checks use the study's own code: `run_study.py`
+  with `configs/check_layouts.yaml`, the planner executor, `machine.wallx_setup` and
+  `layout_file`, and the fork's `resolve_native_root`. The run directory must be outside the repo.
+  The report (`day1_report.md` and `.json` in the run directory) is rewritten after every check,
+  without machine paths, home paths or variable values.
+- **Options:** follow the checklist by hand; a shell script; a Python runner on the study's code.
+- **Reason:** GPU time is paid, and hand-typed commands cause mistakes. Reusing the study's code
+  paths tests what the sealed run will run, and an incremental report keeps what finished if the
+  machine stops. Pass needs the row's own evidence: counts are recomputed from the files, not
+  with the code that made them, and GPU memory is compared with the card's real total.
+- **Not automated:** model strings per plan login, chunk length, end-effector frame, execution,
+  memory, one-arm call, PhysX monitor, gripper, step instructions, head-history cost and
+  plan-limit use; also the seed lines in arm A's `eval.log` and the deadline-to-exit seconds of
+  the time-limit row.
+- **Implemented:** `scripts/day1_checks.py`, `tests/test_day1_checks.py`,
+  `docs/day1_checklist.md` (ids and how to run it).
+
 ## Open questions
 
 Every entry above has a recorded reason (2026-12-10). Still to decide or measure:
