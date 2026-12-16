@@ -154,7 +154,7 @@ author gave it, not taken from a source.
 - **Implemented:** `configs/study.yaml` (`planner_run.vla_review: false`);
   `src/planner_study/ura.py`; `tests/test_ura.py`.
 
-### D12. One RoboDojo version for all arms, amendment A1 (2026-12-10, decided, unverified on GPU)
+### D12. One RoboDojo version for all arms, amendment A1 (2026-12-10, replaced by D34)
 - **Decision:** all arms run on RoboDojo `ee67a146` (2026-08-31); arm A uses the WallX adapter
   from XPolicyLab `6baccd57`.
 - **Options:** arm A on RoboDojo main, arms B and C on `ee67a146`; all on `ee67a146`.
@@ -164,7 +164,7 @@ author gave it, not taken from a source.
 - **Implemented:** analysis plan A1 (`7da1645`); `configs/study.yaml` (`upstream`);
   `THIRD_PARTY.md`. Day-1 check: WallX runs on the old RoboDojo.
 
-### D13. Forked harness, amendment A2 (2026-12-10, decided)
+### D13. Forked harness, amendment A2 (2026-12-10, decided; third commit added by D34)
 - **Decision:** arms B and C run on the public fork github.com/IrvinSivya/uni-robot-agent,
   branch `planner-study`, commit `7859dfb`, based on upstream `5e97206`, with exactly two commits:
   the Claude login (D9) and the WALL-OSS connector (D14). The exact diffs are in `patches/`.
@@ -179,7 +179,7 @@ author gave it, not taken from a source.
   `tests/test_patches.py` checks that the patches stay out of prompts, tools and scoring
   (`1c488d5`).
 
-### D14. WALL-OSS connector design (2026-12-10, decided, unverified on GPU)
+### D14. WALL-OSS connector design (2026-12-10, decided, unverified on GPU; bridge pin changed by D34)
 - **Decision:** a `robodojo_x5_ee` binding that sends and receives RoboDojo's native end-effector
   poses and gripper value (16 numbers), converts them to uni-robot-agent's grasp site, and runs
   them through the native pose solver; at most 16 actions per chunk; the environment keeps the
@@ -242,7 +242,7 @@ author gave it, not taken from a source.
   work small. Writing style can still give the planner away (plan section 7).
 - **Implemented:** analysis plan section 7.
 
-### D20. Arm A sanity check against the leaderboard (2026-12-10, decided, unverified on GPU)
+### D20. Arm A sanity check against the leaderboard (2026-12-10, decided, unverified on GPU; caution added by D34)
 - **Decision:** after arm A's 80 episodes, if the leaderboard's 32.25% success lies outside the
   95% Wilson interval of ours, stop and find the cause before arms B and C.
 - **Reason:** catches a broken arm A setup early. It is a rough check only, because the
@@ -342,7 +342,7 @@ author gave it, not taken from a source.
   RGB-only (Table 1). Arm A also sees RGB only, so all arms match.
 - **Implemented:** analysis plan A5; `configs/study.yaml`; `src/planner_study/ura.py`.
 
-### D30. Native short instruction in every arm, amendment A5 (2026-12-10, decided)
+### D30. Native short instruction in every arm, amendment A5 (2026-12-10, decided; reason changed by D34)
 - **Decision:** every arm gets RoboDojo's native instruction at `ee67a146`; the exact string per
   task is in `configs/instructions.yaml`.
 - **Options:** (a) the native instruction; (b) the official Detail Description from RoboDojo
@@ -406,6 +406,68 @@ author gave it, not taken from a source.
   planner-alone figure is for an older Astra (GPT-6), so the arm B plausibility check stays rough.
 - **Implemented:** analysis plan A7; `configs/study.yaml` (`gpt_astra`); README; day-1 checklist.
 
+### D34. All arms on RoboDojo 1c17559, amendment A8 (2026-12-15, decided, unverified on GPU)
+- **Decision:** replaces D12. Every arm runs RoboDojo `1c17559` (main on 2026-12-13, RoboDojo
+  Verified) with its own submodule pins: XPolicyLab `e17e8b0`, IsaacLab and cuRobo unchanged.
+  Every arm uses the Hugging Face assets at `7289160` (ASSET_VERSION 2026.12.01). Arm A uses the
+  WallX adapter from XPolicyLab `e17e8b0` (same code as `6baccd57`). Arms B and C run fork commit
+  `9bcc6e5`, a third commit on top of D13's two: version pins; RoboDojo's zero-delay camera
+  settings and headless viewport in the environment server (for the same launch as arm A; without
+  them RoboDojo `1c17559` adds a render pass per capture, `render_sync.py:139-141`); reset with
+  the layout id as RoboDojo's seed, as arm A's evaluator does, instead of 0 for every episode;
+  the missing `output/videos` folder, and a `video_error` instead of a failed finish when a video
+  cannot be saved; and `native_unstable`, `native_physx_broken` and `layout_id` in the outcome.
+  The bridge is pinned to XPolicyLab `e17e8b0` (D14). No planner prompt, tool, step limit or
+  scoring change.
+- **Options:** (a) stay on `ee67a146` for every arm; (b) move every arm to `1c17559`; (c) move
+  only arm A to `1c17559`, so the arms would differ in task code; (d) pin a pre-Verified commit
+  near the WallX leaderboard entry's date, e.g. `f57e163`. The owner chose (b).
+- **Reason:** the owner's choice of 2026-12-15: up to date, consistent across arms, and easier to
+  defend. The owner also aimed to be closer to the leaderboard. That holds for RoboDojo's current
+  code, but not for the WallX entry (2026-10-28): main on that date was `f57e163` (2026-10-21),
+  12 files changed from `ee67a146`, while `f57e163` to `1c17559` changes 95 files in `task/`,
+  `env/` and `src/`; the camera fix is already in `f57e163`. Which commit the entry used is
+  unverified. The old version lacks upstream's camera fix (`6e3190f`, 2026-09-12): each camera
+  frame was one render behind the physics. Day-1 setup check (old version, unsealed make_kong
+  layouts 0-4, not study data): WALL-OSS solved 0 of 5 in two runs, and 2 of 5 with the three
+  camera settings added by hand. Verified also fixes task and scoring code. The old pin's asset
+  revision (`269457a3`) no longer exists on Hugging Face.
+- **Instruction:** every arm keeps the short native instruction, read at `1c17559` (only
+  `organize_table` changed). D30's reason, that the Detail Description came after the pinned
+  commit, no longer holds: it exists at `1c17559`. What still holds: WallX reads the short
+  instruction in arm A, so all arms get the same text, and keeping it needs no planner-visible
+  change. To be confirmed by the owner (open question 4).
+- **Cautions:** the leaderboard's WALL-OSS entry (2026-10-28) predates Verified (2026-12-01) and
+  likely ran on code much nearer `ee67a146` plus the camera fix (unverified), so the arm A check
+  (D20) is weaker under A8, not stronger. Upstream says Verified has minimal impact on results; not
+  checked. Hugging Face has only the branch `main` for the assets, and already dropped the old
+  revision. RoboDojo now ends an episode it marks unstable (make_kong, play_tic_tac_toe) and arm
+  A's evaluator leaves it out of its count; the rule for all arms is still open (question 5).
+  Seeding: upstream uni-robot-agent reset every episode with seed 0, while arm A seeds with the
+  layout id, and task code re-seeds from it before random choices (`make_kong.py:78-79`,
+  `play_tic_tac_toe.py:173-174`); the fork now uses the layout id, so this difference is gone,
+  but it holds only because the layout files are numbered 0 to count-1 without gaps (checked for
+  all 8 tasks at `7289160`).
+  PhysX checks differ between arms, as before: arm A only for tasks with an articulation
+  (fill_egg_holder of the 8), uni-robot-agent for every task. Scores from the two versions cannot
+  be compared.
+- **Implemented:** analysis plan A8; `patches/uni-robot-agent/0003-*` and `patches/README.md`;
+  `tests/test_patches.py` (checks for patch 0003); `configs/study.yaml` (`upstream`);
+  `configs/instructions.yaml`; `configs/skills_manifest.yaml` (fork commit only);
+  `scripts/setup_uni_robot_agent.sh`; `THIRD_PARTY.md`; README; `tests/fork/` (four new tests);
+  integration notes, "The fork". GPU checks: day-1 checklist section 2.
+- **Still to do:** the fork commit is not pushed yet. Push order: first fast-forward and push the
+  fork's `planner-study` branch to `9bcc6e5`, then push this repo; CI
+  (`.github/workflows/ci.yml:34`) runs `scripts/setup_uni_robot_agent.sh`, which fetches
+  `planner-study` and checks out that commit. Before the main run (not needed for this commit):
+  the executor contract (`src/planner_study/runner.py:39`, now `{"success", "score"}`) must also
+  carry the unstable and PhysX flags, so the question 5 rule can be applied the same way to every
+  arm: the planner executor reads `native_unstable` and `native_physx_broken` from the run's
+  `native_outcome.json`, and classifies a run whose `environment/server_error.txt` shows
+  `UnStableError` (instability found at reset, before any outcome exists), `PhysXBrokenError` or
+  `PhysXFatalError` the same way; the arm A executor reads the unstable and abandoned ids from its
+  result folder.
+
 ## Open questions
 
 Every entry above has a recorded reason (2026-12-10). Still to decide or measure:
@@ -413,3 +475,30 @@ Every entry above has a recorded reason (2026-12-10). Still to decide or measure
 1. Exact planner model strings and reasoning effort for the five planners (pilot, D31).
 2. Whether 880 episodes fit the 7-day target; measured in the pilot (D31).
 3. Phase 2 training dry run: confirm fine-tuning starts from the released checkpoint and fix N.
+4. Instruction under A8: keep the short native instruction in every arm, or give planners the
+   Detail Description that now exists (D34)?
+5. Episodes RoboDojo marks unstable (during the episode, or at reset before it starts) and
+   PhysX-broken episodes: one rule for every arm, for example rerun as an infrastructure fault
+   (D21) and drop the layout from every condition if it stays unstable, or count it as a failure
+   (D34). Arm A's evaluator treats both as non-samples (`src/eval_client/main.py:376-470`).
+6. PhysX checks: keep uni-robot-agent's check on for every task and report it, or match arm A's
+   rule (D34)?
+7. Sealed layouts at assets `7289160`: candidates over all ids (55-75 per task, section 3 as
+   written) or only ids 0-49 (RoboDojo's `eval_nums: 50`); and how arm A runs exact sealed ids,
+   since its evaluator runs ids in order up to 50. Not with a folder holding only the sealed
+   files: `SeedManager.init_eval` numbers files by their place in the sorted folder, not by the
+   number in the name (`seed_manager.py:41-45`), so `make_kong_13.json` alone would run as layout
+   0 with seed 0. Use RoboDojo's resume manifest to mark every other id abandoned
+   (`seed_manager.py:46-58`), as XPolicyLab's `scripts/run_robodojo_layout_range.sh` does at
+   `e17e8b0`, which keeps the real ids and seeds (unverified on GPU), or an executor that calls
+   `env.reset(seed=[id])` itself.
+8. play_tic_tac_toe has 75 seed-0 layout files but only 2 distinct file contents at `7289160`
+   (ids 0-54 one file, 55-74 the other; same pattern in the older copy `35ab585`). With the fork
+   seeding by layout id, episodes with the same file differ only in the random seed, which picks
+   every opponent move (`play_tic_tac_toe.py:173-174`), in every arm. The seed also feeds
+   RoboDojo's other seeded steps (`layout_manager.py:152`, camera set-up `camera_manager.py:390-391`);
+   whether those draw anything for these tasks is unverified. The day-1 setup run used ids 1-5, the same file as 9 of the 10 sealed ids
+   (6, 7, 10, 18, 19, 20, 21, 36, 43; not 62; under the 0-49 rule of question 7, all 10), so the rule that sealed layouts are never used for
+   debugging (analysis plan section 3) holds only by id. Decide before sealing: accept and report
+   it, or change the tic-tac-toe candidates (for example only ids 55-74, the other file, which
+   day 1 did not use).

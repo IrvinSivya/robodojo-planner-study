@@ -38,10 +38,12 @@ RoboDojo Agent Track rules (in force since 2026-11-14): no memory across episode
 task-specific prompts, no tuning on the test tasks, one seed for agent runs. Planners see RGB
 images only, with no depth and no segmentation service. The harness runs with its defaults
 except these documented changes: the Claude plan login, the WALL-OSS connector, per-task prompt
-hints off, no SAM3 and no depth ([decisions](docs/decisions.md) D9, D14, D17, D28, D29). All arms
-get RoboDojo's short native instruction, because the longer official task description came after
-the pinned RoboDojo version (D30). The flywheel trains on RoboDojo rollouts, which the rules
-forbid for official entries, so phase 2 is a local study only.
+hints off, no SAM3 and no depth ([decisions](docs/decisions.md) D9, D14, D17, D28, D29). Every
+arm runs the same RoboDojo version, `1c17559` (RoboDojo Verified, D34). All arms get RoboDojo's
+short native instruction, the text WALL-OSS reads in arm A, so every arm sees the same task text;
+the longer official task description is not used (D30, D34; still to be confirmed). The
+flywheel trains on RoboDojo rollouts, which the rules forbid for official entries, so phase 2 is
+a local study only.
 
 ## Layout
 
@@ -65,8 +67,10 @@ uv run pytest
 
 Arms B and C run on a small public fork of uni-robot-agent
 ([IrvinSivya/uni-robot-agent](https://github.com/IrvinSivya/uni-robot-agent/tree/planner-study)).
-It lets the Claude planner use a plan login and connects WALL-OSS as the robot model; it does
-not change planner prompts, tools, limits or scoring. The exact diffs are in [patches/](patches/).
+It lets the Claude planner use a plan login, connects WALL-OSS as the robot model, and pins the
+RoboDojo connector to RoboDojo `1c17559` (RoboDojo Verified) with the same camera settings and
+per-layout random seed as RoboDojo's own evaluator; it does not change planner prompts, tools, limits or scoring. The
+exact diffs are in [patches/](patches/).
 `scripts/setup_uni_robot_agent.sh` installs the fork, checks it against those diffs, and
 `tests/fork/` tests it without a simulator.
 

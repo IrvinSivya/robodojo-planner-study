@@ -223,7 +223,7 @@ phase 2 results are labelled local study only.
 Dated changes decided after the first version and before any run. Where an amendment and the
 text above disagree, the amendment wins.
 
-**A1 (2026-12-10): one RoboDojo version for all arms.** uni-robot-agent only runs on RoboDojo
+**A1 (2026-12-10, replaced by A8): one RoboDojo version for all arms.** uni-robot-agent only runs on RoboDojo
 `ee67a1468510da7624a089164402359f2afc72c8` (2026-08-31). Arm A runs on the same commit, with
 the WallX adapter from XPolicyLab `6baccd57ff958570d0db1588370289ee36c8bb70` (the XPolicyLab
 version uni-robot-agent's robot-model bridge is pinned to). So all arms share the task code,
@@ -303,6 +303,63 @@ Astra work on one request for hours, stays off: each episode has the harness's o
 and planner loop. The model string the plan login exposes, and that Astra is available on the
 plan, are checked in the pilot before the first sealed episode. Decided before any run.
 
+**A8 (2026-12-15): all arms move to RoboDojo 1c17559 (RoboDojo Verified).** Replaces A1. Every
+arm runs RoboDojo `1c1755931445fa74c4ccf3a6dcd240fc9bf2f85e` (main on 2026-12-13, 34 commits
+after `ee67a146`) with its own submodules: XPolicyLab `e17e8b0934d193374a1aa16d90c9f0c64ca46d2e`,
+IsaacLab and cuRobo unchanged. Every arm uses the Hugging Face assets `RoboDojo-Benchmark/RoboDojo`
+at `7289160159f99f9a65d3dc56921b053e14676326` (ASSET_VERSION 2026.12.01). Arm A uses the WallX
+adapter from that XPolicyLab; its code is the same as at `6baccd57`. Arms B and C get a third
+fork commit (A2; `patches/uni-robot-agent/0003-*`): the new version pins; the zero-delay camera
+settings and headless viewport that RoboDojo's own evaluator uses; RoboDojo's random seed set to
+the episode's layout id, as arm A's evaluator does (uni-robot-agent used 0 for every episode);
+a missing video folder; and flags in the outcome for episodes RoboDojo marks unstable or PhysX
+broken. No planner prompt, tool, step limit or scoring change. A5's instruction commit becomes
+`1c17559`; A5's reason that the Detail Description came after the pinned commit no longer holds
+(D34). Which instruction every arm gets, and whether the sealed candidates are all layout ids or
+only 0-49, are pending owner decision (`docs/decisions.md`, open questions 4 and 7) and are fixed
+here before the first sealed run. Until then every arm keeps RoboDojo's short native instruction,
+read at `1c17559`; only `organize_table` changed (`configs/instructions.yaml`). Seed-0 `arx_x5`
+layout counts: fill_pen_holder 55, classify_objects 55, put_bottles_into_dustbin 55,
+play_tic_tac_toe 75, fill_egg_holder 65, organize_table 55, make_kong 65, play_stacking_toy 55.
+Section 9's "40 unsealed" layouts become the candidate count minus 10.
+
+Reasons: one current version for every arm. It has the camera fix (upstream `6e3190f`,
+2026-09-12): on the old version each camera frame was one render behind the physics. It has the
+task and scoring fixes of RoboDojo Verified (2026-12-01). It is easier to defend. The old pin's
+asset revision no longer exists on Hugging Face. The owner also aimed to be closer to the
+leaderboard; this holds for RoboDojo's current code, not for the WallX leaderboard entry
+(2026-10-28), which predates Verified. On 2026-10-28 RoboDojo main was `f57e163` (2026-10-21):
+12 files changed from `ee67a146`, against 95 files in `task/`, `env/` and `src/` from `f57e163` to
+`1c17559`, and the camera fix is already in `f57e163`. Which commit the entry used is unverified.
+Day-1 setup check (old version, unsealed make_kong layouts 0-4, not study data): WALL-OSS solved
+0 of 5 in two runs without the camera settings and 2 of 5 with them added by hand.
+
+Changes reported with the results:
+- Every arm launches Isaac with RoboDojo's zero-delay camera settings, so frames match the
+  physics. (Without them RoboDojo `1c17559` adds a render pass per capture instead.)
+- Every arm seeds RoboDojo with the layout id. Task code re-seeds from it before random choices
+  (make_kong's discarded tile, every tic-tac-toe opponent move), so all arms face the same
+  episode on the same layout. Upstream uni-robot-agent used seed 0 for every episode.
+- Task and reward code changed for all 8 tasks, so scores are not comparable with `ee67a146`.
+- RoboDojo now ends an episode it marks unstable, with success false (make_kong and
+  play_tic_tac_toe can do this). Arm A's evaluator leaves such episodes out of its own count.
+  Every arm records them, together with PhysX-broken episodes and instability found at reset,
+  and one rule for all arms is fixed before the first sealed run.
+- PhysX checks differ between arms (also true before A8): arm A turns them on only for tasks with
+  an articulation (of the 8, only fill_egg_holder); uni-robot-agent turns them on for every task.
+- Arm A and arm C each use their own WallX server.
+- Scores use RoboDojo's native reward only; its new VLM rubric is not used.
+
+Limit: the leaderboard's WALL-OSS entry (2026-10-28) predates RoboDojo Verified and was likely
+produced on code much nearer `ee67a146` plus the camera fix (unverified), so the arm A check
+(section 8) is weaker under A8, not stronger. Upstream says Verified has minimal impact on
+results; this is not checked. Sealed layouts are kept out of debugging only by id: at
+`7289160`, play_tic_tac_toe layout files 0-54 are byte-identical (also in the older asset copy
+`35ab585` that was checked), so the day-1 setup run on ids 1-5 used the same layout file as 9 of
+the 10 sealed ids under section 3 (all but 62); such episodes differ only in the random seed.
+How to handle this is open question 8 in `docs/decisions.md`, settled before sealing. The day-1 runs on the old version are
+setup checks, not study results.
+
 ## Change log
 
 - 2026-12-10: first version.
@@ -316,3 +373,5 @@ plan, are checked in the pilot before the first sealed episode. Decided before a
   (amendment A2); its content is unchanged.
 - 2026-12-10: amendments A5 (run settings) and A6 (five planner models) added, before any run.
 - 2026-12-11: amendment A7 (P2 is GPT-6.3 Astra) added, before any run.
+- 2026-12-15: amendment A8 (RoboDojo 1c17559, XPolicyLab e17e8b0, assets 7289160, fork commit 3)
+  added, before any sealed run. A1 is marked as replaced.

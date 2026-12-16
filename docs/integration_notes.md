@@ -9,9 +9,11 @@ Commits read:
 | Repo | Commit | Date |
 |---|---|---|
 | RoboDojo-Benchmark/RoboDojo | `a2bf7a7e640eea2d9df9e8d8b967c809d079ad13` (main) | 2026-12-04 |
-| RoboDojo-Benchmark/RoboDojo | `ee67a1468510da7624a089164402359f2afc72c8` (pinned by uni-robot-agent) | 2026-08-31 |
+| RoboDojo-Benchmark/RoboDojo | `ee67a1468510da7624a089164402359f2afc72c8` (pinned by uni-robot-agent until A8) | 2026-08-31 |
+| RoboDojo-Benchmark/RoboDojo | `1c1755931445fa74c4ccf3a6dcd240fc9bf2f85e` (main, all arms since A8; read 2026-12-15) | 2026-12-13 |
 | XPolicyLab/XPolicyLab | `a286899bb8abf79184fcf7648769dfda78c63462` (main) | 2026-12-09 |
-| XPolicyLab/XPolicyLab | `6baccd57ff958570d0db1588370289ee36c8bb70` (pinned by uni-robot-agent) | 2026-11-04 |
+| XPolicyLab/XPolicyLab | `6baccd57ff958570d0db1588370289ee36c8bb70` (pinned by uni-robot-agent until A8) | 2026-11-04 |
+| XPolicyLab/XPolicyLab | `e17e8b0934d193374a1aa16d90c9f0c64ca46d2e` (RoboDojo `1c17559`'s submodule pin, all arms since A8; read 2026-12-15) | 2026-11-29 |
 | Open-RUA/uni-robot-agent | `5e97206af530228bfcb5678a59800fefe3f4a55c` (main) | 2026-12-09 |
 | StarrickLiu/wall-x | `b18112d879bbc524363ddce32eb7c5b18448124a` (`starrick/oss-training`) | 2026-11-02 |
 | HF dataset RoboDojo-Benchmark/RoboDojo | `7289160159f99f9a65d3dc56921b053e14676326` | 2026-12-01 |
@@ -20,6 +22,10 @@ Commits read:
 Paths below are relative to each repo root. `URA` = uni-robot-agent, `XPL` = XPolicyLab.
 
 ## Biggest finding: two RoboDojo versions
+
+**Superseded 2026-12-15 by amendment A8:** every arm now runs RoboDojo `1c17559` and the fork
+pins the connector to it ("The fork", commit 3). The text below is kept as the record of the
+first decision.
 
 uni-robot-agent runs the simulator itself (it does not use RoboDojo's eval server) and refuses
 to start unless RoboDojo is checked out at exactly `ee67a146` with a clean tree
@@ -100,7 +106,8 @@ Shipped actor backends: `openpi`/`pi05`, `gr00t`, `navila`, `xpolicylab`
 (`services/actor/registry.py:30-39`). The `xpolicylab` backend (runtime label `xpolicylab_ws`)
 forwards each request to an XPolicyLab WebSocket model server (`backends/xpolicylab/`), one
 session at a time (`config.py:64-65`), pinned to XPolicyLab `6baccd57` with source-hash checks on
-the client files (`config.py:11`, `client.py:16-33`). WallX exists at `6baccd57`.
+the client files (`config.py:11`, `client.py:16-33`). WallX exists at `6baccd57`. Since A8 the
+fork pins the bridge to `e17e8b0` instead (fork commit 3); its WallX code is the same.
 
 What is missing:
 
@@ -143,9 +150,9 @@ Two more facts found while writing the fix:
 ## The fork (amendment A2)
 
 github.com/IrvinSivya/uni-robot-agent, branch `planner-study`, commit
-`7859dfbaec6b3dd4e001bdfd0777e43684e89a1d`, based on upstream `5e97206`. The exact diffs are in
+`9bcc6e59aec058286083f8bf520a572ef8b97394`, based on upstream `5e97206`. The exact diffs are in
 `patches/uni-robot-agent/`; `scripts/setup_uni_robot_agent.sh` installs the fork and checks that
-the patches turn upstream into exactly that commit. Two commits:
+the patches turn upstream into exactly that commit. Three commits:
 
 1. `a04d81b` Claude plan login (section a). 2 lines.
 2. `7859dfb` End-effector robot-model connector, about 210 lines:
@@ -169,9 +176,46 @@ the patches turn upstream into exactly that commit. Two commits:
      per episode should be reported with arm C results.
    - Example service config: `examples/services/xpolicylab_wallx_x5_ee.toml` (one bridge per
      episode, `memory_task_id` = native task name).
+3. `9bcc6e5` Run the RoboDojo connector on RoboDojo `1c17559` (amendment A8), about 50 lines:
+   - `native_compat.py`: the required RoboDojo commit is `1c17559`; uni-robot-agent still
+     refuses any other commit or a dirty tree.
+   - `deployment.toml`: RoboDojo `1c17559` and assets `7289160` for the isolated setup (the old
+     asset revision `269457a3` no longer exists on Hugging Face).
+   - XPolicyLab bridge (`config.py`, `client.py`): pinned to `e17e8b0`; one client hash changes,
+     because `ws/protocol/client.py` gained 8 lines that re-raise non-retryable `INVALID_FRAME`
+     errors. The other client hashes and the memory client hash are unchanged.
+   - Example configs and `docs/services.md`: the same XPolicyLab pin.
+   - `environment/server.py`: Isaac starts with RoboDojo's three zero-delay Kit settings and
+     `video=True`, as RoboDojo's own eval client does (`src/eval_client/main.py`), and the server
+     stops if the settings are not active. IsaacLab always loads its own kit file, which lacks
+     these settings. Without them frames would not lag at `1c17559`: RoboDojo's render sync then
+     adds one more render pass per capture (`env/camera_manager/capture/render_sync.py:139-141`,
+     called on every observation, `src/eval_client/eval_env.py:339`). The change is for parity
+     with arm A's launch and for speed.
+   - `environment/adapter.py`, reset: RoboDojo's evaluator resets each episode with its layout
+     id as the seed (`src/eval_client/main.py:369-376`, `env/seed_manager/seed_manager.py:41-45`),
+     and task code re-seeds from it before random choices (`task/RoboDojo/tasks/make_kong.py:78-79`
+     picks the discarded tile; `play_tic_tac_toe.py:173-174` picks every opponent move).
+     Upstream uni-robot-agent reset with seed 0 for every episode, so the planner arms played a
+     different episode from arm A on the same layout. `start()` now reads the id from the file
+     name `<task>_<id>.json` and resets with `seed=[id]`. The name number equals the evaluator's
+     id because the layout files are numbered 0 to count-1 without gaps (all 8 tasks at
+     `7289160`). A file not named that way is refused.
+   - `environment/adapter.py`, end: `finish()` creates `output/videos` before RoboDojo's
+     `save_video`, which no longer creates the folder at `1c17559`. `save_video` at `1c17559`
+     also raises on any encoder close or rename error (`eval_env.py:1148-1171`); `finish()` now
+     records that as `video_error` instead of failing, because a failed finish call never
+     writes `native_outcome.json` (`integrations/prepared_episode.py:126-135`). `outcome()`
+     adds `native_unstable` (RoboDojo marked the episode unstable), `native_physx_broken`
+     (RoboDojo's PhysX monitor flagged the room, or a fatal PhysX error) and `layout_id`; the
+     score is unchanged. The outcome is written to `native_outcome.json` in the run folder; the
+     planner never sees it. Instability found at reset ends the server before any outcome exists;
+     its only trace is `environment/server_error.txt` with `UnStableError`, which the study
+     executor must classify (decisions.md D34, "Still to do").
+   - `SOURCE.md` and a `curobo.py` docstring: the new versions.
 
 Not changed: planner prompts, tools, step limits, scoring, the Direct-mode tools. Tests:
-`tests/fork/` in this repo (15 tests, no simulator), run in CI against the installed fork; the
+`tests/fork/` in this repo (20 tests, no simulator), run in CI against the installed fork; the
 memory tests use XPolicyLab's real client-state class against a fake server that enforces the
 wall-x request rules.
 
@@ -182,6 +226,13 @@ Differences from arm A that remain, by design or for lack of a better option:
   uni-robot-agent's native pose path (CuRobo with its joint-jump guard on by default).
 - In arm C the memory restarts whenever the planner takes over; in arm A it never restarts.
 - The model gets the planner's step instruction instead of the task instruction.
+- PhysX checks (true before and after A8): arm A turns RoboDojo's PhysX log monitor on only for
+  tasks whose config has an `Articulation` section (`src/eval_client/main.py`,
+  `_physx_monitor_needed`; of the 8 tasks, only `fill_egg_holder`); uni-robot-agent turns it on
+  for every task (`native_compat.py:50`). A PhysX warning can stop a planner episode where arm A
+  would continue. Reported with the results.
+- Arm A and arm C each use their own WallX server process. Since XPolicyLab `e17e8b0` a model
+  server accepts one evaluation id per process and one live connection at a time.
 
 ## (c) Where to hook the per-step recorder, and the target format
 
@@ -242,7 +293,10 @@ run a range by marking the rest abandoned. `EVAL_NUM` / `--eval-num` caps the co
 
 uni-robot-agent: one episode per process; `--layout <path to layout json>` (optionally
 `--layout-sha256`) picks the layout, default `<task>_0.json` in seed 0; any seed other than 0 is
-refused (`URA integrations/robodojo/deployment.py:14-15,113-127`).
+refused (`URA integrations/robodojo/deployment.py:14-15,113-127`). Here "seed" is the layout set.
+Since fork commit 3, the random seed of the episode is the layout id from the file name, as in
+arm A (see "The fork"); the planner-visible metadata still says `"seed": 0`, the layout set
+(`environment/server.py:89`).
 
 Enforcing the sealed set: our runner passes each layout file explicitly (URA) or the explicit
 id list (RoboDojo), computed by `src/planner_study/layouts.py`, and records the layout file's

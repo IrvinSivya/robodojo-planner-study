@@ -1,0 +1,289 @@
+From 9bcc6e59aec058286083f8bf520a572ef8b97394 Mon Sep 17 00:00:00 2001
+From: IrvinSivya <122709176+IrvinSivya@users.noreply.github.com>
+Date: Tue, 15 Dec 2026 18:16:50 -0500
+Subject: [PATCH 3/3] Run the RoboDojo connector on RoboDojo 1c17559 (RoboDojo
+ Verified)
+
+Moves the RoboDojo connector and the XPolicyLab bridge to the versions
+RoboDojo's own evaluator uses at 1c17559:
+
+- Pins: RoboDojo 1c17559, assets 7289160 (ASSET_VERSION 2026.12.01),
+  XPolicyLab e17e8b0 (RoboDojo's submodule pin). The bridge accepts the
+  e17e8b0 protocol client, which adds a re-raise for non-retryable
+  INVALID_FRAME errors; the other client and memory sources are unchanged.
+- The environment server launches Isaac with RoboDojo's zero-delay Kit
+  settings and the headless viewport, as RoboDojo's eval client does, and
+  stops if the settings are not active. Without them RoboDojo's render
+  sync adds a render pass per capture instead; this keeps the launch the
+  same as the evaluator's.
+- Reset seeds RoboDojo with the layout id from <task>_<id>.json, as the
+  evaluator does, instead of 0. Task code re-seeds from it before random
+  choices (make_kong's discarded tile, the tic-tac-toe opponent).
+- finish() creates output/videos; RoboDojo's save_video no longer does.
+  A video that cannot be saved is reported as video_error instead of
+  failing the finish call and losing the outcome.
+- The outcome reports native_unstable when RoboDojo marked the episode
+  unstable, native_physx_broken when its PhysX monitor flagged the room
+  or a fatal PhysX error, and the layout_id. Scores, prompts, tools and
+  step limits are unchanged.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+---
+ docs/services.md                              |  2 +-
+ examples/services/xpolicylab_wallx_x5_ee.toml |  2 +-
+ examples/services/xpolicylab_x5.toml          |  2 +-
+ .../integrations/robodojo/SOURCE.md           |  9 +++--
+ .../integrations/robodojo/deployment.toml     |  4 +-
+ .../robodojo/environment/adapter.py           | 37 +++++++++++++++++--
+ .../robodojo/environment/ik/curobo.py         |  2 +-
+ .../robodojo/environment/native_compat.py     |  4 +-
+ .../robodojo/environment/server.py            |  8 +++-
+ .../actor/backends/xpolicylab/client.py       |  2 +-
+ .../actor/backends/xpolicylab/config.py       |  2 +-
+ 11 files changed, 55 insertions(+), 19 deletions(-)
+
+diff --git a/docs/services.md b/docs/services.md
+index 61614e2..05bd352 100644
+--- a/docs/services.md
++++ b/docs/services.md
+@@ -406,7 +406,7 @@ declarations; verify them against the chosen adapter and checkpoint.
+ 
+ Prepare the upstream checkout and the model's own environment/weights using its
+ instructions. Both client sources and server must use revision
+-`6baccd57ff958570d0db1588370289ee36c8bb70`. Keep this checkout separate from the
++`e17e8b0934d193374a1aa16d90c9f0c64ca46d2e`. Keep this checkout separate from the
+ existing pinned Pi0.5 runtime. From the prepared XPolicyLab checkout, start its
+ official server with the chosen policy's deployment YAML:
+ 
+diff --git a/examples/services/xpolicylab_wallx_x5_ee.toml b/examples/services/xpolicylab_wallx_x5_ee.toml
+index 3cddde5..909de22 100644
+--- a/examples/services/xpolicylab_wallx_x5_ee.toml
++++ b/examples/services/xpolicylab_wallx_x5_ee.toml
+@@ -5,7 +5,7 @@
+ backend = "xpolicylab"
+ upstream_url = "ws://127.0.0.1:19000"
+ xpolicylab_root = "/absolute/path/to/XPolicyLab"
+-upstream_revision = "6baccd57ff958570d0db1588370289ee36c8bb70"
++upstream_revision = "e17e8b0934d193374a1aa16d90c9f0c64ca46d2e"
+ model = "wall-oss-1.0-lite-robodojo"
+ model_config_name = "WallX deploy.yml at upstream_revision"
+ # SHA-256 of checkpoint/model.safetensors; deployment-owned, not attested by the server.
+diff --git a/examples/services/xpolicylab_x5.toml b/examples/services/xpolicylab_x5.toml
+index b331abf..2939912 100644
+--- a/examples/services/xpolicylab_x5.toml
++++ b/examples/services/xpolicylab_x5.toml
+@@ -4,7 +4,7 @@
+ backend = "xpolicylab"
+ upstream_url = "ws://127.0.0.1:19000"
+ xpolicylab_root = "/absolute/path/to/XPolicyLab"
+-upstream_revision = "6baccd57ff958570d0db1588370289ee36c8bb70"
++upstream_revision = "e17e8b0934d193374a1aa16d90c9f0c64ca46d2e"
+ model = "your_x5_vla"
+ model_config_name = "your_x5_config"
+ # Deployment-owned weight identity; not attested by the WebSocket server.
+diff --git a/uni_robot_agent/integrations/robodojo/SOURCE.md b/uni_robot_agent/integrations/robodojo/SOURCE.md
+index 8620d22..b993281 100644
+--- a/uni_robot_agent/integrations/robodojo/SOURCE.md
++++ b/uni_robot_agent/integrations/robodojo/SOURCE.md
+@@ -17,18 +17,19 @@ it does not run the upstream autonomous policy loop or benchmark scheduler.
+ 
+ ## Pinned runtime
+ 
+-- RoboDojo: `ee67a1468510da7624a089164402359f2afc72c8`.
+-- XPolicyLab: `432f82b1758c5b1202e42a3dfe014546dbc50871`.
++- RoboDojo: `1c1755931445fa74c4ccf3a6dcd240fc9bf2f85e`.
++- XPolicyLab: `e17e8b0934d193374a1aa16d90c9f0c64ca46d2e` (RoboDojo's submodule pin).
+ - IsaacLab: `afca7b09d60d8beb9c1cb28b43066499940b969b`.
+ - CuRobo: `d17b54ce32cba095c0b000c4c58777075d11de0e`.
+-- XPolicyLab Python-source SHA256: `807d83318fe6c48da1cb4da6627e2313cf072561c756fe8a754d4285d33ac229`
++- Assets: Hugging Face dataset RoboDojo-Benchmark/RoboDojo `7289160159f99f9a65d3dc56921b053e14676326` (ASSET_VERSION 2026.12.01).
++- Pi0.5 actor recipe XPolicyLab `432f82b1758c5b1202e42a3dfe014546dbc50871` Python-source SHA256: `807d83318fe6c48da1cb4da6627e2313cf072561c756fe8a754d4285d33ac229`
+   across 3536 Python files, computed by `source_hash`.
+ 
+ Clone the official repository independently and initialize the recorded submodules:
+ 
+ ```bash
+ git clone https://github.com/RoboDojo-Benchmark/RoboDojo.git /path/to/RoboDojo
+-git -C /path/to/RoboDojo checkout ee67a1468510da7624a089164402359f2afc72c8
++git -C /path/to/RoboDojo checkout 1c1755931445fa74c4ccf3a6dcd240fc9bf2f85e
+ git -C /path/to/RoboDojo submodule update --init --recursive
+ ```
+ 
+diff --git a/uni_robot_agent/integrations/robodojo/deployment.toml b/uni_robot_agent/integrations/robodojo/deployment.toml
+index 1abd277..b81f6e0 100644
+--- a/uni_robot_agent/integrations/robodojo/deployment.toml
++++ b/uni_robot_agent/integrations/robodojo/deployment.toml
+@@ -1,9 +1,9 @@
+ name = "robodojo"
+ python = "python3.11"
+ repository = "https://github.com/RoboDojo-Benchmark/RoboDojo.git"
+-revision = "ee67a1468510da7624a089164402359f2afc72c8"
++revision = "1c1755931445fa74c4ccf3a6dcd240fc9bf2f85e"
+ asset_repository = "RoboDojo-Benchmark/RoboDojo"
+-asset_revision = "269457a3b42d8d0ae69898a601f2c1487c2f826e"
++asset_revision = "7289160159f99f9a65d3dc56921b053e14676326"
+ asset_preparation = "private-robot-config-overlay-v1"
+ isaaclab_build_compat = "starlette-0.45.3+ura.1-source-layout"
+ isaaclab_extensions = ["isaaclab", "isaaclab_assets", "isaaclab_tasks", "isaaclab_rl", "isaaclab_mimic", "isaaclab_contrib"]
+diff --git a/uni_robot_agent/integrations/robodojo/environment/adapter.py b/uni_robot_agent/integrations/robodojo/environment/adapter.py
+index 0640585..78045a2 100644
+--- a/uni_robot_agent/integrations/robodojo/environment/adapter.py
++++ b/uni_robot_agent/integrations/robodojo/environment/adapter.py
+@@ -4,6 +4,7 @@ from __future__ import annotations
+ 
+ import hashlib
+ import math
++import re
+ import time
+ from collections import deque
+ from pathlib import Path
+@@ -80,7 +81,8 @@ class Adapter:
+         self.depth_enabled = depth_enabled
+         self.calibration_enabled = calibration_enabled
+         self.started = self.sealed = self.closed = False
+-        self.stop_reason = self.finish_request = None
++        self.stop_reason = self.finish_request = self.video_error = None
++        self.layout_id = None
+         self.physics_per_tick = round(1 / (25 * env.dt))
+         if not np.isclose(self.physics_per_tick * env.dt, 1 / 25):
+             raise ValueError("Native timestep is incompatible with 25 Hz control")
+@@ -131,8 +133,12 @@ class Adapter:
+             raise RequestRejected("Native initialization was already attempted")
+         self.started = True
+         if reset:
+-            self.env.seed_manager.seed_info = {self.slot: {"scene_layout": str(self.layout)}}
+-            self.env.reset(seed=[0])
++            # RoboDojo's evaluator resets each episode with its layout id as the seed, and task
++            # code re-seeds from it before random choices (e.g. make_kong's discard, the
++            # tic-tac-toe opponent). Seed the same way so every arm plays the same episode.
++            self.layout_id = self._layout_id()
++            self.env.seed_manager.seed_info = {self.layout_id: {"scene_layout": str(self.layout)}}
++            self.env.reset(seed=[self.layout_id])
+             # Match native evaluation: rewards and supporting arms follow reset.
+             self.env.run_reward()
+             if hasattr(self.env, "get_score"):
+@@ -152,6 +158,21 @@ class Adapter:
+         self.description.metadata["goal_region_search"] = True
+         return self.read_state()
+ 
++    def _layout_id(self) -> int:
++        # SeedManager.init_eval numbers <task>_<N>.json files by sorted N; RoboDojo's frozen
++        # layout sets are numbered 0..count-1 without gaps, so N is the evaluator's layout id.
++        task = re.escape(str(self.env.seed_manager.task_name))
++        match = re.fullmatch(rf"{task}_(\d+)\.json", self.layout.name)
++        if match is None:
++            raise ValueError("RoboDojo layout file must be named <task>_<id>.json")
++        return int(match.group(1))
++
++    def _physx_broken(self) -> bool:
++        if not getattr(self.env, "physx_monitor_enabled", False):
++            return False
++        monitor = self.env._physx_get_monitor()
++        return bool(monitor.is_fatal() or self.slot in monitor.get_broken_envs())
++
+     def _initialize_robot_geometry(self):
+         from .robot_geometry import load_robot_geometry
+         from .gripper_geometry import X5Gripper
+@@ -446,6 +467,10 @@ class Adapter:
+             "terminated": bool(complete and not truncated), "truncated": bool(truncated),
+             "steps": self.steps, "step_limit": int(self.env.step_lim), "finish_request": self.finish_request,
+             "stop_reason": self.stop_reason or ("native_terminal" if complete else None),
++            "native_unstable": self.slot in getattr(self.env, "unstable_envs", ()),
++            "native_physx_broken": self._physx_broken(),
++            "layout_id": self.layout_id,
++            "video_error": self.video_error,
+         }
+ 
+     def finish(self, reason: str, status: str | None = None) -> dict[str, Any]:
+@@ -458,7 +483,11 @@ class Adapter:
+                 score = float(self.env.reward_manager.get_reward(final_check=True)[self.slot])
+                 self.env.success[self.slot] = score > 1 - 1e-3
+                 self.env.end_flag[self.slot] = True
+-            self.env.save_video(self.slot, str(self.output / "videos" / "episode.mp4"), reason)
++            try:
++                (self.output / "videos").mkdir(parents=True, exist_ok=True)
++                self.env.save_video(self.slot, str(self.output / "videos" / "episode.mp4"), reason)
++            except Exception as error:  # noqa: BLE001 - a lost video must not lose the outcome.
++                self.video_error = f"{type(error).__name__}: {error}"
+         return self.outcome()
+ 
+     def close(self) -> None:
+diff --git a/uni_robot_agent/integrations/robodojo/environment/ik/curobo.py b/uni_robot_agent/integrations/robodojo/environment/ik/curobo.py
+index c26e87f..e8e2d85 100644
+--- a/uni_robot_agent/integrations/robodojo/environment/ik/curobo.py
++++ b/uni_robot_agent/integrations/robodojo/environment/ik/curobo.py
+@@ -1,4 +1,4 @@
+-"""cuRobo v2 boundary for RoboDojo ee67a146; no global solver monkeypatches.
++"""cuRobo v2 boundary for RoboDojo 1c17559; no global solver monkeypatches.
+ 
+ The native planner owns the 32-seed solver. This wrapper owns only the lazy
+ 128-seed fallback and serializes shared planner access across room adapters.
+diff --git a/uni_robot_agent/integrations/robodojo/environment/native_compat.py b/uni_robot_agent/integrations/robodojo/environment/native_compat.py
+index 5618348..303186e 100644
+--- a/uni_robot_agent/integrations/robodojo/environment/native_compat.py
++++ b/uni_robot_agent/integrations/robodojo/environment/native_compat.py
+@@ -1,6 +1,6 @@
+ """Pinned external RoboDojo boundary.
+ 
+-Supported native revision: ee67a1468510da7624a089164402359f2afc72c8.
++Supported native revision: 1c1755931445fa74c4ccf3a6dcd240fc9bf2f85e.
+ The evaluator expects a policy client even for externally supplied joint actions.
+ Replace only its reset-only client during construction; never implement actor calls.
+ """
+@@ -8,7 +8,7 @@ Replace only its reset-only client during construction; never implement actor ca
+ from pathlib import Path
+ import subprocess
+ 
+-NATIVE_COMMIT = "ee67a1468510da7624a089164402359f2afc72c8"
++NATIVE_COMMIT = "1c1755931445fa74c4ccf3a6dcd240fc9bf2f85e"
+ # This per-call target-span guard is not a hardware limit or collision-free guarantee.
+ MAX_IK_JOINT_DELTA_RAD = 1.0
+ 
+diff --git a/uni_robot_agent/integrations/robodojo/environment/server.py b/uni_robot_agent/integrations/robodojo/environment/server.py
+index 1deff91..9920580 100644
+--- a/uni_robot_agent/integrations/robodojo/environment/server.py
++++ b/uni_robot_agent/integrations/robodojo/environment/server.py
+@@ -178,10 +178,16 @@ def main(argv=None, *, integration="robodojo", runtime=native_compat):
+         "/log/file": "kit.log",
+     }
+     kit_args = " ".join(f"--{key}={kit / value}" for key, value in settings.items())
++    # RoboDojo 1c17559 launches with these (src/eval_client/main.py:130-133); isaaclab.python.kit lacks them.
++    from env.camera_manager.capture.render_sync import zero_delay_active, zero_delay_kit_args
++    kit_args = f"{kit_args} {zero_delay_kit_args()}"
+     app = None
+     adapter = None
+     try:
+-        app = AppLauncher(headless=True, enable_cameras=True, kit_args=kit_args).app
++        app = AppLauncher(headless=True, enable_cameras=True, video=True, kit_args=kit_args).app
++        if not zero_delay_active():
++            raise RuntimeError("RoboDojo zero-delay Kit settings are not active")
++        print("[uni-robot-agent] RoboDojo zero-delay Kit settings active", flush=True)
+         from src.eval_client.physx_warning_monitor import get_monitor
+ 
+         get_monitor().start(enabled=True)
+diff --git a/uni_robot_agent/services/actor/backends/xpolicylab/client.py b/uni_robot_agent/services/actor/backends/xpolicylab/client.py
+index 93fb3f8..9fad095 100644
+--- a/uni_robot_agent/services/actor/backends/xpolicylab/client.py
++++ b/uni_robot_agent/services/actor/backends/xpolicylab/client.py
+@@ -18,7 +18,7 @@ CLIENT_HASHES = {
+     "ws/__init__.py": "79905987a12ebf318dc0b2b9ec6f375d9b4561bac29d6c27d04e318d8f6e00b3",
+     "ws/model_client.py": "4d6e225ae5f577d862366350dca8742e91dd9527d6e76b8b2a6d48c991212d67",
+     "ws/protocol/__init__.py": "19aeae375e94e58d437d789d0aff07b232c13f375235384d784984631d25d5d9",
+-    "ws/protocol/client.py": "b309f58b1bddd99e56578026b61a15e6cfdc07e843e8a082bfd291d0e853ce5a",
++    "ws/protocol/client.py": "2a172dfbb8ed01b9688ed0a4509f54dc60d0db7957db71c17a23442bd7c34eab",
+     "ws/protocol/codec.py": "8a97ef7e102fd954c266352d81eaceef0f1b0f5504571c03037683efe387865a",
+     "ws/protocol/exceptions.py": "73161f4cdcc7ffc8a87cec94f5459bfcb9113076be272d6cb2a3ff8d69e0c6ce",
+     "ws/protocol/keepalive.py": "7f6b9e636eefcd6c80a4b62e404a6f89e2f7e1a3b6008500312a972d6990a21d",
+diff --git a/uni_robot_agent/services/actor/backends/xpolicylab/config.py b/uni_robot_agent/services/actor/backends/xpolicylab/config.py
+index 24843bd..0eedc03 100644
+--- a/uni_robot_agent/services/actor/backends/xpolicylab/config.py
++++ b/uni_robot_agent/services/actor/backends/xpolicylab/config.py
+@@ -8,7 +8,7 @@ from pydantic import BaseModel, ConfigDict, Field, model_validator
+ 
+ from uni_robot_agent.services.actor.contracts import ActorProfile
+ 
+-XPOLICYLAB_REVISION = "6baccd57ff958570d0db1588370289ee36c8bb70"
++XPOLICYLAB_REVISION = "e17e8b0934d193374a1aa16d90c9f0c64ca46d2e"
+ 
+ 
+ class XPolicyLabConfig(BaseModel):

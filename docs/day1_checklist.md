@@ -1,6 +1,6 @@
 # Day 1 on the GPU machine
 
-What must be checked before the pilot. Nothing here has been run yet. Each item says how to
+What must be checked before the pilot. Only the first arm A checks have run (section 2). Each item says how to
 check it and what counts as a pass. Results go in `results/day1/` and the project log.
 Sealed layouts are never used for any of these checks.
 
@@ -20,15 +20,22 @@ Sealed layouts are never used for any of these checks.
 | Model names | For each of the five planners (Opus 5.5, Sonnet 5.5, Haiku 5.5, GPT-6.3 Astra, GPT-6 Luna), the exact model string each plan login accepts | Set in `configs/study.yaml` `planners` before the first sealed episode |
 | Run settings | One planner episode on a task outside the 8: check the resolved config shows no depth, no SAM3, skill writing off, hints off | All four as in `planner_run` |
 
-## 2. Simulator version (amendment A1)
+## 2. Simulator version (amendments A1, A8)
+
+The first arm A checks ran on 2026-12-15 on the old version (RoboDojo `ee67a146` + XPolicyLab
+`6baccd57` WallX). They are setup checks from before A8, kept out of git and out of the analysis.
+Since A8 every arm runs RoboDojo `1c17559`, so the checks below are repeated on it.
 
 | Check | How | Pass |
 |---|---|---|
-| RoboDojo at `ee67a146`, clean tree | `git -C RoboDojo status --porcelain` is empty | uni-robot-agent's own check passes at start |
-| WallX adapter on the old RoboDojo | Arm A setup (RoboDojo `ee67a146` + XPolicyLab `6baccd57` WallX), 2 Long-Horizon tasks, 5 unsealed layouts each | Runs without errors; success rate and score in the same range as the leaderboard (rough check only) |
-| Layout files | Count `Assets/Eval_Layout/RoboDojo/arx_x5/0/<task>_*.json` per Long-Horizon task | 50 each; then write `configs/sealed_layouts.yaml` with `planner_study.layouts` and commit it before any main run |
+| RoboDojo at `1c17559`, clean tree | In arm A's checkout: `git fetch origin`, `git checkout --detach 1c1755931445fa74c4ccf3a6dcd240fc9bf2f85e`, `git submodule update --init --recursive` (no `--remote`), then `git submodule status --recursive` and `git status --porcelain` | XPolicyLab `e17e8b0`, IsaacLab `afca7b09`, cuRobo `d17b54ce`, none with a `+`, `-` or `U` prefix; status empty; uni-robot-agent's own check passes at start |
+| Assets at `7289160` | `readlink -f Assets`; `git -C .cache/robodojo_assets_repo rev-parse HEAD HEAD:Assets`; `cat Assets/ASSET_VERSION.json`; `grep -c egg_placement_bbox Assets/Object/RoboDojo/Articulation/egg_holder/00000/metadata.json`; `sha256sum Assets/Robots/x5/X5A.urdf Assets/Robots/x5/meshes/link7.STL Assets/Robots/x5/meshes/link8.STL` | `Assets` resolves into `.cache/robodojo_assets_repo/Assets`; `7289160159f99f9a65d3dc56921b053e14676326` and tree `b57170e6a5bf1cc6657f76c2cb8d292486466af2`; `2026.12.01`; at least 1; `7aaa308a1a5b6a213d914db86ba09ddd6252f25cb498ac9a148bfa6c7166a423`, `ec3d40b39cccde0075ca3d16603f14f180fce41a46b446473d384def7a1b0be0`, `29f7a8379cad81797e82e4ba099455cc275ac6ac5bb9e264ce46719fd7d2bb60` (Hugging Face LFS hashes at `7289160`). Never rerun `init_assets.sh` without `HF_REVISION=7289160159f99f9a65d3dc56921b053e14676326` (it defaults to `main`) |
+| Camera settings, every arm | Arm A eval log; uni-robot-agent environment log | `[render_sync] zero-delay Kit settings active; one delivered frame per capture.` in both, `[uni-robot-agent] RoboDojo zero-delay Kit settings active` in the environment log, and never `not active` |
+| WallX adapter on RoboDojo `1c17559` | Arm A setup (RoboDojo `1c17559` + its XPolicyLab `e17e8b0` WallX), make_kong unsealed layouts 0 and 1 | Runs without errors; the result lists both layout ids with scores, and any unstable ids |
+| Planner-arm episode end | Runtime set up with `--wheel` built from the fork (`scripts/release/prepare.py`; without `--wheel`, setup installs PyPI's `uni-robot-agent-runtime==0.2.0`, not the fork); one uni-robot-agent episode on swap_blocks layout 0 (outside the 8) | Ends with an outcome; `output/videos/episode_*.mp4` exists; `native_outcome.json` has `native_unstable` and `native_physx_broken` false, `layout_id` 0 and `video_error` null |
+| Layout files | Count `Assets/Eval_Layout/RoboDojo/arx_x5/0/<task>_*.json` per Long-Horizon task, and `sha256sum` the sealed files | fill_pen_holder 55, classify_objects 55, put_bottles_into_dustbin 55, play_tic_tac_toe 75, fill_egg_holder 65, organize_table 55, make_kong 65, play_stacking_toy 55 (read from Hugging Face); then write `configs/sealed_layouts.yaml` with `planner_study.layouts` and commit it before any main run |
 
-## 3. WALL-OSS as the Hybrid robot model (fork commit `7859dfb`)
+## 3. WALL-OSS as the Hybrid robot model (fork commits `7859dfb` and `9bcc6e5`)
 
 | Check | How | Pass |
 |---|---|---|

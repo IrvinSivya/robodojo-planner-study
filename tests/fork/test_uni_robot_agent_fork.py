@@ -1,7 +1,7 @@
 """RoboDojo end-effector actor (WALL-OSS) and plan-login changes; no simulator needed.
 
 The keyframe-memory tests load XPolicyLab's own client state class and need
-XPOLICYLAB_ROOT pointing at XPolicyLab 6baccd57; they are skipped otherwise.
+XPOLICYLAB_ROOT pointing at XPolicyLab e17e8b0; they are skipped otherwise.
 """
 
 import os
@@ -237,7 +237,7 @@ def history_observation(steps):
 @pytest.fixture
 def memory():
     if not XPOLICYLAB_ROOT:
-        pytest.skip("set XPOLICYLAB_ROOT to XPolicyLab 6baccd57")
+        pytest.skip("set XPOLICYLAB_ROOT to XPolicyLab e17e8b0")
     from uni_robot_agent.services.actor.backends.xpolicylab.kfmem import (
         MemorySession,
         load_state_type,
@@ -293,12 +293,15 @@ def test_memory_requires_state_in_reply(memory):
 
 
 def test_memory_config_requires_task_id():
-    from uni_robot_agent.services.actor.backends.xpolicylab.config import XPolicyLabConfig
+    from uni_robot_agent.services.actor.backends.xpolicylab.config import (
+        XPOLICYLAB_REVISION,
+        XPolicyLabConfig,
+    )
 
     base = dict(
         upstream_url="ws://127.0.0.1:1",
         xpolicylab_root="/x",
-        upstream_revision="6baccd57ff958570d0db1588370289ee36c8bb70",
+        upstream_revision=XPOLICYLAB_REVISION,
         model="w",
         model_config_name="c",
         checkpoint_sha256="0" * 64,
@@ -342,6 +345,118 @@ def test_adapter_records_one_head_frame_per_step():
     assert (
         adapter.head_history[-1].frame.rgb[0, 0, 0] == 9
     )  # same tick re-observed keeps the latest render
+
+
+def test_adapter_finish_creates_the_video_folder(tmp_path):
+
+    saved = []
+
+    def save_video(slot, path, tag):
+        assert Path(path).parent.is_dir()
+        saved.append((slot, path, tag))
+
+    adapter = finishing_adapter(tmp_path, save_video)
+    outcome = adapter.finish("stopped")
+    assert saved == [(0, str(tmp_path / "videos" / "episode.mp4"), "stopped")]
+    assert outcome["native_unstable"] is False
+    assert outcome["video_error"] is None
+
+
+def finishing_adapter(tmp_path, save_video):
+    from uni_robot_agent.integrations.robodojo.environment.adapter import Adapter
+
+    adapter = object.__new__(Adapter)
+    adapter.output, adapter.slot, adapter.sealed, adapter.started = tmp_path, 0, False, False
+    adapter.stop_reason, adapter.finish_request = None, None
+    adapter.layout_id, adapter.video_error = 13, None
+    adapter.env = SimpleNamespace(
+        save_video=save_video,
+        success=[False],
+        end_flag=[False],
+        take_action_cnt=[0],
+        step_lim=10,
+        unstable_envs=set(),
+    )
+    return adapter
+
+
+def test_adapter_finish_keeps_the_outcome_when_the_video_fails(tmp_path):
+    def save_video(slot, path, tag):
+        raise OSError("disk full")
+
+    outcome = finishing_adapter(tmp_path, save_video).finish("stopped")
+    assert outcome["video_error"] == "OSError: disk full"
+    assert outcome["complete"] is False and outcome["layout_id"] == 13
+
+
+def test_adapter_resets_with_the_layout_id_as_seed(tmp_path):
+    """Arm A seeds each episode with its layout id; the planner arms must do the same."""
+    from uni_robot_agent.integrations.robodojo.environment.adapter import Adapter
+
+    layout = tmp_path / "make_kong_13.json"
+    layout.write_text("{}")
+    resets = []
+
+    class Stop(Exception):
+        pass
+
+    def reset(seed):
+        resets.append((seed, dict(env.seed_manager.seed_info)))
+        raise Stop  # the rest of start() needs the simulator
+
+    env = SimpleNamespace(
+        seed_manager=SimpleNamespace(task_name="make_kong", seed_info={}), reset=reset
+    )
+    adapter = object.__new__(Adapter)
+    adapter.started, adapter.env, adapter.layout, adapter.layout_id = False, env, layout, None
+    with pytest.raises(Stop):
+        adapter.start()
+    assert resets == [([13], {13: {"scene_layout": str(layout)}})]
+    assert adapter.layout_id == 13
+
+    for name in ("make_kong.json", "swap_blocks_13.json", "make_kong_13.json.bak"):
+        adapter = object.__new__(Adapter)
+        adapter.started, adapter.env, adapter.layout = False, env, tmp_path / name
+        with pytest.raises(ValueError, match="<task>_<id>.json"):
+            adapter.start()
+
+
+def test_adapter_outcome_flags_native_unstable_without_changing_score():
+    from uni_robot_agent.integrations.robodojo.environment.adapter import Adapter
+
+    adapter = object.__new__(Adapter)
+    adapter.slot = 0
+    adapter.stop_reason, adapter.finish_request = None, None
+    adapter.layout_id, adapter.video_error = 4, None
+    adapter.env = SimpleNamespace(
+        success=[False],
+        end_flag=[True],
+        take_action_cnt=[3],
+        step_lim=10,
+        unstable_envs={0},
+        get_score=lambda: None,
+        reward_manager=SimpleNamespace(get_score=lambda: [40.0]),
+    )
+    outcome = adapter.outcome()
+    assert outcome["native_unstable"] is True
+    assert outcome["native_physx_broken"] is False
+    assert outcome["native_score"] == 0.4
+    adapter.env.unstable_envs = set()
+    assert adapter.outcome()["native_unstable"] is False
+    assert adapter.outcome()["native_score"] == 0.4
+
+    broken, fatal = set(), [False]
+    adapter.env.physx_monitor_enabled = True
+    adapter.env._physx_get_monitor = lambda: SimpleNamespace(
+        get_broken_envs=lambda: set(broken), is_fatal=lambda: fatal[0]
+    )
+    assert adapter.outcome()["native_physx_broken"] is False
+    broken.add(0)
+    assert adapter.outcome()["native_physx_broken"] is True
+    broken.clear()
+    fatal[0] = True
+    assert adapter.outcome()["native_physx_broken"] is True
+    assert adapter.outcome()["native_score"] == 0.4
 
 
 # --- Claude plan login ------------------------------------------------------

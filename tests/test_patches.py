@@ -22,8 +22,8 @@ def files(text: str) -> list[str]:
     return [line.split(" b/")[-1] for line in text.splitlines() if line.startswith("diff --git")]
 
 
-def test_there_are_exactly_two_patches():
-    assert len(list(PATCHES.glob("*.patch"))) == 2
+def test_there_are_exactly_three_patches():
+    assert len(list(PATCHES.glob("*.patch"))) == 3
 
 
 def test_login_patch_touches_only_the_oauth_lines():
@@ -39,14 +39,25 @@ def test_login_patch_touches_only_the_oauth_lines():
         ), line
 
 
+ALLOWED = (
+    "uni_robot_agent/integrations/robodojo/",
+    "uni_robot_agent/services/actor/backends/xpolicylab/",
+    "examples/services/",
+    "docs/services.md",
+)
+FORBIDDEN = ("prompt", "resources/", "tools/", "agents/", "reward", "context/")
+
+
 def test_ee_patch_stays_out_of_planner_prompts_tools_and_scoring():
     touched = files(diff_part("0002-*.patch"))
-    allowed = (
-        "uni_robot_agent/integrations/robodojo/",
-        "uni_robot_agent/services/actor/backends/xpolicylab/",
-        "examples/services/",
-        "docs/services.md",
-    )
-    assert touched and all(path.startswith(allowed) for path in touched), touched
-    forbidden = ("prompt", "resources/", "tools/", "agents/", "reward", "context/")
-    assert not any(word in path for path in touched for word in forbidden), touched
+    assert touched and all(path.startswith(ALLOWED) for path in touched), touched
+    assert not any(word in path for path in touched for word in FORBIDDEN), touched
+
+
+def test_robodojo_update_patch_stays_out_of_planner_prompts_tools_and_scoring():
+    text = diff_part("0003-*.patch")
+    touched = files(text)
+    assert touched and all(path.startswith(ALLOWED) for path in touched), touched
+    assert not any(word in path for path in touched for word in FORBIDDEN), touched
+    words = ("get_score", "step_lim", "max_turns", "prompt")
+    assert not any(w in line for line in changed(text) for w in words)
