@@ -57,7 +57,7 @@ server ports. The run directory must be outside this repo: check runs never writ
 | Id | Check | How | Pass |
 |---|---|---|---|
 | `machine-driver` | Vulkan and driver | `nvidia-smi`; `vulkaninfo --summary` | Driver 570 or 580 series, a GPU device listed by Vulkan |
-| `machine-disk` | Disk | `df -h` | At least 150 GB free (assets 41 GB, WallX checkpoint about 24 GB, Isaac Sim) |
+| `machine-disk` | Disk | `df -h` | On the installed machine: at least 20 GB free on the run directory's disk and 10 GB on RoboDojo's and the assets' disks, for what the checks write (D54) |
 
 ## 1. Logins (Irvin types these)
 

@@ -87,6 +87,8 @@ uv run python scripts/analyze.py --run-dir results/phase1
 `configs/machine.example.yaml` says what the machine file holds (paths only; every setting that
 changes an episode is in `configs/study.yaml`). `run_study.py` logs every attempt in
 `results/phase1/episodes.jsonl` and continues where it stopped; `--dry-run` lists what is left.
+It stops before an episode when the run directory's disk has less than 10 GB free: copy the
+finished episode folders off the machine, delete them there, and start it again (D54).
 `analyze.py` writes the pre-registered tests and tables (analysis plan section 6) next to it.
 
 ## Limits

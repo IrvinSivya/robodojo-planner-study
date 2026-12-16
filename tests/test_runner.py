@@ -3,9 +3,11 @@ from pathlib import Path
 
 import pytest
 
+from planner_study import runner as runner_module
 from planner_study.runner import (
     MAX_ATTEMPTS,
     MAX_FAULTS_IN_A_ROW,
+    MIN_FREE_GB,
     ConfigError,
     InfraError,
     Job,
@@ -200,3 +202,34 @@ def test_error_text_leaves_out_the_home_folder(tmp_path):
 
     rows = run(jobs, tmp_path, execute)
     assert all(home not in r["error"] and "~/runs/x.py" in r["error"] for r in rows)
+
+
+def test_a_nearly_full_disk_stops_the_run_before_the_attempt(tmp_path, monkeypatch):
+    jobs = plan_jobs(["B-P1"], ["make_kong"], {"make_kong": [13, 27]})
+    free = iter([50.0, MIN_FREE_GB - 0.5])
+    monkeypatch.setattr(runner_module, "disk_free_gb", lambda path: next(free))
+    started = []
+
+    def execute(job):
+        started.append(job.key)
+        return {"success": True, "score": 1.0}
+
+    with pytest.raises(ConfigError, match="GB free on the run directory's disk"):
+        run(jobs, tmp_path, execute)
+    assert started == ["B-P1/make_kong/13"]  # the second attempt never started
+    assert [r["key"] for r in read_log(tmp_path / "episodes.jsonl")] == ["B-P1/make_kong/13"]
+
+
+def test_the_floor_reads_the_run_directory_disk(tmp_path, monkeypatch):
+    seen = []
+    monkeypatch.setattr(runner_module, "disk_free_gb", lambda path: seen.append(path) or 50.0)
+    run(plan_jobs(["B-P1"], ["make_kong"], {"make_kong": [13]}), tmp_path / "r", lambda j: {})
+    assert seen == [tmp_path / "r"]
+
+
+def test_disk_free_gb_measures_a_real_folder(tmp_path, real_disk_free_gb):
+    import shutil
+
+    assert real_disk_free_gb(tmp_path) == pytest.approx(
+        shutil.disk_usage(tmp_path).free / 1024**3, rel=0.01
+    )

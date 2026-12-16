@@ -13,6 +13,10 @@ when MAX_FAULTS_IN_A_ROW first attempts in a row, from different sources, end in
 infrastructure fault (decision D51): that pattern points at the machine, not at the episodes.
 Each fault is logged and counts as an attempt; restarting the run continues where it stopped.
 Only one process may run a run directory at a time (a lock file next to the log).
+Before each attempt the disk of the run directory must have MIN_FREE_GB free, or the run stops
+as a setup error with nothing logged (decision D54): a disk that fills during an episode would
+turn into infrastructure faults. Copy finished episode folders off, delete them, and restart;
+resuming reads only episodes.jsonl.
 """
 
 from __future__ import annotations
@@ -20,6 +24,7 @@ from __future__ import annotations
 import fcntl
 import json
 import os
+import shutil
 from collections.abc import Callable, Iterator, Mapping, Sequence
 from dataclasses import asdict, dataclass
 from datetime import UTC, datetime
@@ -27,6 +32,12 @@ from pathlib import Path
 
 MAX_ATTEMPTS = 3
 MAX_FAULTS_IN_A_ROW = 3
+MIN_FREE_GB = 10  # D54: above one untrimmed planner episode (about 1.5 GB) with wide headroom
+
+
+def disk_free_gb(path: Path) -> float:
+    """Free space on the disk that holds `path`, in GiB as `df -h` counts."""
+    return shutil.disk_usage(path).free / 1024**3
 
 
 class InfraError(Exception):
@@ -157,6 +168,12 @@ def _run(jobs: Sequence[Job], log: Path, execute: Executor) -> list[dict]:
             return rows
         attempts = {k: v["attempts"] for k, v in job_state(rows).items()}
         for job in todo:
+            free = disk_free_gb(log.parent)
+            if free < MIN_FREE_GB:
+                raise ConfigError(
+                    f"only {free:.1f} GB free on the run directory's disk (needs {MIN_FREE_GB}): "
+                    "copy finished episode folders off, delete them, and restart"
+                )
             attempt = attempts.get(job.key, 0) + 1
             started = datetime.now(UTC).isoformat()
             row = {"key": job.key, **asdict(job), "attempt": attempt, "started": started}

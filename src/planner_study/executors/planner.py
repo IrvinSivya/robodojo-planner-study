@@ -31,6 +31,10 @@ upstream_url, the [http] table) and memory_task_id = the episode's task, as the 
 says (`examples/services/xpolicylab_wallx_x5_ee.toml:4`), and stops it after the episode. A
 bridge that exits before it is healthy is a setup error (wrong bridge_python, missing module).
 
+After every attempt, once its processes are stopped, the executor deletes Isaac Sim's Kit caches
+from the run folder (KIT_CACHES under `environment/kit/`; `kit.log` stays): about 0.8 GB of an
+episode's 1.5 GB, rebuilt by Kit on its next start and read by no check or analysis (D54).
+
 Every process runs in its own process group and is stopped with it (SIGTERM, then SIGKILL), and
 keeps 127.0.0.1 and localhost off any proxy (NO_PROXY). Upstream error text is stored without
 machine paths (machine.scrub).
@@ -64,6 +68,7 @@ import gzip
 import json
 import logging
 import re
+import shutil
 import socket
 import subprocess
 import time
@@ -116,6 +121,7 @@ DEFAULTS = {
 }
 LOCALHOST = "127.0.0.1"
 ENV_PORT = 18760  # the fork's default environment port
+KIT_CACHES = ("cache", "global_cache", "derived_data")  # under <run folder>/environment/kit (D54)
 BRIDGE_MODULE = "uni_robot_agent.services.actor.server"  # fork docs/services.md:426-428
 SERVER_TASK = "uni-robot-agent"  # only printed: WallX's model.py reads no task name
 # Bridge settings that differ by machine or episode; the template must leave them out.
@@ -232,6 +238,40 @@ def _option(options: list[str], flag: str) -> str | None:
         if word.startswith(flag + "="):
             return word.split("=", 1)[1]
     return None
+
+
+def trim_kit_caches(attempt: Path) -> int:
+    """Delete Kit's cache folders from the attempt's run folders; the bytes removed (D54).
+
+    Only real folders at exactly `robodojo_*/environment/kit/<KIT_CACHES>` inside the attempt are
+    removed: no part of the path below the attempt may be a link, so a cache shared through a
+    link is never touched. Nothing raises: a failure is logged and the episode's own result or
+    error stands.
+    """
+    removed = 0
+    try:
+        top = attempt.resolve()
+        for run in sorted(attempt.glob("robodojo_*")):
+            for name in KIT_CACHES:
+                folder = run / "environment" / "kit" / name
+                parts = (run, run / "environment", run / "environment" / "kit", folder)
+                try:
+                    if any(p.is_symlink() for p in parts) or not folder.is_dir():
+                        continue
+                    if not folder.resolve().is_relative_to(top):
+                        continue
+                    size = 0
+                    for f in folder.rglob("*"):
+                        with contextlib.suppress(OSError):
+                            if f.is_file() and not f.is_symlink():
+                                size += f.stat().st_size
+                    shutil.rmtree(folder)
+                    removed += size
+                except OSError as error:
+                    logger.warning("could not delete the Kit cache %s: %s", name, error)
+    except Exception as error:  # never replace the episode's result or error
+        logger.warning("Kit cache cleanup failed: %s", error)
+    return removed
 
 
 def _next_attempt(folder: Path) -> Path:
@@ -514,6 +554,8 @@ class PlannerExecutor:
                     )
         except (InfraError, ConfigError, UsageLimitPause) as error:
             raise type(error)(f"{where}: {scrub(str(error), self.places)}") from error
+        finally:
+            trim_kit_caches(attempt)  # the processes are stopped by now (_run)
         row["attempt_dir"] = str(where)
         return row
 

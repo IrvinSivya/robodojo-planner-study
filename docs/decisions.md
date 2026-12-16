@@ -969,6 +969,38 @@ author gave it, not taken from a source.
 - **Implemented:** `scripts/day1_checks.py`, `tests/test_day1_checks.py`,
   `docs/day1_checklist.md` (ids and how to run it).
 
+### D54. Disk: room for outputs, not for a fresh install (2026-12-16, decided)
+- **Decision:** the day-1 disk row checks free space for what runs write on the installed
+  machine: at least 20 GB on the run directory's disk and 10 GB on the disks of RoboDojo and the
+  assets. The study runner stops before an attempt, as a setup error with nothing logged, when
+  the run directory's disk has less than 10 GB free (`runner.MIN_FREE_GB`). After every planner
+  attempt the executor deletes Isaac Sim's Kit caches from the run folder
+  (`environment/kit/{cache,global_cache,derived_data}`; `kit.log` stays; nothing reached through a
+  link is deleted, and a cleanup error never replaces the episode's result or error). Arm A
+  writes `eval_result` on RoboDojo's disk, which only the day-1 row checks: a launch writes tens
+  of MB.
+  When the runner stops for space, finished episode folders are copied off the machine, checked,
+  deleted there, and the run is restarted; it resumes from `episodes.jsonl`.
+- **Options:** keep 150 GB free and add a larger disk; check room for outputs and move outputs
+  off during the study.
+- **Reason:** the 150 GB row was written for an empty machine (assets 41 GB, WallX checkpoint
+  about 24 GB, Isaac Sim). On the installed VM (2026-12-16) those are already on disk and 28 GB
+  is free, so the row failed while measuring the wrong thing; 150 GB would not hold the study
+  either. Measured on the VM: a planner episode folder is 1.4 to 1.5 GB, of which about 0.82 GB
+  is Kit's shader and texture cache, 0.42 GB environment images and 8 MB videos; 800 planner
+  episodes are about 1.2 TB untrimmed. The Kit caches are rebuilt by Kit and read by no check or
+  analysis (the analysis reads only `episodes.jsonl`). 20 GB covers the up to 8 planner episodes
+  of the automated day-1 checks even untrimmed, plus arm A. 10 GB is several episodes above the
+  largest one, so a disk never fills during an episode, which would show as infrastructure
+  faults.
+- **Observed, not changed:** because Kit's cache lives in each episode's run folder, every
+  planner episode starts with a cold shader cache, while arm A's launches use RoboDojo's own
+  cache location. This adds start-up time to arms B and C only; whether it matters for minutes
+  per episode is measured in the pilot. It does not change any setting an episode runs with.
+- **Implemented:** `scripts/day1_checks.py` (`MIN_FREE_GB`), `src/planner_study/runner.py`
+  (`MIN_FREE_GB`, `disk_free_gb`), `src/planner_study/executors/planner.py`
+  (`trim_kit_caches`), `docs/day1_checklist.md`, `README.md`, tests.
+
 ## Open questions
 
 Every entry above has a recorded reason (2026-12-10). Still to decide or measure:

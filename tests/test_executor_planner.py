@@ -5,6 +5,7 @@ import gzip
 import hashlib
 import json
 import os
+import shutil
 import signal
 import subprocess
 import tomllib
@@ -690,3 +691,90 @@ def test_setup_error_comes_before_the_usage_limit(setup, executor, monkeypatch):
 def test_model_alone_is_refused(setup, executor):
     with pytest.raises(ValueError, match="not a planner condition"):
         executor(Machines())(Job("A", "make_kong", 13))
+
+
+def with_kit(status="finished", outside=None):
+    """A harness that also leaves Isaac Sim's Kit caches in its run folder."""
+
+    def harness(output: Path):
+        code = finished(output, status)
+        kit = output / "robodojo_1765900000_0a1b2c3d/environment/kit"
+        for name in planner.KIT_CACHES:
+            (kit / name / "sub").mkdir(parents=True)
+            (kit / name / "sub/blob.bin").write_bytes(b"x" * 1000)
+        (kit / "kit.log").write_text("[Info] kit started\n")
+        if outside is not None:  # a cache folder that is a link to a folder elsewhere
+            shutil.rmtree(kit / "cache")
+            (kit / "cache").symlink_to(outside, target_is_directory=True)
+        return code
+
+    return harness
+
+
+def test_kit_caches_are_deleted_after_an_episode_and_kit_log_stays(setup, executor):
+    row = executor(Machines(harness=with_kit()))(Job("B-P3", "make_kong", 13))
+    kit = setup["run_dir"] / row["attempt_dir"] / "robodojo_1765900000_0a1b2c3d/environment/kit"
+    assert sorted(p.name for p in kit.iterdir()) == ["kit.log"]
+    assert row["success"] is True
+
+
+def test_kit_caches_are_deleted_after_a_fault_and_the_fault_stays(setup, executor):
+    with pytest.raises(InfraError, match="environment_failed"):
+        executor(Machines(harness=with_kit("environment_failed")))(Job("C-P3", "make_kong", 13))
+    [kit] = setup["run_dir"].glob("episodes/C-P3/make_kong/13/attempt-1/robodojo_*/environment/kit")
+    assert sorted(p.name for p in kit.iterdir()) == ["kit.log"]
+
+
+def test_a_linked_kit_cache_is_left_alone(setup, executor):
+    outside = setup["tmp"] / "shared_cache"
+    (outside / "keep").mkdir(parents=True)
+    row = executor(Machines(harness=with_kit(outside=outside)))(Job("B-P3", "make_kong", 13))
+    kit = setup["run_dir"] / row["attempt_dir"] / "robodojo_1765900000_0a1b2c3d/environment/kit"
+    assert (kit / "cache").is_symlink() and (outside / "keep").is_dir()
+    assert not (kit / "global_cache").exists() and not (kit / "derived_data").exists()
+
+
+def test_trim_kit_caches_counts_the_bytes_and_touches_nothing_else(tmp_path):
+    kit = tmp_path / "robodojo_1_a/environment/kit"
+    (kit / "cache").mkdir(parents=True)
+    (kit / "cache/a.bin").write_bytes(b"x" * 300)
+    (kit / "other").mkdir()
+    (tmp_path / "robodojo_1_a/environment/images").mkdir()
+    assert planner.trim_kit_caches(tmp_path) == 300
+    assert sorted(p.name for p in kit.iterdir()) == ["other"]
+    assert (tmp_path / "robodojo_1_a/environment/images").is_dir()
+    assert planner.trim_kit_caches(tmp_path) == 0  # nothing left to remove
+
+
+@pytest.mark.parametrize("linked", ["environment", "environment/kit"])
+def test_a_linked_parent_keeps_a_shared_kit_cache(tmp_path, linked):
+    shared = tmp_path / "shared"
+    for name in planner.KIT_CACHES:
+        (shared / "kit" / name).mkdir(parents=True)
+        (shared / "kit" / name / "a.bin").write_bytes(b"x" * 10)
+    attempt = tmp_path / "attempt"
+    run = attempt / "robodojo_1_a"
+    run.mkdir(parents=True)
+    if linked == "environment":
+        (run / "environment").symlink_to(shared, target_is_directory=True)
+    else:
+        (run / "environment").mkdir()
+        (run / "environment/kit").symlink_to(shared / "kit", target_is_directory=True)
+    assert planner.trim_kit_caches(attempt) == 0
+    assert all((shared / "kit" / name / "a.bin").is_file() for name in planner.KIT_CACHES)
+
+
+def test_a_cleanup_error_never_replaces_the_episode_error(setup, executor, monkeypatch):
+    def broken(folder, *args, **kwargs):
+        raise FileNotFoundError("vanished")
+
+    monkeypatch.setattr(planner.shutil, "rmtree", broken)
+    with pytest.raises(InfraError, match="environment_failed"):
+        executor(Machines(harness=with_kit("environment_failed")))(Job("B-P3", "make_kong", 13))
+    row = executor(Machines(harness=with_kit()))(Job("B-P3", "make_kong", 13))
+    assert row["success"] is True  # the result stands though nothing could be deleted
+
+
+def test_cleanup_never_raises_even_on_an_unexpected_error(tmp_path, monkeypatch):
+    monkeypatch.setattr(planner.Path, "glob", lambda self, pattern: 1 / 0)
+    assert planner.trim_kit_caches(tmp_path) == 0

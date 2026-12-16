@@ -76,7 +76,10 @@ INTERRUPTED = "stopped by the person or a signal"
 
 # Pass values, copied from docs/day1_checklist.md (each check cites its row).
 DRIVER_SERIES = ("570", "580")
-MIN_FREE_GB = 150
+# Disk (D54): free space for what runs write, measured on the installed machine. The run folder
+# takes up to 8 planner episodes of the automated checks at about 1.5 GB each, even untrimmed, plus
+# arm A; RoboDojo's folder takes arm A's eval_result and Isaac Sim's own files.
+MIN_FREE_GB = {"robodojo_root": 10, "assets_dir": 10, "run_dir": 20}
 SUBMODULES = {"XPolicyLab": "e17e8b0", "IsaacLab": "afca7b09", "cuRobo": "d17b54ce"}
 ASSETS_COMMIT = "7289160159f99f9a65d3dc56921b053e14676326"
 ASSETS_TREE = "b57170e6a5bf1cc6657f76c2cb8d292486466af2"
@@ -502,9 +505,9 @@ def check_disk(p: Probe) -> None:
             continue
         free = int(fields[3]) / 1024**2  # GiB, as df -h counts
         p.expect(
-            free >= MIN_FREE_GB,
-            f"{label}: {free:.0f} GB free",
-            f"the disk of {label} has less than {MIN_FREE_GB} GB free",
+            free >= MIN_FREE_GB[label],
+            f"{label}: {free:.0f} GB free (needs {MIN_FREE_GB[label]})",
+            f"the disk of {label} has less than {MIN_FREE_GB[label]} GB free",
         )
 
 

@@ -382,6 +382,39 @@ def test_an_unreadable_earlier_report_is_kept_aside(machine):
     assert list(run_dir.glob("day1_report.unreadable-*.json"))
 
 
+def df_free(**gib):
+    """A df fake: free GiB by the last folder name of the path asked about (D54)."""
+
+    def df(words):
+        free = gib[Path(words[-1]).name] * 1024**2
+        return 0, f"Filesystem 1024-blocks Used Available Capacity Mounted\n/a 9 1 {free} 1% /\n"
+
+    return df
+
+
+def test_disk_needs_room_for_outputs_not_for_a_fresh_install(machine):
+    """The VM on 2026-12-16: 28 GB free everywhere passes; 150 GB is no longer asked (D54)."""
+    fake = Fake(machine.parent, **{"df -Pk": df_free(RoboDojo=28, Assets=28, run=28)})
+    result = run(machine, fake, "machine-disk")["machine-disk"]
+    assert result["status"] == "pass"
+    assert "run_dir: 28 GB free (needs 20)" in json.dumps(result)
+
+
+def test_disk_fails_when_the_run_folder_has_too_little_room(machine):
+    fake = Fake(machine.parent, **{"df -Pk": df_free(RoboDojo=12, Assets=12, run=19)})
+    result = run(machine, fake, "machine-disk")["machine-disk"]
+    assert result["status"] == "fail"
+    assert "the disk of run_dir has less than 20 GB free" in json.dumps(result)
+    assert "robodojo_root has less" not in json.dumps(result)
+
+
+def test_disk_fails_when_robodojo_has_too_little_room(machine):
+    fake = Fake(machine.parent, **{"df -Pk": df_free(RoboDojo=9, Assets=9, run=40)})
+    result = run(machine, fake, "machine-disk")["machine-disk"]
+    assert result["status"] == "fail"
+    assert "the disk of robodojo_root has less than 10 GB free" in json.dumps(result)
+
+
 # --- Dependencies, reruns and stale results ------------------------------------------------
 
 
