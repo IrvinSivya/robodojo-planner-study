@@ -49,7 +49,7 @@ upstream:
   robodojo_assets: RoboDojo-Benchmark/RoboDojo@7289160159f99f9a65d3dc56921b053e14676326  # ASSET_VERSION 2026.12.01
   # Amendments A2 and A8: harness fork, branch planner-study.
   uni_robot_agent_fork: https://github.com/IrvinSivya/uni-robot-agent
-  uni_robot_agent_fork_commit: 9bcc6e59aec058286083f8bf520a572ef8b97394
+  uni_robot_agent_fork_commit: fa7e3b89a720535b08cae69d96a197ec3fde165b
   uni_robot_agent_base: 5e97206af530228bfcb5678a59800fefe3f4a55c
   wallx_robodojo_binding: robodojo_x5_ee
   robot_model: x-square-robot/wall-oss-1.0-lite-robodojo@9b20e7051e60d9a9cf9da085a93874ea5f55f9e0

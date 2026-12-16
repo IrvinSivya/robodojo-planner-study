@@ -2,6 +2,8 @@
 
 from pathlib import Path
 
+import pytest
+
 PATCHES = Path(__file__).parents[1] / "patches/uni-robot-agent"
 
 
@@ -22,8 +24,8 @@ def files(text: str) -> list[str]:
     return [line.split(" b/")[-1] for line in text.splitlines() if line.startswith("diff --git")]
 
 
-def test_there_are_exactly_three_patches():
-    assert len(list(PATCHES.glob("*.patch"))) == 3
+def test_there_are_exactly_six_patches():
+    assert len(list(PATCHES.glob("*.patch"))) == 6
 
 
 def test_login_patch_touches_only_the_oauth_lines():
@@ -48,16 +50,15 @@ ALLOWED = (
 FORBIDDEN = ("prompt", "resources/", "tools/", "agents/", "reward", "context/")
 
 
-def test_ee_patch_stays_out_of_planner_prompts_tools_and_scoring():
-    touched = files(diff_part("0002-*.patch"))
+@pytest.mark.parametrize("number", ["0002", "0003", "0004", "0005", "0006"])
+def test_connector_patches_stay_out_of_planner_prompts_tools_and_scoring(number):
+    touched = files(diff_part(f"{number}-*.patch"))
     assert touched and all(path.startswith(ALLOWED) for path in touched), touched
     assert not any(word in path for path in touched for word in FORBIDDEN), touched
 
 
-def test_robodojo_update_patch_stays_out_of_planner_prompts_tools_and_scoring():
-    text = diff_part("0003-*.patch")
-    touched = files(text)
-    assert touched and all(path.startswith(ALLOWED) for path in touched), touched
-    assert not any(word in path for path in touched for word in FORBIDDEN), touched
-    words = ("get_score", "step_lim", "max_turns", "prompt")
-    assert not any(w in line for line in changed(text) for w in words)
+@pytest.mark.parametrize("number", ["0003", "0004", "0005", "0006"])
+def test_later_patches_leave_scores_and_limits_alone(number):
+    words = ("get_score", "get_reward", "step_lim", "max_turns", "prompt")
+    lines = changed(diff_part(f"{number}-*.patch"))
+    assert not any(w in line for line in lines for w in words)

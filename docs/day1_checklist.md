@@ -36,14 +36,16 @@ Since A8 every arm runs RoboDojo `1c17559`, so the checks below are repeated on 
 | Planner-arm episode end | Runtime set up with `--wheel` built from the fork (`scripts/release/prepare.py`; without `--wheel`, setup installs PyPI's `uni-robot-agent-runtime==0.2.0`, not the fork); one uni-robot-agent episode on swap_blocks layout 0 (outside the 8) | Ends with an outcome; `output/videos/episode_*.mp4` exists; `native_outcome.json` has `native_unstable` and `native_physx_broken` false, `layout_id` 0 and `video_error` null |
 | Layout files | Count `Assets/Eval_Layout/RoboDojo/arx_x5/0/<task>_*.json` per Long-Horizon task, and `sha256sum` the sealed files | fill_pen_holder 55, classify_objects 55, put_bottles_into_dustbin 55, play_tic_tac_toe 75, fill_egg_holder 65, organize_table 55, make_kong 65, play_stacking_toy 55 (read from Hugging Face); then write `configs/sealed_layouts.yaml` with `planner_study.layouts` and commit it before any main run |
 
-## 3. WALL-OSS as the Hybrid robot model (fork commits `7859dfb` and `9bcc6e5`)
+## 3. WALL-OSS as the Hybrid robot model (fork commits `7859dfb` to `fa7e3b8`)
 
 | Check | How | Pass |
 |---|---|---|
 | Chunk length | First `infer` reply from the WallX server | 32 actions, matching `action_horizon = 32` |
 | End-effector frame | Start an arm C episode on an unsealed layout; compare the binding's observation (`native_pose` of the grasp site) with RoboDojo's own `state.{arm}_ee_pose` at the same step | Equal within 1 mm and 0.01 rad |
 | Execution | Send the measured native pose back as the target for 16 steps | Arm stays within 2 mm; no `bounded_ik_rejected` or joint-jump rejections |
-| Memory | Run 3 consecutive `actor_act` chunks without planner moves, then one after a planner `move` | First three: 1 memory restart in total; after the move: 1 more; no server errors |
+| Memory | Run 3 consecutive `actor_act` chunks without planner moves, then one after a planner `move`; read the bridge's stderr | First three: one line `keyframe memory start 1 ... first request`; after the move: `start 2 ... steps since the last request (limit 16)`; no server errors |
+| One-arm call | `actor_act` with one arm in `active_groups` (fork commit 4) | Runs; the other arm stays within 2 mm of its pose (passed on swap_blocks, 2026-12-16) |
+| PhysX monitor | Environment log of a planner episode on fill_egg_holder and on one other task, unsealed layouts; arm A's eval log for the same tasks | `PhysX monitor enabled=True` for fill_egg_holder and `False` for the other, matching arm A's `[main] PhysX monitor enabled=` line |
 | Gripper | Compare WallX's predicted gripper with RoboDojo's applied value over one chunk | Same scale (0 closed to 1 open) |
 | Step instructions | 5 arm C episodes on tasks outside the 8 | The model reacts to short step instructions; if it ignores them, report that as a finding (brief, section 7) |
 

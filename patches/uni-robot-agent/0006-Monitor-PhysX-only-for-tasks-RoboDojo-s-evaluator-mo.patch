@@ -1,0 +1,72 @@
+From fa7e3b89a720535b08cae69d96a197ec3fde165b Mon Sep 17 00:00:00 2001
+From: IrvinSivya <122709176+IrvinSivya@users.noreply.github.com>
+Date: Wed, 16 Dec 2026 02:35:26 -0500
+Subject: [PATCH 6/6] Monitor PhysX only for tasks RoboDojo's evaluator
+ monitors
+
+RoboDojo's eval client turns its PhysX log monitor on only for tasks
+whose config declares an Articulation section, and on if the config
+cannot be read (src/eval_client/main.py, _physx_monitor_needed, at
+1c17559). The environment server turned it on for every task, so a
+policy run through uni-robot-agent could be stopped or flagged by
+PhysX checks in episodes that RoboDojo's own evaluator does not check.
+
+Apply RoboDojo's rule when the server starts the monitor and when it
+creates the native environment, and print the result next to the
+zero-delay camera line. Of RoboDojo's Long-Horizon tasks, only
+fill_egg_holder declares an articulation at 1c17559.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+---
+ .../robodojo/environment/native_compat.py         | 15 ++++++++++++++-
+ .../integrations/robodojo/environment/server.py   |  4 +++-
+ 2 files changed, 17 insertions(+), 2 deletions(-)
+
+diff --git a/uni_robot_agent/integrations/robodojo/environment/native_compat.py b/uni_robot_agent/integrations/robodojo/environment/native_compat.py
+index 303186e..a0c4b09 100644
+--- a/uni_robot_agent/integrations/robodojo/environment/native_compat.py
++++ b/uni_robot_agent/integrations/robodojo/environment/native_compat.py
+@@ -25,6 +25,19 @@ class NoPolicy:
+         pass
+ 
+ 
++def physx_monitor_needed(task, *, root):
++    """RoboDojo's own rule for its PhysX log monitor (src/eval_client/main.py,
++    _physx_monitor_needed): on only for tasks whose config declares an Articulation
++    section, and on if the config cannot be read."""
++    import yaml
++
++    try:
++        config = yaml.safe_load((Path(root) / "task/RoboDojo/config" / f"{task}.yml").read_text()) or {}
++        return bool(config.get("Articulation"))
++    except Exception:  # noqa: BLE001 - fail safe to monitoring, as RoboDojo does.
++        return True
++
++
+ def create_native(task, app, output, *, root):
+     import yaml
+     from omegaconf import OmegaConf
+@@ -47,7 +60,7 @@ def create_native(task, app, output, *, root):
+         additional_info="uni_robot_agent",
+         seed=0,
+         eval_num=1,
+-        physx_monitor_enabled=True,
++        physx_monitor_enabled=physx_monitor_needed(task, root=root),
+     )
+     cfg = {
+         name: load(config_root / name / (evaluation["config"][name] + ".yml"))
+diff --git a/uni_robot_agent/integrations/robodojo/environment/server.py b/uni_robot_agent/integrations/robodojo/environment/server.py
+index 9920580..6a9e3ac 100644
+--- a/uni_robot_agent/integrations/robodojo/environment/server.py
++++ b/uni_robot_agent/integrations/robodojo/environment/server.py
+@@ -190,7 +190,9 @@ def main(argv=None, *, integration="robodojo", runtime=native_compat):
+         print("[uni-robot-agent] RoboDojo zero-delay Kit settings active", flush=True)
+         from src.eval_client.physx_warning_monitor import get_monitor
+ 
+-        get_monitor().start(enabled=True)
++        physx_monitor = runtime.physx_monitor_needed(args.task, root=native_root)
++        print(f"[uni-robot-agent] PhysX monitor enabled={physx_monitor} (task={args.task})", flush=True)
++        get_monitor().start(enabled=physx_monitor)
+         native = runtime.create_native(args.task, app, args.output_dir, root=native_root)
+         adapter = runtime.create_adapter(native, args.output_dir, args.layout, args.layout_sha256,
+                           episode_id=args.run_id, ik_joint_delta_guard=args.ik_joint_delta_guard, depth_enabled=not args.no_depth,

@@ -360,6 +360,20 @@ the 10 sealed ids under section 3 (all but 62); such episodes differ only in the
 How to handle this is open question 8 in `docs/decisions.md`, settled before sealing. The day-1 runs on the old version are
 setup checks, not study results.
 
+**A9 (2026-12-16): three more fork commits.** Arms B and C run fork commit
+`fa7e3b89a720535b08cae69d96a197ec3fde165b`, three commits after A8's (A2;
+`patches/uni-robot-agent/0004-*` to `0006-*`):
+1. A robot-model call (`actor_act`) that names only one arm now runs; the other arm holds its
+   measured pose. Before, such a call failed before any step (GPU smoke test, 2026-12-16).
+2. The WALL-OSS bridge logs every keyframe memory start with its reason. Section 4's record for
+   arm C adds the number of memory restarts per episode: logged starts minus one, or 0 if the
+   model was never called (D15).
+3. RoboDojo's PhysX log monitor follows RoboDojo's own rule in every arm: on only for tasks whose
+   config declares an articulation (of the 8, `fill_egg_holder`). This replaces A8's note that
+   PhysX checks differ between arms.
+No planner prompt, tool, step limit or scoring change. Every B and C result is reported with this
+note. Decided before any sealed run (`docs/decisions.md` D35-D37).
+
 ## Change log
 
 - 2026-12-10: first version.
@@ -375,3 +389,4 @@ setup checks, not study results.
 - 2026-12-11: amendment A7 (P2 is GPT-6.3 Astra) added, before any run.
 - 2026-12-15: amendment A8 (RoboDojo 1c17559, XPolicyLab e17e8b0, assets 7289160, fork commit 3)
   added, before any sealed run. A1 is marked as replaced.
+- 2026-12-16: amendment A9 (fork commits 4-6) added, before any sealed run.

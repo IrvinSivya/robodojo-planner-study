@@ -164,7 +164,7 @@ author gave it, not taken from a source.
 - **Implemented:** analysis plan A1 (`7da1645`); `configs/study.yaml` (`upstream`);
   `THIRD_PARTY.md`. Day-1 check: WallX runs on the old RoboDojo.
 
-### D13. Forked harness, amendment A2 (2026-12-10, decided; third commit added by D34)
+### D13. Forked harness, amendment A2 (2026-12-10, decided; commits added by D34 to D37)
 - **Decision:** arms B and C run on the public fork github.com/IrvinSivya/uni-robot-agent,
   branch `planner-study`, commit `7859dfb`, based on upstream `5e97206`, with exactly two commits:
   the Claude login (D9) and the WALL-OSS connector (D14). The exact diffs are in `patches/`.
@@ -193,7 +193,7 @@ author gave it, not taken from a source.
 - **Implemented:** fork commit `7859dfb`; `patches/uni-robot-agent/0002-*`; `tests/fork/`;
   integration notes, "The fork".
 
-### D15. Report memory restarts with arm C (2026-12-10, decided)
+### D15. Report memory restarts with arm C (2026-12-10, decided; logging added by D36)
 - **Decision:** the number of WALL-OSS memory restarts per episode is reported with arm C results.
 - **Reason:** in arm C the memory restarts whenever the planner takes over, while in arm A it
   never does. This is a difference between arms that readers need to see.
@@ -477,11 +477,10 @@ author gave it, not taken from a source.
   `upstream.wallx_checkpoint_sha256` (measured: `771b82f3...8940`). WALL-OSS returns 32-action
   chunks, as declared. Two bridges in turn connect to one model server on the first try.
   Memory restarts are not logged anywhere yet, so D15 cannot be measured until they are.
-- **Still to do:** the one-arm binding fix (smoke item 2) must become a fork commit and patch 0004
-  before any arm C episode; memory restarts need a log line in the bridge (D15). The fork commit
-  is not pushed yet. Push order: first fast-forward and push the
-  fork's `planner-study` branch to `9bcc6e5`, then push this repo; CI
-  (`.github/workflows/ci.yml:34`) runs `scripts/setup_uni_robot_agent.sh`, which fetches
+- **Still to do:** the one-arm fix (smoke item 2) and the memory-start log are fork commits 4
+  and 5 (D35, D36). The fork commits are not pushed yet. Push order: first fast-forward and push
+  the fork's `planner-study` branch to the pinned commit (now `fa7e3b8`, D37), then push this
+  repo; CI (`.github/workflows/ci.yml:34`) runs `scripts/setup_uni_robot_agent.sh`, which fetches
   `planner-study` and checks out that commit. Before the main run (not needed for this commit):
   the executor contract (`src/planner_study/runner.py:39`, now `{"success", "score"}`) must also
   carry the unstable and PhysX flags, so the question 5 rule can be applied the same way to every
@@ -490,6 +489,51 @@ author gave it, not taken from a source.
   `UnStableError` (instability found at reset, before any outcome exists), `PhysXBrokenError` or
   `PhysXFatalError` the same way; the arm A executor reads the unstable and abandoned ids from its
   result folder.
+
+### D35. One-arm robot-model calls, fork commit 4, amendment A9 (2026-12-16, decided, checked on GPU)
+- **Decision:** the `robodojo_x5_ee` binding declares its controls pose-only, so an arm outside
+  `active_groups` holds its measured grasp-site pose and gripper command through the native pose
+  solver. Fork commit `06685a7`, patch 0004.
+- **Options:** (a) change the shared adapter (`tools/hybrid/adapters/arm_gripper.py`), which gives
+  an idle arm a joint target whenever the arm accepts joints; (b) change the RoboDojo binding;
+  (c) leave it, so the planner could only use WALL-OSS with both arms.
+- **Reason:** without a fix every one-arm `actor_act` call fails before the robot moves (D34, smoke
+  item 2), a limit arm A does not have. (b) stays in the paths the fork may change
+  (`tests/test_patches.py`); (a) changes shared tool code. The actor capabilities the planner sees
+  are computed from the environment's declared controls before the override and do not change
+  (`tests/fork/`).
+- **Checked:** on the GPU (RoboDojo `1c17559`, swap_blocks layout 0, WALL-OSS-1.0-lite,
+  2026-12-16): one-arm calls ran 6 and 4 chunks of 16 actions.
+- **Implemented:** analysis plan A9; `patches/uni-robot-agent/0004-*`; `tests/fork/` (one test);
+  `tests/test_patches.py`.
+
+### D36. Log WALL-OSS memory starts, fork commit 5, amendment A9 (2026-12-16, decided, unverified on GPU)
+- **Decision:** the XPolicyLab bridge writes one stderr line per keyframe memory start:
+  `[uni-robot-agent] WALL-OSS keyframe memory start <n> (<context>) at step <step>: <reason>`. The
+  executor keeps each arm C episode's bridge log, one bridge process per episode as in the fork's
+  example config, and records restarts as starts minus one (0 if WALL-OSS was never called) with
+  their reasons. Fork commit `f733fd5`, patch 0005.
+- **Options:** a log line; a field in the actor reply (changes the actor service contract, outside
+  the paths the fork may change); a file written by the bridge (a new config option).
+- **Reason:** D15 needs the count, and the smoke test found it was kept in memory only (D34). A log
+  line is the smallest change. The reasons tell planner take-overs ("N steps since the last
+  request") apart from missing frames.
+- **Implemented:** analysis plan A9; patch 0005; `tests/fork/` (one test). GPU check: day-1
+  checklist section 3, "Memory".
+
+### D37. Same PhysX checks in every arm, fork commit 6, amendment A9 (2026-12-16, decided, unverified on GPU)
+- **Decision:** answers open question 6. The fork's environment server turns RoboDojo's PhysX log
+  monitor on with RoboDojo's own rule (`src/eval_client/main.py`, `_physx_monitor_needed`): on for
+  tasks whose config declares an `Articulation` section, and on if the config cannot be read. Of
+  the 8 tasks only `fill_egg_holder` declares one at `1c17559`. Fork commit `fa7e3b8`, patch 0006.
+- **Options:** (a) keep the monitor on for every task in arms B and C and report the difference;
+  (b) turn it on for every task in arm A too; (c) use RoboDojo's rule in arms B and C.
+- **Reason:** with (a) a PhysX warning could stop or flag a planner episode on a task where arm
+  A's evaluator never checks, so the arms would differ in which episodes count (open question 5).
+  (b) changes arm A's evaluator, the reference setup. (c) changes only the fork, inside the paths
+  it may change, and uses the benchmark's own rule.
+- **Implemented:** analysis plan A9; patch 0006; `tests/fork/` (one test). GPU check: day-1
+  checklist section 3, "PhysX monitor".
 
 ## Open questions
 
@@ -504,8 +548,7 @@ Every entry above has a recorded reason (2026-12-10). Still to decide or measure
    PhysX-broken episodes: one rule for every arm, for example rerun as an infrastructure fault
    (D21) and drop the layout from every condition if it stays unstable, or count it as a failure
    (D34). Arm A's evaluator treats both as non-samples (`src/eval_client/main.py:376-470`).
-6. PhysX checks: keep uni-robot-agent's check on for every task and report it, or match arm A's
-   rule (D34)?
+6. Settled by D37: PhysX checks follow RoboDojo's rule in every arm.
 7. Sealed layouts at assets `7289160`: candidates over all ids (55-75 per task, section 3 as
    written) or only ids 0-49 (RoboDojo's `eval_nums: 50`); and how arm A runs exact sealed ids,
    since its evaluator runs ids in order up to 50. Not with a folder holding only the sealed

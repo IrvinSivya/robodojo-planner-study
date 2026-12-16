@@ -150,9 +150,9 @@ Two more facts found while writing the fix:
 ## The fork (amendment A2)
 
 github.com/IrvinSivya/uni-robot-agent, branch `planner-study`, commit
-`9bcc6e59aec058286083f8bf520a572ef8b97394`, based on upstream `5e97206`. The exact diffs are in
+`fa7e3b89a720535b08cae69d96a197ec3fde165b`, based on upstream `5e97206`. The exact diffs are in
 `patches/uni-robot-agent/`; `scripts/setup_uni_robot_agent.sh` installs the fork and checks that
-the patches turn upstream into exactly that commit. Three commits:
+the patches turn upstream into exactly that commit. Six commits:
 
 1. `a04d81b` Claude plan login (section a). 2 lines.
 2. `7859dfb` End-effector robot-model connector, about 210 lines:
@@ -213,9 +213,27 @@ the patches turn upstream into exactly that commit. Three commits:
      its only trace is `environment/server_error.txt` with `UnStableError`, which the study
      executor must classify (decisions.md D34, "Still to do").
    - `SOURCE.md` and a `curobo.py` docstring: the new versions.
+4. `06685a7` One-arm robot-model calls (amendment A9, D35), 6 lines in `action_binding.py`. The
+   shared arm-gripper adapter (`tools/hybrid/adapters/arm_gripper.py:157-185`) gives an arm
+   outside `active_groups` a joint target whenever the arm also accepts joint commands, then
+   reads that arm's `position` for the pose layout, so every one-arm `actor_act` call failed with
+   `KeyError: 'position'` before any step. The binding now declares its controls pose-only, so the
+   idle arm holds its measured grasp-site pose and gripper command through the native pose solver.
+   The actor capabilities shown to the planner are computed before the override and do not change.
+   Checked on the GPU (2026-12-16): one-arm calls ran 6 and 4 chunks of 16 actions.
+5. `f733fd5` Memory-start log (A9, D36), in `kfmem.py`: one stderr line per keyframe memory start,
+   `[uni-robot-agent] WALL-OSS keyframe memory start <n> (<context>) at step <step>: <reason>`.
+   Reasons: first request; no accepted reply since the last start; no step since the last
+   request; more than 16 steps since the last request (the planner moved the arm); head frames
+   missing. The restart rule is unchanged. Restarts per episode = starts - 1.
+6. `fa7e3b8` PhysX checks as in arm A (A9, D37), in `native_compat.py` and `server.py`: RoboDojo's
+   PhysX log monitor is on only for tasks whose config declares an `Articulation` section, and on
+   if the config cannot be read, RoboDojo's own rule (`src/eval_client/main.py`,
+   `_physx_monitor_needed`). Of the 8 tasks, only `fill_egg_holder`. Upstream turned it on for
+   every task. The environment log prints `PhysX monitor enabled=<value> (task=<task>)`.
 
 Not changed: planner prompts, tools, step limits, scoring, the Direct-mode tools. Tests:
-`tests/fork/` in this repo (20 tests, no simulator), run in CI against the installed fork; the
+`tests/fork/` in this repo (23 tests, no simulator), run in CI against the installed fork; the
 memory tests use XPolicyLab's real client-state class against a fake server that enforces the
 wall-x request rules.
 
@@ -224,13 +242,9 @@ Differences from arm A that remain, by design or for lack of a better option:
 - Arm A runs WallX with `eval_batch: true` and 16 actions per 32-step chunk under RoboDojo's own
   loop and IK; arm C runs one episode at a time, at most 16 actions per chunk, through
   uni-robot-agent's native pose path (CuRobo with its joint-jump guard on by default).
-- In arm C the memory restarts whenever the planner takes over; in arm A it never restarts.
+- In arm C the memory restarts whenever the planner takes over; in arm A it never restarts. The
+  restarts are counted per episode from the bridge log (commit 5).
 - The model gets the planner's step instruction instead of the task instruction.
-- PhysX checks (true before and after A8): arm A turns RoboDojo's PhysX log monitor on only for
-  tasks whose config has an `Articulation` section (`src/eval_client/main.py`,
-  `_physx_monitor_needed`; of the 8 tasks, only `fill_egg_holder`); uni-robot-agent turns it on
-  for every task (`native_compat.py:50`). A PhysX warning can stop a planner episode where arm A
-  would continue. Reported with the results.
 - Arm A and arm C each use their own WallX server process. Since XPolicyLab `e17e8b0` a model
   server accepts one evaluation id per process and one live connection at a time.
 

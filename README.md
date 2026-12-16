@@ -67,10 +67,11 @@ uv run pytest
 
 Arms B and C run on a small public fork of uni-robot-agent
 ([IrvinSivya/uni-robot-agent](https://github.com/IrvinSivya/uni-robot-agent/tree/planner-study)).
-It lets the Claude planner use a plan login, connects WALL-OSS as the robot model, and pins the
-RoboDojo connector to RoboDojo `1c17559` (RoboDojo Verified) with the same camera settings and
-per-layout random seed as RoboDojo's own evaluator; it does not change planner prompts, tools, limits or scoring. The
-exact diffs are in [patches/](patches/).
+It lets the Claude planner use a plan login, connects WALL-OSS as the robot model (and logs its
+memory restarts), and pins the RoboDojo connector to RoboDojo `1c17559` (RoboDojo Verified) with
+the same camera settings, per-layout random seed and PhysX checks as RoboDojo's own evaluator; it
+does not change planner prompts, tools, limits or scoring. The exact diffs are in
+[patches/](patches/).
 `scripts/setup_uni_robot_agent.sh` installs the fork, checks it against those diffs, and
 `tests/fork/` tests it without a simulator.
 

@@ -1,0 +1,88 @@
+From f733fd5c44c2261b6d0cd332519f6320f0d66e7e Mon Sep 17 00:00:00 2001
+From: IrvinSivya <122709176+IrvinSivya@users.noreply.github.com>
+Date: Wed, 16 Dec 2026 02:34:54 -0500
+Subject: [PATCH 5/6] Log each WALL-OSS keyframe memory start with its reason
+
+The XPolicyLab bridge restarts WALL-OSS's keyframe memory whenever the
+frames since the previous request are missing or span more than one
+replanning period, for example after the planner moved the arm with its
+own tools. MemorySession counted these starts but nothing reported
+them, so the number of restarts in an episode could not be measured.
+
+Write one line to stderr for every memory start, the first one
+included, with the context key, the step and the reason: first request,
+no accepted reply since the last start, no step since the last request,
+too many steps since the last request, or missing head frames. The
+restart rule itself is unchanged.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+---
+ .../actor/backends/xpolicylab/kfmem.py        | 30 ++++++++++++++-----
+ 1 file changed, 23 insertions(+), 7 deletions(-)
+
+diff --git a/uni_robot_agent/services/actor/backends/xpolicylab/kfmem.py b/uni_robot_agent/services/actor/backends/xpolicylab/kfmem.py
+index 8430712..1a94d0d 100644
+--- a/uni_robot_agent/services/actor/backends/xpolicylab/kfmem.py
++++ b/uni_robot_agent/services/actor/backends/xpolicylab/kfmem.py
+@@ -11,12 +11,16 @@ with its own tools between actor calls. Memory is therefore kept across each uni
+ run of actor control and restarted, with the frame count starting again at 0, whenever the
+ frames since the previous request are not all available or exceed one replanning period.
+ Memory never crosses episodes: each actor session starts with a reset.
++
++Every memory start, the first one included, is written as one line to stderr with its
++reason, so the number of restarts per episode can be counted from the bridge log.
+ """
+ 
+ from __future__ import annotations
+ 
+ import hashlib
+ import importlib.util
++import sys
+ from pathlib import Path
+ 
+ import numpy as np
+@@ -48,12 +52,27 @@ class MemorySession:
+         self.origin = self.last_native = None
+         self.restarts = 0
+ 
+-    def _restart(self, now: int, image: np.ndarray) -> None:
++    def _restart(self, now: int, image: np.ndarray, reason: str) -> None:
+         state = self.state_type(self.context_key)
+         state.reset(self.client.call("reset"))
+         state.record_frame(0, image)
+         self.state, self.origin, self.last_native = state, now, None
+         self.restarts += 1
++        print(f"[uni-robot-agent] WALL-OSS keyframe memory start {self.restarts} "
++              f"({self.context_key}) at step {now}: {reason}", file=sys.stderr, flush=True)
++
++    def _restart_reason(self, now: int, previous: int | None, frames) -> str | None:
++        if self.state is None:
++            return "first request"
++        if previous is None:
++            return "no accepted reply since the last start"
++        if now <= previous:
++            return "no step since the last request"
++        if now - previous > self.replan:
++            return f"{now - previous} steps since the last request (limit {self.replan})"
++        if not all(step in frames for step in range(previous + 1, now + 1)):
++            return "head frames missing since the last request"
++        return None
+ 
+     def prepare(self, observation, payload: dict) -> dict:
+         """Add the memory fields to one XPolicyLab observation payload."""
+@@ -63,12 +82,9 @@ class MemorySession:
+             raise ValueError("Keyframe memory needs head-camera history")
+         now = max(frames)
+         previous = self.last_native
+-        contiguous = (
+-            self.state is not None and previous is not None and 0 < now - previous <= self.replan
+-            and all(step in frames for step in range(previous + 1, now + 1))
+-        )
+-        if not contiguous:
+-            self._restart(now, decode_image(frames[now].image))
++        reason = self._restart_reason(now, previous, frames)
++        if reason is not None:
++            self._restart(now, decode_image(frames[now].image), reason)
+         else:
+             for step in range(previous + 1, now + 1):
+                 self.state.record_frame(step - self.origin, decode_image(frames[step].image))

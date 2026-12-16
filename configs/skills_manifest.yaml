@@ -1,7 +1,7 @@
 # Packaged skills the planner can read (amendment A5). uni-robot-agent fork commit
-# 9bcc6e59aec058286083f8bf520a572ef8b97394, resources/skills/{general,robodojo}/.
+# fa7e3b89a720535b08cae69d96a197ec3fde165b, resources/skills/{general,robodojo}/.
 # Read-only during runs (--no-skill-writing). tests/fork checks the installed files match.
-fork_commit: 9bcc6e59aec058286083f8bf520a572ef8b97394
+fork_commit: fa7e3b89a720535b08cae69d96a197ec3fde165b
 files:
   general/SKILL.md: 8691076230d7975c5ece87a4aca4e9ac26198ceb68916e3426a2ce861a28e5db
   general/gripper/contact-effect/SKILL.md: 2bbe8428abd12bc09d9c0a8b64c70ac8305764341b1709b28c126f44036e51e9

@@ -33,6 +33,7 @@ from uni_robot_agent.services.environment.contracts import (
     EnvironmentDescription,
     PoseCommand,
 )
+from uni_robot_agent.tools.hybrid.adapters.arm_gripper import correction_descriptions
 from uni_robot_agent.tools.hybrid.observations import HistoryImage, ObservationInputs
 
 XPOLICYLAB_ROOT = os.environ.get("XPOLICYLAB_ROOT")
@@ -156,6 +157,31 @@ def test_decode_converts_native_targets_and_uses_native_solver():
     expected = grasp_pose(target)
     np.testing.assert_allclose(left.pose.position, expected["position"], atol=1e-9)
     assert left.gripper == 1.0
+
+
+def test_one_active_arm_keeps_the_other_at_its_measured_pose():
+    # Found in the 2026-12-16 smoke: actor_act with active_groups ["left"] failed with
+    # KeyError 'position' before any step, because the idle arm got a joint target.
+    b = binding()
+    assert all(control.commands == ["pose"] for control in b.controls.values())
+    # What the planner is told about the actor still follows the environment's controls.
+    declared = {name: arm.control for name, arm in b.arms.items()}
+    assert b.capabilities.corrections == correction_descriptions(declared, edit=True)
+    target = np.asarray(NATIVE["left"]) + [0.01, 0, 0, 0, 0, 0, 0]
+    shifted_right = np.asarray(NATIVE["right"]) + [0.05, 0, 0, 0, 0, 0, 0]
+    chunk = NumericChunk(actions=[[*target, 1.0, *shifted_right, 0.0]] * 32)
+    scope = {"active_groups": ["left"], "openings": {}, "opening_requests": {}}
+    manifest = {"state": state()}
+    proposal = b.decode_prediction(chunk, manifest, {}, scope)
+    command = b.compile_row(
+        proposal.rows[0], SimpleNamespace(model_dump=lambda mode: manifest["state"])
+    )
+    assert isinstance(command, PoseCommand) and command.solver == "native"
+    measured = manifest["state"]["arms"]["right"]
+    np.testing.assert_allclose(
+        command.arms["right"].pose.position, measured["control_pose"]["position"], atol=1e-9
+    )
+    assert command.arms["right"].gripper == measured["gripper_command"]
 
 
 def test_encode_observation_carries_head_history(tmp_path):
@@ -283,6 +309,20 @@ def test_memory_restarts_when_no_step_ran(memory):
     ask(session, [5])
     assert ask(session, [5]) == 0
     assert server.resets == 2
+
+
+def test_memory_logs_every_start_with_its_reason(memory, capsys):
+    # Decision D15: memory restarts per arm C episode are counted from these lines.
+    _, session = memory
+    ask(session, [100])
+    ask(session, range(100, 117))
+    ask(session, range(140, 157))
+    ask(session, [156])
+    lines = [x for x in capsys.readouterr().err.splitlines() if "keyframe memory start" in x]
+    assert len(lines) == session.restarts == 3
+    assert lines[0].endswith("at step 100: first request")
+    assert lines[1].endswith("at step 156: 40 steps since the last request (limit 16)")
+    assert lines[2].endswith("at step 156: no step since the last request")
 
 
 def test_memory_requires_state_in_reply(memory):
@@ -490,6 +530,21 @@ def run_claude_agent(monkeypatch, api_key):
             model_endpoint="http://127.0.0.1:9/v1",
         )
     return {**os.environ, **captured["env"]}
+
+
+def test_physx_monitor_follows_robodojo_rule(tmp_path):
+    # Decision D37: the PhysX monitor is on for the same tasks as in arm A's evaluator.
+    from uni_robot_agent.integrations.robodojo.environment.native_compat import (
+        physx_monitor_needed,
+    )
+
+    config = tmp_path / "task/RoboDojo/config"
+    config.mkdir(parents=True)
+    (config / "fill_egg_holder.yml").write_text("Articulation:\n  egg_holder: {}\n")
+    (config / "make_kong.yml").write_text("Articulation: {}\nRigidObject:\n  tile: {}\n")
+    assert physx_monitor_needed("fill_egg_holder", root=tmp_path)
+    assert not physx_monitor_needed("make_kong", root=tmp_path)
+    assert physx_monitor_needed("not_a_task", root=tmp_path)
 
 
 def test_claude_plan_token_reaches_claude_code(monkeypatch):
