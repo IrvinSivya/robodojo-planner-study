@@ -374,6 +374,26 @@ setup checks, not study results.
 No planner prompt, tool, step limit or scoring change. Every B and C result is reported with this
 note. Decided before any sealed run (`docs/decisions.md` D35-D37).
 
+**A10 (2026-12-16): episodes that end abnormally.** One rule for every arm (`docs/decisions.md`
+D38, D39), fixed before any sealed run:
+- RoboDojo instability and broken PhysX are infrastructure failures (section 8: rerun from the
+  start, at most 3 attempts in all, then a failure labelled other). This covers an episode
+  RoboDojo marks unstable, during the episode or at reset, and one its PhysX monitor flags as
+  broken or fatal (checked for the same tasks in every arm, A9). RoboDojo's own evaluator leaves
+  such layouts out or replaces them with spare layouts; the study reruns the same layout instead,
+  because every condition must use the same layouts. Every rerun is logged and the counts are
+  reported per condition.
+- Planner episodes keep the harness's default time limit, 10,800 s, and no turn limit; every arm
+  keeps RoboDojo's step limits. A planner episode that reaches the time limit is a finished
+  episode, not an infrastructure failure: the time budget is part of the system being tested.
+  Success and score come from RoboDojo's outcome if the harness wrote one. If it wrote none (in
+  the GPU smoke test of 2026-12-16 this happened when the limit ended during a robot-model call),
+  the episode is a failure with score 0. Such episodes are counted per condition, and the score
+  comparisons are repeated without the pairs that contain one, as a sensitivity check.
+- The native score (0 to 1 in RoboDojo's outputs) is reported multiplied by 100, the scale of
+  section 5.
+The planner-arm rule is implemented in `src/planner_study/outcomes.py`.
+
 ## Change log
 
 - 2026-12-10: first version.
@@ -390,3 +410,4 @@ note. Decided before any sealed run (`docs/decisions.md` D35-D37).
 - 2026-12-15: amendment A8 (RoboDojo 1c17559, XPolicyLab e17e8b0, assets 7289160, fork commit 3)
   added, before any sealed run. A1 is marked as replaced.
 - 2026-12-16: amendment A9 (fork commits 4-6) added, before any sealed run.
+- 2026-12-16: amendment A10 (episodes that end abnormally) added, before any sealed run.

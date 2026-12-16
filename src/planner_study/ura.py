@@ -9,6 +9,10 @@ Settings that every planner condition must share live in configs/study.yaml unde
   plan logins only.
 - `skill_writing: false`, `sam3: false`, `depth: false` (amendment A5): packaged skills are
   read-only, no segmentation service, RGB images only.
+
+A machine adds only the options in MACHINE_FLAGS: where services run and how long they may
+take to start or stop. Everything else stays as built here or at the harness default,
+including the episode time limit and the turn limit (decision D39).
 """
 
 from __future__ import annotations
@@ -23,17 +27,16 @@ REQUIRED_PLANNER_RUN = {
     "sam3": False,
     "depth": False,
 }
-FIXED_FLAGS = (
-    "include-extra-task-requirements",
-    "vla-review",
-    "skill-writing",
-    "sam3",
-    "sam3-url",
-    "depth",
-    "action-profile",
-    "tool-profile",
-    "agent",
-    "action-model-checkpoint-sha256",
+MACHINE_FLAGS = (
+    "provider-url",
+    "deploy",
+    "cache-dir",
+    "env-url",
+    "action-model-url",
+    "startup-timeout-s",
+    "shutdown-timeout-s",
+    "setup-timeout-s",
+    "log-level",
 )
 ARM_PROFILE = {"planner_alone": "direct", "planner_plus_model": "hybrid"}
 
@@ -55,8 +58,8 @@ def planner_command(
 ) -> list[str]:
     """Arguments for `uni-robot-agent run`, without the executable.
 
-    `extra` carries machine-specific service options (URLs, GPU, SAM3); it may not override
-    the shared settings above.
+    `extra` carries machine-specific service options (MACHINE_FLAGS and their values); any
+    other option is refused, so a machine cannot change what the planner runs with.
     """
     check_planner_run(cfg["planner_run"])
     condition = next(c for c in cfg["conditions"] if c["id"] == condition_id)
@@ -66,8 +69,9 @@ def planner_command(
     if not planner.get("model"):
         name = condition["planner"]
         raise ValueError(f"planner {name}: model not fixed yet (set after the pilot)")
-    for flag in FIXED_FLAGS:
-        if any(arg.split("=")[0].lstrip("-").removeprefix("no-") == flag for arg in extra):
+    for arg in extra:
+        flag = arg.split("=")[0].lstrip("-")
+        if arg.startswith("-") and flag not in MACHINE_FLAGS:
             raise ValueError(f"--{flag} is fixed by the study and cannot be passed in extra")
 
     profile = ARM_PROFILE[condition["arm"]]

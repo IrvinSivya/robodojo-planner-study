@@ -80,6 +80,31 @@ def test_hints_cannot_be_turned_back_on():
     for flag in ("--include-extra-task-requirements", "--sam3-url=http://x", "--depth"):
         with pytest.raises(ValueError, match="fixed by the study"):
             command(config(), "B-P1", [flag])
+
+
+@pytest.mark.parametrize(
+    "flag",
+    [
+        "--episode-timeout-s=1200",
+        "--max-turns",
+        "--instruction",
+        "--model",
+        "--reasoning-effort",
+        "--claude-effort",
+        "--action-model-checkpoint-sha256",
+        "--no-depth",
+    ],
+)
+def test_machine_options_cannot_change_limits_or_planner_settings(flag):
+    with pytest.raises(ValueError, match="fixed by the study"):
+        command(config(), "C-P3", [flag, "x"])
+
+
+def test_machine_options_are_passed_through():
+    extra = ["--provider-url", "https://api.anthropic.com", "--deploy", "local",
+             "--cache-dir=/data/ura-cache", "--startup-timeout-s", "1800",
+             "--action-model-url", "http://127.0.0.1:8601"]  # fmt: skip
+    assert command(config(), "C-P3", extra)[-len(extra) :] == extra
     with pytest.raises(ValueError, match="depth"):
         command(config(depth=True), "C-P3")
 

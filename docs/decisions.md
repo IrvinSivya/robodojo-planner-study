@@ -481,14 +481,10 @@ author gave it, not taken from a source.
   and 5 (D35, D36). The fork commits are not pushed yet. Push order: first fast-forward and push
   the fork's `planner-study` branch to the pinned commit (now `fa7e3b8`, D37), then push this
   repo; CI (`.github/workflows/ci.yml:34`) runs `scripts/setup_uni_robot_agent.sh`, which fetches
-  `planner-study` and checks out that commit. Before the main run (not needed for this commit):
-  the executor contract (`src/planner_study/runner.py:39`, now `{"success", "score"}`) must also
-  carry the unstable and PhysX flags, so the question 5 rule can be applied the same way to every
-  arm: the planner executor reads `native_unstable` and `native_physx_broken` from the run's
-  `native_outcome.json`, and classifies a run whose `environment/server_error.txt` shows
-  `UnStableError` (instability found at reset, before any outcome exists), `PhysXBrokenError` or
-  `PhysXFatalError` the same way; the arm A executor reads the unstable and abandoned ids from its
-  result folder.
+  `planner-study` and checks out that commit. Before the main run: the executors. The rule for
+  unstable and PhysX-broken episodes is D38; the planner side reads a run folder with
+  `src/planner_study/outcomes.py`, and the arm A executor must read the unstable and abandoned
+  ids from RoboDojo's result folder.
 
 ### D35. One-arm robot-model calls, fork commit 4, amendment A9 (2026-12-16, decided, checked on GPU)
 - **Decision:** the `robodojo_x5_ee` binding declares its controls pose-only, so an arm outside
@@ -535,6 +531,50 @@ author gave it, not taken from a source.
 - **Implemented:** analysis plan A9; patch 0006; `tests/fork/` (one test). GPU check: day-1
   checklist section 3, "PhysX monitor".
 
+### D38. Unstable and PhysX-broken episodes are rerun in every arm, amendment A10 (2026-12-16, decided)
+- **Decision:** answers open question 5. An episode RoboDojo marks unstable (during the episode or
+  at reset) or its PhysX monitor flags as broken or fatal is an infrastructure failure under D21 in
+  every arm: rerun from the start, at most 3 attempts in all, then a failure labelled other. The
+  same layout is rerun. Counts are reported per condition.
+- **Options:** (a) infrastructure failure under D21; (b) a failure of the system; (c) drop the
+  layout from every condition if it stays unstable; (d) replace it with a spare layout, as
+  RoboDojo's own evaluator does.
+- **Reason:** instability found at reset happens before the system acts, so (b) would charge the
+  system for the simulator. Instability during an episode can come from the simulator or from the
+  system's own motions; D21 already covers that case: a fault that keeps coming back counts
+  against the system after the third attempt. (c) and (d) make the layout set depend on how runs
+  went, and keep the pairing only if applied to every condition after all have run. Arm A's
+  evaluator would leave such episodes out of its own count, so its executor must apply this rule
+  too.
+- **Implemented:** analysis plan A10; `src/planner_study/outcomes.py` (planner arms: the
+  `native_unstable` and `native_physx_broken` flags, and `UnStableError`, `PhysXBrokenError` or
+  `PhysXFatalError` in `environment/server_error.txt`); `tests/test_outcomes.py`. The arm A
+  executor, which reads the unstable and abandoned layout ids RoboDojo writes, is not written yet.
+
+### D39. Time limits and episodes that run out of time, amendment A10 (2026-12-16, decided)
+- **Decision:** planner episodes keep uni-robot-agent's defaults: a 10,800 s episode time limit
+  and no turn limit (`config.py:294` and `config.py:249`). Reaching the time limit
+  ends a finished episode, not an infrastructure failure. Success and score come from RoboDojo's
+  outcome when the harness wrote one; when it wrote none, the episode is a failure with score 0,
+  and the score comparisons are repeated without those pairs. The command builder now accepts
+  only machine options (service URLs, start and stop timeouts, cache folder, log level) from a
+  machine, so no run can change the limits, the instruction, the model or its effort.
+- **Options:** (a) count a time-limit run as an infrastructure failure and rerun it; (b) count it
+  as a finished episode; for a lost outcome, (c) a score of 0, (d) a missing score, or (e) a fork
+  change that writes the outcome when the environment shuts down.
+- **Reason:** the time budget is part of the harness defaults every planner condition shares (D5),
+  and rerunning slow episodes would favour slow systems. The harness itself marks a run that hits
+  its wall-time limit as not accepted (`session.py:588-590`, fork `fa7e3b8`). The outcome can be lost because, with
+  `--deploy local`, the supervisor stops the evaluator at the deadline, and a robot-model call that
+  is still running keeps the agent from finishing within 15 s (`agents/claude_code/tools.py:121-133`;
+  D34, smoke item 3). (e) would change shutdown code in the environment server and needs a GPU
+  check; with a 3-hour limit and smoke episodes of 13 to 24 minutes of agent time, lost outcomes are expected to
+  be rare, so (c) with a sensitivity check is enough. A missing score (d) would drop exactly the
+  runs that went worst. Arm A has no time limit; it ends on RoboDojo's step limits, which the
+  planner arms also have.
+- **Implemented:** analysis plan A10; `src/planner_study/outcomes.py`; `src/planner_study/ura.py`
+  (`MACHINE_FLAGS`); `tests/test_outcomes.py`, `tests/test_ura.py`.
+
 ## Open questions
 
 Every entry above has a recorded reason (2026-12-10). Still to decide or measure:
@@ -544,10 +584,7 @@ Every entry above has a recorded reason (2026-12-10). Still to decide or measure
 3. Phase 2 training dry run: confirm fine-tuning starts from the released checkpoint and fix N.
 4. Instruction under A8: keep the short native instruction in every arm, or give planners the
    Detail Description that now exists (D34)?
-5. Episodes RoboDojo marks unstable (during the episode, or at reset before it starts) and
-   PhysX-broken episodes: one rule for every arm, for example rerun as an infrastructure fault
-   (D21) and drop the layout from every condition if it stays unstable, or count it as a failure
-   (D34). Arm A's evaluator treats both as non-samples (`src/eval_client/main.py:376-470`).
+5. Settled by D38: unstable and PhysX-broken episodes are infrastructure failures in every arm.
 6. Settled by D37: PhysX checks follow RoboDojo's rule in every arm.
 7. Sealed layouts at assets `7289160`: candidates over all ids (55-75 per task, section 3 as
    written) or only ids 0-49 (RoboDojo's `eval_nums: 50`); and how arm A runs exact sealed ids,
