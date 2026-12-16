@@ -667,3 +667,73 @@ def test_local_episode_deadline_fires_before_the_supervisor(tmp_path, monkeypatc
     assert elapsed >= 0.7
     status = json.loads(next(tmp_path.glob("*/supervisor.json")).read_text())
     assert status["state"] == "episode_timeout"
+
+
+def test_the_harness_accepts_every_study_command():
+    """The study's planner commands, with every machine option, parse with the fork's own CLI."""
+    import argparse
+    import importlib.util
+    import sys
+
+    import yaml
+    from uni_robot_agent import cli
+
+    root = Path(__file__).parents[2]
+    spec = importlib.util.spec_from_file_location("study_ura", root / "src/planner_study/ura.py")
+    ura = importlib.util.module_from_spec(spec)
+    sys.modules["study_ura"] = ura
+    spec.loader.exec_module(ura)
+    cfg = yaml.safe_load((root / "configs/study.yaml").read_text())
+    for planner in cfg["planners"].values():
+        planner["model"] = "model-id"
+    extra = []
+    for flag in ura.MACHINE_FLAGS:
+        extra += [f"--{flag}", "1" if flag.endswith(("-s", "-gpu", "-port")) else "INFO"]
+    parser = cli.build_parser(cli.load_integration("robodojo").get_integration_spec())
+    for condition in cfg["conditions"]:
+        if condition["arm"] == "model_alone":
+            continue
+        args = ura.planner_command(
+            cfg,
+            condition["id"],
+            "make_kong",
+            Path("make_kong_13.json"),
+            "0" * 64,
+            Path("out"),
+            extra,
+        )
+        parsed = parser.parse_args(args)
+        assert isinstance(parsed, argparse.Namespace) and parsed.deploy == "local"
+        assert parsed.include_extra_task_requirements is False and parsed.max_turns == 0
+
+
+def test_the_session_gives_the_agent_the_time_left_before_the_deadline(monkeypatch):
+    """The deadline the supervisor sends (fork commit 8) becomes the agent's own time budget."""
+    import time
+
+    from uni_robot_agent import session as session_module
+
+    budgets = []
+
+    class Stop(Exception):
+        pass
+
+    def create_agent(backend, *, model, timeout_s, **options):
+        budgets.append(timeout_s)
+        raise Stop  # the rest of start() needs a running environment
+
+    monkeypatch.setattr(session_module, "create_agent", create_agent)
+    monkeypatch.setattr(
+        session_module,
+        "get_agent_backend",
+        lambda name: SimpleNamespace(config_options=lambda args: {}),
+    )
+    args = SimpleNamespace(
+        agent_backend="claude_code",
+        model="m",
+        episode_timeout_s=10800,
+        _episode_deadline=time.time() + 100,
+    )
+    with pytest.raises(Stop):
+        session_module.Session._from_resolved(args).start()
+    assert 99 < budgets[0] <= 100

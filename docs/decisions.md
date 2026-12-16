@@ -406,7 +406,7 @@ author gave it, not taken from a source.
   planner-alone figure is for an older Astra (GPT-6), so the arm B plausibility check stays rough.
 - **Implemented:** analysis plan A7; `configs/study.yaml` (`gpt_astra`); README; day-1 checklist.
 
-### D34. All arms on RoboDojo 1c17559, amendment A8 (2026-12-15, decided; GPU smoke 2026-12-16; parts settled or replaced by D35-D46, marked)
+### D34. All arms on RoboDojo 1c17559, amendment A8 (2026-12-15, decided; GPU smoke 2026-12-16; parts settled or replaced by D35-D48, marked)
 - **Decision:** replaces D12. Every arm runs RoboDojo `1c17559` (main on 2026-12-13, RoboDojo
   Verified) with its own submodule pins: XPolicyLab `e17e8b0`, IsaacLab and cuRobo unchanged.
   Every arm uses the Hugging Face assets at `7289160` (ASSET_VERSION 2026.12.01). Arm A uses the
@@ -553,7 +553,7 @@ author gave it, not taken from a source.
   `PhysXFatalError` in `environment/server_error.txt`); `tests/test_outcomes.py`. The arm A
   executor, which reads the unstable and abandoned layout ids RoboDojo writes, is not written yet.
 
-### D39. Time limits and episodes that run out of time, amendment A10 (2026-12-16, decided; time-limit path changed by D45)
+### D39. Time limits and episodes that run out of time, amendment A10 (2026-12-16, decided; option list replaced by D48, time-limit path by D45)
 - **Decision:** planner episodes keep uni-robot-agent's defaults: a 10,800 s episode time limit
   and no turn limit (`config.py:294` and `config.py:249`). Reaching the time limit
   ends a finished episode, not an infrastructure failure. Success and score come from RoboDojo's
@@ -566,10 +566,12 @@ author gave it, not taken from a source.
   change that writes the outcome when the environment shuts down.
 - **Reason:** the time budget is part of the harness defaults every planner condition shares (D5),
   and rerunning slow episodes would favour slow systems. The harness itself marks a run that hits
-  its wall-time limit as not accepted (`session.py:588-590`, fork `fa7e3b8`). The outcome can be lost because, with
+  its wall-time limit as not accepted (`session.py:588-590`, fork `fa7e3b8`). [Since D46 the final
+  check gives every such episode a verdict, so this line no longer applies.] The outcome can be lost because, with
   `--deploy local`, the supervisor stops the evaluator at the deadline, and a robot-model call that
   is still running keeps the agent from finishing within 15 s (`agents/claude_code/tools.py:121-133`;
-  D34, smoke item 3). (e) would change shutdown code in the environment server and needs a GPU
+  D34, smoke item 3). [Since D45 the session's own deadline ends the episode first; D47 says how
+  a call cut off by it is counted.] (e) would change shutdown code in the environment server and needs a GPU
   check; with a 3-hour limit and smoke episodes of 13 to 24 minutes of agent time, lost outcomes are expected to
   be rare, so (c) with a sensitivity check is enough. A missing score (d) would drop exactly the
   runs that went worst. Arm A has no time limit; it ends on RoboDojo's step limits, which the
@@ -698,6 +700,57 @@ author gave it, not taken from a source.
 - **Patch rule:** the patch removes one line that names `max_turns` (the old list of finish
   reasons); `tests/test_patches.py` allows exactly that reviewed line.
 - **Implemented:** analysis plan A13; `patches/uni-robot-agent/0009-*`; `tests/fork/`.
+
+### D47. How a planner run's end is classified, amendment A14 (2026-12-16, decided)
+- **Decision:** `src/planner_study/outcomes.py` and the runner check a finished run in this order:
+  1. Setup error made by the study (no run folder, a layout hash mismatch, a run of another
+     layout than the job's): `ConfigError`, which stops the whole run and logs no attempt.
+  2. A usage-limit pause on a plan login: `UsageLimitPause`. The executor checks for it before
+     the next step, because the harness reports it like a provider fault; it waits for the limit
+     to reset, and the runner logs the pause and reruns the episode without using an attempt.
+  3. RoboDojo instability or broken PhysX (D38), a supervisor fault state (deployment or
+     environment failed, cancelled) or a harness error the harness marks retryable (provider
+     transport, uncertain execution): infrastructure fault, rerun under D21, even if the time
+     limit was also reached. A result file that is not valid JSON counts the same. One exception:
+     when the deadline stopped the agent (`agent_stop_reason` `wall_time_limit`) during a robot or
+     tool call, the harness marks the execution uncertain (`session.py:534-542`); that is the time
+     limit itself, so it counts as in step 4, with RoboDojo's verdict from the final check (D46).
+  4. Otherwise the episode counts. Reaching the time limit is part of the system's budget (D39).
+     An outcome file without a score counts as a lost outcome. The supervisor's backstop
+     (`episode_timeout`, D45) also counts as the time limit; such runs are reported by condition
+     and are among the pairs D39's sensitivity check leaves out when their outcome is lost.
+- **Options:** for setup errors, (a) stop or (b) treat them as infrastructure faults; for faults at
+  the time limit, (c) rerun or (d) count as the time limit, as the first version of
+  `outcomes.py` did.
+- **Reason:** (b) retries a fault that cannot go away and then counts it as a failure labelled
+  other, so one wrong setting would become many failures. (d) would turn a network fault or a
+  usage-limit wait late in an episode into a system failure, which section 8 rules out. The
+  runner's results also can no longer overwrite the job's own fields (the layout id); the first
+  version replaced the layout id with the outcome's, which is missing exactly when the outcome is
+  lost.
+- **Note on D38:** RoboDojo seeds the reset with the layout id (D34), so a layout that is unstable
+  at reset may be unstable on every attempt and end as a failure labelled other. This is the same
+  in every arm and is reported per task.
+- **Not built yet:** the usage-limit check. How a plan usage limit shows up in the harness's files
+  is not known; the pilot records it and the planner executor (not written) detects it from that
+  (D31). Until then step 2 is a rule without code. The executor must also give every attempt its
+  own `--output-dir`, so the classification never reads an earlier attempt's folder.
+- **Implemented:** analysis plan A14; `src/planner_study/outcomes.py`, `runner.py`;
+  `tests/test_outcomes.py`, `tests/test_runner.py`.
+
+### D48. Every planner run uses --deploy local; machine options match the harness, amendment A14 (2026-12-16, decided)
+- **Decision:** `planner_command` always passes `--deploy local`. A machine may add only these
+  options of `uni-robot-agent run`, each with a value: `--provider-url`, `--action-model-url`,
+  `--cache-dir`, `--runtime-python`, `--native-root`, `--assets-dir`, `--env-gpu`,
+  `--env-port`, `--host`, `--startup-timeout-s`, `--shutdown-timeout-s`, `--log-level`.
+  Anything else, including a bare word, is refused.
+- **Reason:** `outcomes.py` reads the supervisor file that only `--deploy local` writes, so the
+  mode is part of the study, not the machine. The first list (D39) allowed `--setup-timeout-s`,
+  which `run` rejects, and `--env-url` and `--deploy`, which would change how the environment is
+  run; it refused `--env-port` and `--env-gpu`, which two episodes on one machine need (D16). A
+  fork test parses every study command, with every machine option, with the fork's own CLI.
+- **Implemented:** analysis plan A14; `src/planner_study/ura.py`; `tests/test_ura.py`;
+  `tests/fork/` (`test_the_harness_accepts_every_study_command`).
 
 ## Open questions
 

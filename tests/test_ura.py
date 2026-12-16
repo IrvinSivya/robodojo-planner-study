@@ -93,6 +93,11 @@ def test_hints_cannot_be_turned_back_on():
         "--claude-effort",
         "--action-model-checkpoint-sha256",
         "--no-depth",
+        "--deploy",
+        "--env-url",
+        "--seed",
+        "--provider-retries",
+        "--setup-timeout-s",
     ],
 )
 def test_machine_options_cannot_change_limits_or_planner_settings(flag):
@@ -101,10 +106,26 @@ def test_machine_options_cannot_change_limits_or_planner_settings(flag):
 
 
 def test_machine_options_are_passed_through():
-    extra = ["--provider-url", "https://api.anthropic.com", "--deploy", "local",
+    extra = ["--provider-url", "https://api.anthropic.com", "--env-port", "18761",
              "--cache-dir=/data/ura-cache", "--startup-timeout-s", "1800",
              "--action-model-url", "http://127.0.0.1:8601"]  # fmt: skip
-    assert command(config(), "C-P3", extra)[-len(extra) :] == extra
+    args = command(config(), "C-P3", extra)
+    assert args[-len(extra) :] == extra
+    assert args[args.index("--deploy") + 1] == "local"
+
+
+@pytest.mark.parametrize(
+    "extra",
+    [["--env-gpu"], ["stray"], ["--env-port", "18761", "--seed", "4"], ["-v"]],
+)
+def test_malformed_machine_options_are_refused(extra):
+    with pytest.raises(ValueError):
+        command(config(), "B-P1", extra)
+
+
+def test_a_value_that_starts_with_a_dash_is_a_value():
+    extra = ["--log-level", "-DEBUG"]
+    assert command(config(), "B-P1", extra)[-2:] == extra
     with pytest.raises(ValueError, match="depth"):
         command(config(depth=True), "C-P3")
 

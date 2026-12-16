@@ -439,6 +439,16 @@ these by reading the code, before any sealed run (`docs/decisions.md` D45, D46):
 - A9's "no tool change" means the planner's tools and what it is told about them; patch 0004
   changes how a one-arm robot-model call is carried out.
 
+**A14 (2026-12-16): how planner runs are started and classified.** From the same review, before
+any sealed run (`docs/decisions.md` D47, D48):
+- Every planner run uses `--deploy local`, and a machine may add only the harness's location and
+  start-up options (D48).
+- A run's end is classified in this order (D47): a setup error made by the study stops the whole
+  run; a usage-limit pause is logged and rerun without using one of the 3 attempts (section 8;
+  its detection is built with the planner executor, after the pilot shows how it appears); a
+  simulator, harness, login or network fault is rerun even if the time limit was also reached,
+  except a robot or tool call that the deadline itself cut off; otherwise the episode counts,
+  with the time limit as part of the system's budget (A10).
 
 ## Change log
 
@@ -461,3 +471,5 @@ these by reading the code, before any sealed run (`docs/decisions.md` D45, D46):
   sealed list committed, before any sealed run.
 - 2026-12-16: amendment A12 (robot-model use in arm C) added, before any sealed run.
 - 2026-12-16: amendment A13 (three fork fixes found in review) added, before any sealed run.
+- 2026-12-16: amendment A14 (how planner runs are started and classified) added, before any
+  sealed run.

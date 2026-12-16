@@ -6,7 +6,9 @@ was running. On restart, finished jobs are skipped.
 
 Retry rule (docs/analysis_plan.md, section 8): an infrastructure failure is retried from the
 start, up to 3 attempts in all. After the third, the episode counts as a failure labelled
-"other".
+"other". A usage-limit pause is logged and the episode is restarted without using an attempt.
+A setup error (a wrong setting or file, decision D47) stops the whole run: retrying cannot fix
+it, and counting it would turn one mistake into many failures.
 """
 
 from __future__ import annotations
@@ -23,6 +25,16 @@ MAX_ATTEMPTS = 3
 
 class InfraError(Exception):
     """Simulator, harness, login or network fault: not the system's failure."""
+
+
+class UsageLimitPause(Exception):
+    """The planner's plan hit its usage limit: not a failure and not an attempt (section 8).
+
+    The executor raises it after waiting for the limit to reset."""
+
+
+class ConfigError(Exception):
+    """A setup error made by the study, such as a wrong option or layout file. Stops the run."""
 
 
 @dataclass(frozen=True)
@@ -70,6 +82,8 @@ def job_state(rows: list[dict]) -> dict[str, dict]:
     state: dict[str, dict] = {}
     for r in rows:
         s = state.setdefault(r["key"], {"attempts": 0, "finished": False})
+        if r["status"] == "usage_pause":
+            continue
         s["attempts"] += 1
         if r["status"] == "done" or s["attempts"] >= MAX_ATTEMPTS:
             s["finished"] = True
@@ -107,7 +121,12 @@ def run(jobs: Sequence[Job], run_dir: str | Path, execute: Executor) -> list[dic
             row = {"key": job.key, **asdict(job), "attempt": attempt, "started": started}
             try:
                 result = execute(job)
+                if clash := row.keys() & result.keys():
+                    raise ValueError(f"executor result overwrites job fields: {sorted(clash)}")
                 row |= {"status": "done", **result}
+            except UsageLimitPause as e:
+                row |= {"status": "usage_pause", "error": str(e)[:500]}
+                attempt -= 1
             except InfraError as e:
                 row |= {"status": "infra_error", "error": str(e)[:500]}
                 if attempt >= MAX_ATTEMPTS:

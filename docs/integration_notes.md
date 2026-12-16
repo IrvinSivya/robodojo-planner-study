@@ -211,7 +211,7 @@ the patches turn upstream into exactly that commit. Nine commits:
      score is unchanged. The outcome is written to `native_outcome.json` in the run folder; the
      planner never sees it. Instability found at reset ends the server before any outcome exists;
      its only trace is `environment/server_error.txt` with `UnStableError`, which the study
-     executor must classify (decisions.md D38).
+     executor must classify (decisions.md D38, D47).
    - `SOURCE.md` and a `curobo.py` docstring: the new versions.
 4. `06685a7` One-arm robot-model calls (amendment A9, D35), 6 lines in `action_binding.py`. The
    shared arm-gripper adapter (`tools/hybrid/adapters/arm_gripper.py:157-185`) gives an arm
@@ -244,7 +244,7 @@ the patches turn upstream into exactly that commit. Nine commits:
    skipped, as there. Before, only an agent finish or a turn or time limit did.
 
 Not changed: planner prompts, the planner's tools, step limits, score code, the Direct-mode tools. Tests:
-`tests/fork/` in this repo (28 tests, no simulator), run in CI against the installed fork; the
+`tests/fork/` in this repo (30 tests, no simulator), run in CI against the installed fork; the
 memory tests use XPolicyLab's real client-state class against a fake server that enforces the
 wall-x request rules.
 
