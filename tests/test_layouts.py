@@ -61,3 +61,13 @@ def test_no_sealed_layout_was_used_in_a_setup_check():
     used = {"make_kong": range(5), "play_tic_tac_toe": range(1, 6)}
     for task, ids in used.items():
         assert not set(ids) & set(SEALED["layouts"][task])
+
+
+def test_day1_check_layouts_are_never_sealed():
+    check = yaml.safe_load((ROOT / "configs/check_layouts.yaml").read_text())
+    sealed = SEALED
+    assert check["layout_set"] == sealed["layout_set"] and check["assets"] == sealed["assets"]
+    for task, ids in check["layouts"].items():
+        assert not set(ids) & set(sealed["layouts"][task])
+        assert set(check["sha256"][task]) == set(ids)
+        assert check["candidates"][task] == sealed["candidates"][task]

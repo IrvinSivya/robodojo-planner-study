@@ -8,11 +8,16 @@ Retry rule (docs/analysis_plan.md, section 8): an infrastructure failure is retr
 start, up to 3 attempts in all. After the third, the episode counts as a failure labelled
 "other". A usage-limit pause is logged and the episode is restarted without using an attempt.
 A setup error (a wrong setting or file, decision D47) stops the whole run: retrying cannot fix
-it, and counting it would turn one mistake into many failures.
+it, and counting it would turn one mistake into many failures. For the same reason the run stops
+when MAX_FAULTS_IN_A_ROW first attempts in a row, from different sources, end in an
+infrastructure fault (decision D51): that pattern points at the machine, not at the episodes.
+Each fault is logged and counts as an attempt; restarting the run continues where it stopped.
+Only one process may run a run directory at a time (a lock file next to the log).
 """
 
 from __future__ import annotations
 
+import fcntl
 import json
 import os
 from collections.abc import Callable, Iterator, Mapping, Sequence
@@ -21,10 +26,18 @@ from datetime import UTC, datetime
 from pathlib import Path
 
 MAX_ATTEMPTS = 3
+MAX_FAULTS_IN_A_ROW = 3
 
 
 class InfraError(Exception):
-    """Simulator, harness, login or network fault: not the system's failure."""
+    """Simulator, harness, login or network fault: not the system's failure.
+
+    `source` names what failed when one event can fault several jobs (for example one arm A
+    launch that ran several layouts); the stop rule (D51) counts it once. Default: the job."""
+
+    def __init__(self, message: str = "", *, source: str | None = None):
+        super().__init__(message)
+        self.source = source
 
 
 class UsageLimitPause(Exception):
@@ -35,6 +48,10 @@ class UsageLimitPause(Exception):
 
 class ConfigError(Exception):
     """A setup error made by the study, such as a wrong option or layout file. Stops the run."""
+
+
+class RepeatedFaults(Exception):
+    """Several first attempts in a row ended in faults: stop and check the machine."""
 
 
 @dataclass(frozen=True)
@@ -97,8 +114,18 @@ def pending(jobs: Sequence[Job], rows: list[dict]) -> Iterator[Job]:
             yield job
 
 
+def _private(text: str) -> str:
+    """Error text without the home folder, since the log is committed."""
+    home = str(Path.home())
+    return text.replace(home, "~") if home not in ("", "/") else text
+
+
 def _append(path: Path, row: dict) -> None:
+    # A line cut short by a crash must not swallow the next row: start on a fresh line.
+    cut = path.exists() and path.stat().st_size and path.read_bytes()[-1:] != b"\n"
     with open(path, "a") as f:
+        if cut:
+            f.write("\n")
         f.write(json.dumps(row) + "\n")
         f.flush()
         os.fsync(f.fileno())
@@ -109,6 +136,20 @@ def run(jobs: Sequence[Job], run_dir: str | Path, execute: Executor) -> list[dic
     run_dir = Path(run_dir)
     run_dir.mkdir(parents=True, exist_ok=True)
     log = run_dir / "episodes.jsonl"
+    lock = open(run_dir / "episodes.lock", "w")  # noqa: SIM115 (held until the run ends)
+    try:
+        fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    except BlockingIOError:
+        lock.close()
+        raise ConfigError(f"another run is using {log.name} in this run directory") from None
+    try:
+        return _run(jobs, log, execute)
+    finally:
+        lock.close()
+
+
+def _run(jobs: Sequence[Job], log: Path, execute: Executor) -> list[dict]:
+    faulty: set[str] = set()  # sources of first-attempt faults since the last result
     while True:
         rows = read_log(log)
         todo = list(pending(jobs, rows))
@@ -125,15 +166,24 @@ def run(jobs: Sequence[Job], run_dir: str | Path, execute: Executor) -> list[dic
                     raise ValueError(f"executor result overwrites job fields: {sorted(clash)}")
                 row |= {"status": "done", **result}
             except UsageLimitPause as e:
-                row |= {"status": "usage_pause", "error": str(e)[:500]}
+                row |= {"status": "usage_pause", "error": _private(str(e))[:500]}
                 attempt -= 1
             except InfraError as e:
-                row |= {"status": "infra_error", "error": str(e)[:500]}
+                row |= {"status": "infra_error", "error": _private(str(e))[:500]}
                 if attempt >= MAX_ATTEMPTS:
-                    row |= {"success": False, "failure_label": "other"}
+                    row |= {"success": False, "score": 0.0, "failure_label": "other"}
+                if attempt == 1:  # retries of a known-bad layout say nothing about the machine
+                    faulty.add(e.source or job.key)
             row["ended"] = datetime.now(UTC).isoformat()
             _append(log, row)
             attempts[job.key] = attempt
+            if row["status"] == "done":
+                faulty = set()
+            if len(faulty) >= MAX_FAULTS_IN_A_ROW:
+                raise RepeatedFaults(
+                    f"first attempts of {len(faulty)} jobs in a row ended in infrastructure "
+                    f"faults; the last: {row['error']}"
+                )
 
 
 def final_results(rows: list[dict]) -> dict[str, dict]:

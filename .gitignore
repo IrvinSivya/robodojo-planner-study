@@ -32,6 +32,12 @@ results/**/videos/
 # output, images and videos. Their findings are in docs/decisions.md (D34, D44).
 results/day1/
 results/a8_smoke/
+# Per-episode folders of a study run (harness logs, transcripts, videos, RoboDojo output).
+# Only the run's episodes.jsonl is study data.
+results/**/episodes/
+results/**/model_alone/
+results/**/wallx_server/
+results/**/episodes.lock
 
 # Videos and images
 *.mp4
@@ -59,3 +65,5 @@ data/
 
 # Upstream checkouts and their environments
 third_party/
+# Machine paths for the GPU machine (copy of configs/machine.example.yaml).
+configs/machine.local.yaml

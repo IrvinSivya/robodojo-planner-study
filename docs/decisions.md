@@ -552,6 +552,7 @@ author gave it, not taken from a source.
   `native_unstable` and `native_physx_broken` flags, and `UnStableError`, `PhysXBrokenError` or
   `PhysXFatalError` in `environment/server_error.txt`); `tests/test_outcomes.py`. The arm A
   executor, which reads the unstable and abandoned layout ids RoboDojo writes, is not written yet.
+  [Written: D49.]
 
 ### D39. Time limits and episodes that run out of time, amendment A10 (2026-12-16, decided; option list replaced by D48, time-limit path by D45)
 - **Decision:** planner episodes keep uni-robot-agent's defaults: a 10,800 s episode time limit
@@ -655,6 +656,7 @@ author gave it, not taken from a source.
   construction; the report says so next to those comparisons.
 - **Implemented:** analysis plan A12. Counted from the planner's tool calls in each run's
   trajectory and `actor_sessions/` folder (executor, not written yet) and the bridge log (D36).
+  [Written: D50.]
 
 ### D44. Setup-check outputs stay out of git (2026-12-16, decided)
 - **Decision:** outputs of checks run before the study (day-1 checklist, GPU smoke tests) stay on
@@ -732,7 +734,7 @@ author gave it, not taken from a source.
   at reset may be unstable on every attempt and end as a failure labelled other. This is the same
   in every arm and is reported per task.
 - **Not built yet:** the usage-limit check. How a plan usage limit shows up in the harness's files
-  is not known; the pilot records it and the planner executor (not written) detects it from that
+  is not known; the pilot records it and the planner executor (not written; now D50) detects it from that
   (D31). Until then step 2 is a rule without code. The executor must also give every attempt its
   own `--output-dir`, so the classification never reads an earlier attempt's folder.
 - **Implemented:** analysis plan A14; `src/planner_study/outcomes.py`, `runner.py`;
@@ -751,6 +753,145 @@ author gave it, not taken from a source.
   fork test parses every study command, with every machine option, with the fork's own CLI.
 - **Implemented:** analysis plan A14; `src/planner_study/ura.py`; `tests/test_ura.py`;
   `tests/fork/` (`test_the_harness_accepts_every_study_command`).
+
+### D49. Arm A executor: RoboDojo's own launcher, one launch per task (2026-12-16, decided, unverified on GPU)
+- **Decision:** `src/planner_study/executors/model_alone.py` runs arm A with RoboDojo's own
+  `scripts/robodojo.sh eval` (WallX policy, `arx_x5`, end-effector actions, seed 0), which starts
+  XPolicyLab's WallX server, runs RoboDojo's evaluator against it and stops the server. One launch
+  covers every sealed layout of a task that is still to run; a fresh resume manifest marks every
+  other layout id of the task abandoned (D41), and every launch has a fresh run id. Each launch
+  runs in its own process group with the executor's own time limit (`timeout_s`, at least 4 h),
+  and the whole group is stopped afterwards, also when the study is interrupted.
+- **Checks before the first launch** (shared with arm C, `machine.wallx_setup`, once per run):
+  RoboDojo, XPolicyLab and wall-x checkouts at `upstream.robodojo`, `upstream.xpolicylab` and
+  `upstream.wallx_serving` with no local changes, `Assets` pointing at the machine's assets, the
+  WallX checkpoint's SHA-256, and every target layout's SHA-256. Inherited environment variables
+  that would change what runs are refused: every `ROBODOJO_*` (such as
+  `ROBODOJO_USD_ASSET_PREFIX` or `ROBODOJO_MAX_BASH_RETRIES`), `WALLX_TRAIN_CONFIG`,
+  `PYTHONPATH`, `CUDA_VISIBLE_DEVICES` (GPUs come from the machine file) and `EVAL_ENV_TYPE`.
+  Child processes get `NO_PROXY` with `127.0.0.1` and `localhost`, so local connections never go
+  through a proxy. Any difference stops the run (D47).
+- **Options:** one launch per layout; one launch per task; a long-lived WallX server shared by
+  launches.
+- **Reason:** starting Isaac Sim and the WallX server takes minutes, so one launch per task saves
+  hours over 80 episodes. A shared server does not work: since XPolicyLab `e17e8b0` a WallX
+  server serves one evaluation id, the run id (`client_server/ws/model_server.py:304-313`), and a
+  fresh run id per launch is needed because RoboDojo merges an earlier manifest's abandoned and
+  unstable ids into the next (`src/vlm_rubric/result_store.py:892-907`). Using RoboDojo's own
+  launcher keeps arm A as RoboDojo evaluates a policy; `eval_batch` comes from WallX's
+  `deploy.yml`, as there, so the layouts of a launch run together in one simulator (up to 10,
+  `num_envs`), and results are written when the batch ends.
+- **Results:** each target layout gives one result from RoboDojo's `_result.json`, which records
+  the real layout id (`src/eval_client/eval_env.py:956`); scores are reported x100, as for the
+  planner arms. A layout with no result (RoboDojo marked it unstable or PhysX-broken; after a
+  clean exit the files do not say which) or with an error RoboDojo caught during the episode is
+  an infrastructure fault, rerun on the same layout (D21, D38). RoboDojo itself counts a caught
+  error as a failure; the study reruns it, as it reruns a harness error in the planner arms. A
+  launch that crashes is a fault of the job that started it; the other layouts of that launch run
+  again with their own jobs.
+- **Setup errors, not faults:** exit code 2 (a refused command), a WallX server that did not
+  start (`wait_for_policy_server.sh`'s "exited before opening port" or "timed out" line in the
+  launch log), a launch whose log lacks
+  RoboDojo's "resuming from manifest" line (the manifest was not used, so layouts outside the log
+  could have run), a result for a layout that was not a target, or a layout recorded twice. These
+  stop the run instead of turning one mistake into many failures.
+- **Restarts:** results of a launch survive a restart of the study process and are never used
+  twice. Recovery reads each launch's targets from its start manifest and applies the same checks
+  as a launch, the resume line included; an unreadable file stops the run. All faults from one
+  launch carry that launch as their source, so one bad launch counts once (D51). Paths in results
+  are relative to the run directory, and error text copied from RoboDojo has machine paths
+  replaced by labels, so the committed log holds no machine paths.
+- **Implemented:** `src/planner_study/executors/model_alone.py`, `executors/machine.py`;
+  `tests/test_executor_model_alone.py`, `tests/test_executor_machine.py`;
+  `configs/machine.example.yaml`; `configs/study.yaml` (`upstream.wallx_serving`, the wall-x
+  commit XPolicyLab's WallX README pins); `scripts/run_study.py`. GPU checks: day-1 checklist.
+
+### D50. Planner executor: one attempt folder and one bridge per episode, one WallX server (2026-12-16, decided, unverified on GPU)
+- **Decision:** `src/planner_study/executors/planner.py` runs one arm B or C episode per call in a
+  new attempt folder, `<run-dir>/episodes/<condition>/<task>/<layout>/attempt-<k>/`, with the
+  command `planner_command` builds (D48). It checks the layout's SHA-256 first, and refuses
+  inherited environment variables that would move a planner off its plan login or change the
+  run: every `ROBODOJO_*`, `UNI_ROBOT_AGENT_*`, `CODEX_*` (including `CODEX_HOME`),
+  `ANTHROPIC_*` and `CLAUDE_CODE_*` except `CLAUDE_CODE_OAUTH_TOKEN` (the plan login), plus
+  `OPENAI_API_KEY`, `OPENAI_BASE_URL`, `MAX_THINKING_TOKENS` and `CUDA_VISIBLE_DEVICES`; for arm
+  C also `WALLX_TRAIN_CONFIG` and `PYTHONPATH`. So the study cannot be started from inside a
+  Claude Code session, which sets `ANTHROPIC_BASE_URL`. Child processes get `NO_PROXY` with
+  `127.0.0.1` and `localhost`. A
+  wall-clock guard of at least 4 h (above the 3 h budget, D45's grace and start-up) stops a
+  harness that hangs; that is an infrastructure fault. Harness, bridge and server each run in
+  their own process group and are stopped as a group. An environment port taken before an
+  episode stops the run (leftover processes); after an episode it is only logged, and the next
+  episode's check stops the run, so a finished episode's result is never dropped. Error text from
+  the harness has machine paths replaced by labels.
+- **Arm C robot model:** the executor owns arm C's WallX server. It starts it on the first arm C
+  episode with the same XPolicyLab server script and arguments RoboDojo uses for arm A, after the
+  same checks as arm A (D49), so both arms serve the identical checked model. It checks the
+  server answers before every arm C episode, restarts it after an episode that ended in a fault
+  or at the time limit (a call cut off there may leave it in an unknown state; fork docs,
+  "Ownership and recovery"), and stops it when the run ends. A server that does not start or
+  answer stops the run, and so does a bridge that exits before it is healthy. An episode in which
+  a robot-model call failed on the model side (`HttpCallError` or `ActorUncertain` from the actor
+  client, or a failed actor session, read from the call's `summary.json`) is an infrastructure
+  fault, and the server is restarted: the planner only saw a failed tool call and may have gone
+  on alone, so the episode would be arm B logged as arm C. The planner's own refused arguments
+  and simulator errors are not counted. Each episode gets its own WALL-OSS bridge, built from
+  the committed template `configs/wallx_bridge.toml` (the fork's WallX example with the study's checkpoint
+  hash, the settings of the A8 smoke test) plus machine values and `memory_task_id`; the executor
+  checks the template's XPolicyLab revision, checkpoint hash and memory setting against
+  `configs/study.yaml`. The bridge's checkpoint hash is a label the deployment sets; the weights
+  themselves are checked by hashing the checkpoint the server loads.
+- **Recorded per episode** (analysis plan section 4, A12): agent and wall minutes, planner turns
+  (`turns_used`), tool calls (the trajectory's session-end record), and for arm C robot-model
+  calls (one `actor_sessions/<id>/` folder per call that passed the tool's argument checks),
+  chunks run (sum of `chunks_executed`), memory restarts (logged starts minus one, D36) and
+  `robot_model_errors` (0 on every counted episode). Also, from the run folder: `planner_model`
+  (the `--model` given), `planner_models_reported` (model names in the provider's replies, from
+  the archived exchanges; unverified on real data), `agent_backend`, `reasoning_effort` and
+  `supervisor_state` (`episode_timeout` marks the D47 backstop). CLI and SDK versions are not
+  in the run folder; the fork pins them (`claude-agent-sdk==0.2.165`, the Codex version check).
+- **Classification order** (D47): missing or several run folders and the harness's own setup
+  errors first, then the usage-limit check, then faults and the result.
+- **Reason:** a fresh folder per attempt keeps a rerun from reading an earlier attempt's files.
+  One bridge per episode is the fork's documented use and makes the memory-start lines count one
+  episode. One server for all arm C episodes saves minutes of model loading per episode; it works
+  because the bridge always uses the evaluation id `uni-robot-agent` (fork
+  `services/actor/backends/xpolicylab/client.py:56`). A harness that refuses its command (exit
+  2), a missing run folder or several run folders are setup errors, since retrying cannot fix
+  them.
+- **Not built yet:** the usage-limit check (D47) returns "no limit" until the pilot shows how a
+  plan limit appears. Arm C runs one episode at a time (one bridge port). Two arm B episodes at
+  once (D16) would need separate job lists, environment ports and output folders per process,
+  which the runner does not have; decided after the pilot measures memory.
+- **Implemented:** `src/planner_study/executors/planner.py`, `executors/machine.py`;
+  `tests/test_executor_planner.py`; `configs/wallx_bridge.toml`; `configs/machine.example.yaml`;
+  `scripts/run_study.py`; `.gitignore` (attempt, launch and server folders hold logs and
+  transcripts and stay out of git; only `episodes.jsonl` is study data). GPU checks: day-1
+  checklist.
+
+### D51. Stop the run after three first-attempt faults in a row; one runner per run directory (2026-12-16, decided)
+- **Decision:** the runner stops (`RepeatedFaults`) when the first attempts of three jobs in a
+  row, from three different sources, end in an infrastructure fault. A source is the job, or what
+  failed when one event faults several jobs (one arm A launch). A finished episode resets the
+  count; usage pauses and retries neither count nor reset it. Each fault stays logged and counts
+  as an attempt (D21); restarting the run continues where it stopped. Also: a lock file lets only
+  one runner use a run directory; a log line cut short by a crash cannot swallow the next row; the
+  home folder is removed from logged error text. `scripts/run_study.py` turns SIGTERM and SIGHUP
+  into the same stop as Ctrl-C and ignores further signals while the executors stop their
+  processes. Sealed layouts run only into `results/` with the study's limits; check runs (other
+  layouts, or a machine file with `day1_check: true`) only outside it.
+- **Options:** no stop (every fault reruns up to three times, then counts as a failure labelled
+  "other"); stop after one fault; stop after several faults on different jobs, counting every
+  attempt or only first attempts.
+- **Reason:** a broken machine (a dead model server, a full disk, leftover processes holding a
+  port) fails every episode the same way. Without a stop, one such problem would use up all
+  three attempts of every remaining job and turn them into "other" failures, which the analysis
+  would count. One fault alone is normal (a simulator crash), so the run goes on after one or two.
+  Retries are left out because a retry pass holds only jobs that already faulted: a few layouts
+  that are unstable every time (D38) would sit next to each other there and stop a healthy
+  machine. One arm A launch runs several layouts, so its faults count once. A second runner on
+  the same directory would run the same pending sealed episodes twice.
+- **Implemented:** `src/planner_study/runner.py` (`MAX_FAULTS_IN_A_ROW`, `InfraError.source`),
+  `scripts/run_study.py`; `tests/test_runner.py`, `tests/test_run_study.py`; `.gitignore`.
 
 ## Open questions
 

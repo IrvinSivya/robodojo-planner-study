@@ -10,7 +10,7 @@ version on the machine that runs it. Licences read 2026-12-10.
 | [XPolicyLab](https://github.com/XPolicyLab/XPolicyLab) | WallX adapter, model server | Apache-2.0 | `e17e8b0934d193374a1aa16d90c9f0c64ca46d2e` (RoboDojo's submodule pin); main read at `4973a1a`, 2026-12-14, with the same WallX and client code |
 | [uni-robot-agent](https://github.com/Open-RUA/uni-robot-agent) | Planner harness, Direct and Hybrid modes | MIT | upstream `5e97206af530228bfcb5678a59800fefe3f4a55c` |
 | [uni-robot-agent fork](https://github.com/IrvinSivya/uni-robot-agent/tree/planner-study) | What arms B and C actually run: upstream + the 9 commits in `patches/` | MIT | `d5117260213d374c27bec4d3d2cba20facc52926` |
-| [wall-x](https://github.com/StarrickLiu/wall-x) | WALL-OSS serving and training | Apache-2.0 | `starrick/oss-training` at `b18112d879bbc524363ddce32eb7c5b18448124a` |
+| [wall-x](https://github.com/StarrickLiu/wall-x) | WALL-OSS serving (arms A and C) and training (phase 2) | Apache-2.0 | serving: `starrick/robodojo-serving` at `39fa65b9c9e95b0316db0fc9dbe41211e3a0d4cc` (pinned by XPolicyLab's WallX README); training: `starrick/oss-training` at `b18112d879bbc524363ddce32eb7c5b18448124a` |
 | [WALL-OSS-1.0-lite RoboDojo weights](https://huggingface.co/x-square-robot/wall-oss-1.0-lite-robodojo) | Robot model | Apache-2.0 | `9b20e7051e60d9a9cf9da085a93874ea5f55f9e0` |
 | [RoboDojo dataset](https://huggingface.co/datasets/RoboDojo-Benchmark/RoboDojo) | Simulator assets and layouts for every arm; official demos, format reference | Apache-2.0 | `7289160159f99f9a65d3dc56921b053e14676326` |
 | Isaac Sim 5.1.0 | Simulator runtime | NVIDIA software licence | 5.1.0 |

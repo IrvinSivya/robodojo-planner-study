@@ -1,12 +1,15 @@
 import json
+from pathlib import Path
 
 import pytest
 
 from planner_study.runner import (
     MAX_ATTEMPTS,
+    MAX_FAULTS_IN_A_ROW,
     ConfigError,
     InfraError,
     Job,
+    RepeatedFaults,
     UsageLimitPause,
     final_results,
     plan_jobs,
@@ -54,6 +57,7 @@ def test_infra_errors_retry_then_count_as_failure(tmp_path):
     assert len(rows) == MAX_ATTEMPTS
     final = final_results(rows)["A/t2/1"]
     assert final["success"] is False and final["failure_label"] == "other"
+    assert final["score"] == 0.0
 
 
 def test_retry_succeeds_on_second_attempt(tmp_path):
@@ -108,3 +112,91 @@ def test_executor_result_cannot_overwrite_the_job(tmp_path):
     jobs = plan_jobs(["B-P1"], ["make_kong"], {"make_kong": [13]})
     with pytest.raises(ValueError, match="layout_id"):
         run(jobs, tmp_path, lambda job: {"success": False, "score": 0.0, "layout_id": None})
+
+
+def test_faults_on_several_jobs_in_a_row_stop_the_run(tmp_path):
+    jobs = plan_jobs(["B-P1"], ["make_kong"], {"make_kong": [13, 27, 28, 35]})
+    calls = []
+
+    def machine_down(job):
+        calls.append(job.key)
+        raise InfraError("environment server did not start")
+
+    with pytest.raises(RepeatedFaults, match="environment server"):
+        run(jobs, tmp_path, machine_down)
+    rows = read_log(tmp_path / "episodes.jsonl")
+    assert len(rows) == len(calls) == MAX_FAULTS_IN_A_ROW
+    assert all(r["status"] == "infra_error" for r in rows)
+    # Restarting continues: each job keeps its remaining attempts.
+    ok = run(jobs, tmp_path, lambda job: {"success": True, "score": 100.0})
+    assert len(final_results(ok)) == 4
+
+
+def test_a_result_between_faults_resets_the_count(tmp_path):
+    jobs = plan_jobs(["B-P1"], ["make_kong"], {"make_kong": [13, 27, 28, 35, 43]})
+    outcomes = iter(["fault", "fault", "done", "fault", "fault"] + ["done"] * 10)
+
+    def execute(job):
+        if next(outcomes) == "fault":
+            raise InfraError("network drop")
+        return {"success": False, "score": 0.0}
+
+    rows = run(jobs, tmp_path, execute)
+    assert len(final_results(rows)) == 5
+
+
+def test_retries_of_bad_layouts_do_not_stop_the_run(tmp_path):
+    # Three layouts that fault every time sit next to each other in the retry passes.
+    jobs = plan_jobs(["B-P1"], ["make_kong"], {"make_kong": [13, 27, 28, 35, 43, 50]})
+    bad = {13, 28, 43}
+
+    def execute(job):
+        if job.layout_id in bad:
+            raise InfraError("unstable")
+        return {"success": True, "score": 100.0}
+
+    rows = run(jobs, tmp_path, execute)
+    final = final_results(rows)
+    assert len(final) == 6
+    assert sum(r["failure_label"] == "other" for r in final.values() if not r["success"]) == 3
+
+
+def test_one_source_counts_once(tmp_path):
+    jobs = plan_jobs(["A"], ["make_kong"], {"make_kong": [13, 27, 28, 35]})
+
+    def execute(job):
+        if job.layout_id != 35:
+            raise InfraError("no record", source="model_alone/make_kong/launch-1")
+        return {"success": True, "score": 100.0}
+
+    rows = run(jobs, tmp_path, execute)
+    assert len(final_results(rows)) == 4
+
+
+def test_a_second_runner_on_the_same_directory_is_refused(tmp_path):
+    jobs = plan_jobs(["A"], ["make_kong"], {"make_kong": [13]})
+
+    def nested(job):
+        run(jobs, tmp_path, lambda j: {"success": True, "score": 1.0})
+        return {"success": True, "score": 1.0}
+
+    with pytest.raises(ConfigError, match="another run"):
+        run(jobs, tmp_path, nested)
+
+
+def test_a_cut_line_does_not_swallow_the_next_row(tmp_path):
+    (tmp_path / "episodes.jsonl").write_text('{"key": "A/make_kong/13", "sta')
+    jobs = plan_jobs(["A"], ["make_kong"], {"make_kong": [13]})
+    rows = run(jobs, tmp_path, lambda job: {"success": True, "score": 50.0})
+    assert [r["status"] for r in rows] == ["done"]
+
+
+def test_error_text_leaves_out_the_home_folder(tmp_path):
+    jobs = plan_jobs(["A"], ["make_kong"], {"make_kong": [13]})
+    home = str(Path.home())
+
+    def execute(job):
+        raise InfraError(f"crash in {home}/runs/x.py")
+
+    rows = run(jobs, tmp_path, execute)
+    assert all(home not in r["error"] and "~/runs/x.py" in r["error"] for r in rows)

@@ -51,6 +51,9 @@ upstream:
   uni_robot_agent_fork_commit: d5117260213d374c27bec4d3d2cba20facc52926
   uni_robot_agent_base: 5e97206af530228bfcb5678a59800fefe3f4a55c
   wallx_robodojo_binding: robodojo_x5_ee
+  # wall-x serving code for WALL-OSS in arms A and C: the commit XPolicyLab e17e8b0's WallX README
+  # pins (branch starrick/robodojo-serving), "the commit the published numbers were produced with".
+  wallx_serving: 39fa65b9c9e95b0316db0fc9dbe41211e3a0d4cc
   robot_model: x-square-robot/wall-oss-1.0-lite-robodojo@9b20e7051e60d9a9cf9da085a93874ea5f55f9e0
   # SHA-256 of checkpoint/model.safetensors at that revision (measured on the VM, 2026-12-16).
   # Hybrid runs pass it with --action-model-checkpoint-sha256; the harness refuses Hybrid without it.

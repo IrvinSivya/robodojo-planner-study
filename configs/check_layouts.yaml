@@ -1,0 +1,15 @@
+# Layouts for the day-1 executor checks (docs/day1_checklist.md): unsealed make_kong layouts in
+# the same format as configs/sealed_layouts.yaml, so the study's executors run end to end on the
+# GPU without touching a sealed layout. Use only with scripts/run_study.py --sealed and a run
+# directory outside the study's results. sha256: read from the GPU machine's Assets at 7289160
+# (2026-12-15); its copy of sealed make_kong_13 matches the sealed hash.
+assets: RoboDojo-Benchmark/RoboDojo@7289160159f99f9a65d3dc56921b053e14676326
+layout_set: Assets/Eval_Layout/RoboDojo/arx_x5/0
+candidates:
+  make_kong: 65
+layouts:
+  make_kong: [0, 50]
+sha256:
+  make_kong:
+    0: cf3fbb99426fbd4e326466218b11c1815a4376d1e1c5371a9ddd07bf5b9e432c
+    50: 3ef7a0e683764b755374c50452e54b84ac79cfcd3cd24194272470cd2e912420
