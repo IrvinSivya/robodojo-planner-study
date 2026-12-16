@@ -150,9 +150,9 @@ Two more facts found while writing the fix:
 ## The fork (amendment A2)
 
 github.com/IrvinSivya/uni-robot-agent, branch `planner-study`, commit
-`fa7e3b89a720535b08cae69d96a197ec3fde165b`, based on upstream `5e97206`. The exact diffs are in
+`d5117260213d374c27bec4d3d2cba20facc52926`, based on upstream `5e97206`. The exact diffs are in
 `patches/uni-robot-agent/`; `scripts/setup_uni_robot_agent.sh` installs the fork and checks that
-the patches turn upstream into exactly that commit. Six commits:
+the patches turn upstream into exactly that commit. Nine commits:
 
 1. `a04d81b` Claude plan login (section a). 2 lines.
 2. `7859dfb` End-effector robot-model connector, about 210 lines:
@@ -211,7 +211,7 @@ the patches turn upstream into exactly that commit. Six commits:
      score is unchanged. The outcome is written to `native_outcome.json` in the run folder; the
      planner never sees it. Instability found at reset ends the server before any outcome exists;
      its only trace is `environment/server_error.txt` with `UnStableError`, which the study
-     executor must classify (decisions.md D34, "Still to do").
+     executor must classify (decisions.md D38).
    - `SOURCE.md` and a `curobo.py` docstring: the new versions.
 4. `06685a7` One-arm robot-model calls (amendment A9, D35), 6 lines in `action_binding.py`. The
    shared arm-gripper adapter (`tools/hybrid/adapters/arm_gripper.py:157-185`) gives an arm
@@ -231,9 +231,20 @@ the patches turn upstream into exactly that commit. Six commits:
    if the config cannot be read, RoboDojo's own rule (`src/eval_client/main.py`,
    `_physx_monitor_needed`). Of the 8 tasks, only `fill_egg_holder`. Upstream turned it on for
    every task. The environment log prints `PhysX monitor enabled=<value> (task=<task>)`.
+7. `8492b49` PhysX monitor before Isaac Sim (A13), in `server.py`: the monitor redirects stdout and
+   stderr through pipes and must start before `AppLauncher` so Kit inherits them, as in
+   RoboDojo's eval client (`src/eval_client/main.py:118-128`). Commit 6 started it after.
+8. `5c0dff8` Episode deadline before the supervisor's (A13, D45), in
+   `services/deployment/manager.py`: the evaluator gets the deadline when it starts; the
+   supervisor waits `FINISH_GRACE_S` (300 s) longer. A time-limited episode then ends through the
+   session's wall-time path (final check, outcome, video) instead of a SIGINT.
+9. `d511726` Final check on every episode end (A13, D46), in `environment/adapter.py`: every end
+   of a stable episode that has not already ended runs the task's final check, as arm A's
+   evaluator does (`src/eval_client/eval_env.py:924-934`); unstable or PhysX-broken episodes are
+   skipped, as there. Before, only an agent finish or a turn or time limit did.
 
-Not changed: planner prompts, tools, step limits, scoring, the Direct-mode tools. Tests:
-`tests/fork/` in this repo (23 tests, no simulator), run in CI against the installed fork; the
+Not changed: planner prompts, the planner's tools, step limits, score code, the Direct-mode tools. Tests:
+`tests/fork/` in this repo (28 tests, no simulator), run in CI against the installed fork; the
 memory tests use XPolicyLab's real client-state class against a fake server that enforces the
 wall-x request rules.
 

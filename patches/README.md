@@ -2,9 +2,9 @@
 
 Arms B and C run on a public fork of uni-robot-agent:
 github.com/IrvinSivya/uni-robot-agent, branch `planner-study`, commit
-`fa7e3b89a720535b08cae69d96a197ec3fde165b`, based on upstream
-`5e97206af530228bfcb5678a59800fefe3f4a55c` (analysis plan, amendments A2, A8 and A9). The files
-here are the exact diffs of the fork's six commits (`git format-patch`).
+`d5117260213d374c27bec4d3d2cba20facc52926`, based on upstream
+`5e97206af530228bfcb5678a59800fefe3f4a55c` (analysis plan, amendments A2, A8, A9 and A13). The files
+here are the exact diffs of the fork's nine commits (`git format-patch`).
 `scripts/setup_uni_robot_agent.sh` installs the fork and fails if these patches do not reproduce
 it exactly.
 
@@ -16,6 +16,9 @@ it exactly.
 | `0004-Hold-the-idle-arm-in-one-arm-...` | The `robodojo_x5_ee` binding declares its controls pose-only, so an arm outside `active_groups` holds its measured pose instead of getting a joint target the pose layout cannot read (`KeyError: 'position'`); the actor capabilities shown to the planner are unchanged | `actor_act` with one arm failed before any step (decision D35) |
 | `0005-Log-each-WALL-OSS-keyframe-memory-start-...` | One stderr line per WALL-OSS keyframe memory start, with the step and the reason; the restart rule is unchanged | Count memory restarts per arm C episode (decisions D15, D36) |
 | `0006-Monitor-PhysX-only-for-tasks-...` | The environment server turns RoboDojo's PhysX log monitor on with RoboDojo's own rule (tasks whose config declares an `Articulation` section) instead of for every task | Same PhysX checks as arm A's evaluator (decision D37) |
+| `0007-Start-the-PhysX-monitor-before-Isaac-...` | The environment server starts the PhysX log monitor before Isaac Sim, as RoboDojo's eval client does, so Kit's output passes through it | Started after Isaac, the monitor could miss Kit's PhysX warnings (amendment A13) |
+| `0008-End-local-episodes-by-their-own-deadline-...` | With `--deploy local`, the evaluator gets the episode deadline when it starts; the supervisor's deadline is 300 s later, as a backstop | The supervisor fired first and ended every time-limited episode as cancelled, without RoboDojo's final check (decision D45) |
+| `0009-Run-the-final-check-on-every-episode-end-...` | Every end of a stable episode runs the task's final check, not only an agent finish or a turn or time limit; unstable or PhysX-broken episodes are skipped, as in RoboDojo | RoboDojo's evaluator does this whenever a policy returns; same verdict in every arm (decision D46) |
 
-No patch touches planner prompts, planner tools, step limits or scoring;
+No patch touches planner prompts, the planner's tools, step limits or score code;
 `tests/test_patches.py` checks this. Design and limits: `docs/integration_notes.md`, "The fork".

@@ -1,6 +1,7 @@
 # Day 1 on the GPU machine
 
-What must be checked before the pilot. Only the first arm A checks have run (section 2). Each item says how to
+What must be checked before the pilot. Run so far: the first arm A checks (section 2), the planner-arm
+smoke test and the one-arm check (2026-12-16, decisions.md D34). The rest is open. Each item says how to
 check it and what counts as a pass. Raw outputs go in `results/day1/`, which stays out of git
 (D44); findings go in `docs/decisions.md`.
 Sealed layouts are never used for any of these checks.
@@ -38,7 +39,7 @@ Since A8 every arm runs RoboDojo `1c17559`, so the checks below are repeated on 
 | Layout files | Count `Assets/Eval_Layout/RoboDojo/arx_x5/0/<task>_*.json` per Long-Horizon task, and `sha256sum` the sealed files | Counts equal `candidates` in `configs/sealed_layouts.yaml` (read from Hugging Face at `7289160`) and every sealed file's SHA-256 equals its `sha256` entry |
 | Arm A on exact layout ids | RoboDojo resume manifest that marks every make_kong id abandoned except 0 and 50 (both unsealed), then arm A's evaluator | The result lists exactly ids 0 and 50, and the eval log resets them with seeds 0 and 50 (A11, D41) |
 
-## 3. WALL-OSS as the Hybrid robot model (fork commits `7859dfb` to `fa7e3b8`)
+## 3. WALL-OSS as the Hybrid robot model, and the planner episode end (fork commits `7859dfb` to `d511726`)
 
 | Check | How | Pass |
 |---|---|---|
@@ -47,7 +48,8 @@ Since A8 every arm runs RoboDojo `1c17559`, so the checks below are repeated on 
 | Execution | Send the measured native pose back as the target for 16 steps | Arm stays within 2 mm; no `bounded_ik_rejected` or joint-jump rejections |
 | Memory | Run 3 consecutive `actor_act` chunks without planner moves, then one after a planner `move`; read the bridge's stderr | First three: one line `keyframe memory start 1 ... first request`; after the move: `start 2 ... steps since the last request (limit 16)`; no server errors |
 | One-arm call | `actor_act` with one arm in `active_groups` (fork commit 4) | Runs; the other arm stays within 2 mm of its pose (passed on swap_blocks, 2026-12-16) |
-| PhysX monitor | Environment log of a planner episode on fill_egg_holder and on one other task, unsealed layouts; arm A's eval log for the same tasks | `PhysX monitor enabled=True` for fill_egg_holder and `False` for the other, matching arm A's `[main] PhysX monitor enabled=` line |
+| PhysX monitor | Environment log of a planner episode on fill_egg_holder and on one other task, unsealed layouts; arm A's eval log for the same tasks | `PhysX monitor enabled=True` for fill_egg_holder and `False` for the other, matching arm A's `[main] PhysX monitor enabled=` line; the line comes before Isaac Sim's start-up output (fork commit 7) |
+| Time limit | One planner episode on an unsealed layout, harness called directly with `--episode-timeout-s 300` | `supervisor.json` state `finished`; `native_outcome.json` has `stop_reason` `wall_time_limit` and `complete` true (the final check ran); record the seconds from the deadline to the process exit, which must be well under 300 (D45, D46) |
 | Gripper | Compare WallX's predicted gripper with RoboDojo's applied value over one chunk | Same scale (0 closed to 1 open) |
 | Step instructions | 5 arm C episodes on tasks outside the 8 | The model reacts to short step instructions; if it ignores them, report that as a finding (brief, section 7) |
 

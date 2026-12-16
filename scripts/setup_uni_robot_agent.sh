@@ -8,7 +8,7 @@ set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 FORK_URL=https://github.com/IrvinSivya/uni-robot-agent.git
 UPSTREAM_COMMIT=5e97206af530228bfcb5678a59800fefe3f4a55c
-FORK_COMMIT=fa7e3b89a720535b08cae69d96a197ec3fde165b
+FORK_COMMIT=d5117260213d374c27bec4d3d2cba20facc52926
 XPL_URL=https://github.com/XPolicyLab/XPolicyLab.git
 XPL_COMMIT=e17e8b0934d193374a1aa16d90c9f0c64ca46d2e  # RoboDojo 1c17559's submodule pin (A8)
 DEST="$ROOT/third_party/uni-robot-agent"

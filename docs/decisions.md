@@ -71,7 +71,7 @@ author gave it, not taken from a source.
   `configs/sealed_layouts.yaml` is written once the Assets folder is read (day 1).
 - **Status:** decided; the layout count per task is unverified on GPU.
 
-### D5. Agent Track rules followed (2026-12-10, decided)
+### D5. Agent Track rules followed (2026-12-10, decided; task text limit in D40)
 - **Decision:** no memory across episodes, no task-specific prompts, harness defaults for
   prompts, tools, step and time limits (changes: D9, D14, D17, D28, D29), no tuning on the 8 test tasks, one
   seed for agent runs. All results are labelled local, not official.
@@ -406,7 +406,7 @@ author gave it, not taken from a source.
   planner-alone figure is for an older Astra (GPT-6), so the arm B plausibility check stays rough.
 - **Implemented:** analysis plan A7; `configs/study.yaml` (`gpt_astra`); README; day-1 checklist.
 
-### D34. All arms on RoboDojo 1c17559, amendment A8 (2026-12-15, decided, unverified on GPU)
+### D34. All arms on RoboDojo 1c17559, amendment A8 (2026-12-15, decided; GPU smoke 2026-12-16; parts settled or replaced by D35-D46, marked)
 - **Decision:** replaces D12. Every arm runs RoboDojo `1c17559` (main on 2026-12-13, RoboDojo
   Verified) with its own submodule pins: XPolicyLab `e17e8b0`, IsaacLab and cuRobo unchanged.
   Every arm uses the Hugging Face assets at `7289160` (ASSET_VERSION 2026.12.01). Arm A uses the
@@ -436,20 +436,20 @@ author gave it, not taken from a source.
   `organize_table` changed). D30's reason, that the Detail Description came after the pinned
   commit, no longer holds: it exists at `1c17559`. What still holds: WallX reads the short
   instruction in arm A, so all arms get the same text, and keeping it needs no planner-visible
-  change. To be confirmed by the owner (open question 4).
+  change. To be confirmed by the owner (open question 4). [Settled by D40.]
 - **Cautions:** the leaderboard's WALL-OSS entry (2026-10-28) predates Verified (2026-12-01) and
   likely ran on code much nearer `ee67a146` plus the camera fix (unverified), so the arm A check
   (D20) is weaker under A8, not stronger. Upstream says Verified has minimal impact on results; not
   checked. Hugging Face has only the branch `main` for the assets, and already dropped the old
   revision. RoboDojo now ends an episode it marks unstable (make_kong, play_tic_tac_toe) and arm
-  A's evaluator leaves it out of its count; the rule for all arms is still open (question 5).
+  A's evaluator leaves it out of its count; the rule for all arms is still open (question 5). [Settled by D38.]
   Seeding: upstream uni-robot-agent reset every episode with seed 0, while arm A seeds with the
   layout id, and task code re-seeds from it before random choices (`make_kong.py:78-79`,
   `play_tic_tac_toe.py:173-174`); the fork now uses the layout id, so this difference is gone,
   but it holds only because the layout files are numbered 0 to count-1 without gaps (checked for
   all 8 tasks at `7289160`).
   PhysX checks differ between arms, as before: arm A only for tasks with an articulation
-  (fill_egg_holder of the 8), uni-robot-agent for every task. Scores from the two versions cannot
+  (fill_egg_holder of the 8), uni-robot-agent for every task. [Replaced by D37 and A13.] Scores from the two versions cannot
   be compared.
 - **Implemented:** analysis plan A8; `patches/uni-robot-agent/0003-*` and `patches/README.md`;
   `tests/test_patches.py` (checks for patch 0003); `configs/study.yaml` (`upstream`);
@@ -468,18 +468,20 @@ author gave it, not taken from a source.
      the fork's binding (`integrations/robodojo/action_binding.py`, 6 lines: pose-only control, so
      the idle arm holds its measured pose); new fork test. Checked on the GPU: one-arm calls ran
      6 and 4 chunks of 16 actions. **Not committed to the fork yet** (needs the owner's go; it
-     would be a fourth fork commit and patch 0004).
+     would be a fourth fork commit and patch 0004). [Committed: D35.]
   3. When the episode time limit ends during a running `actor_act`, the run fails with "Claude
      tool execution is still active during cleanup" and writes no `result.json` or
      `native_outcome.json`. The executor must count such a run as an infrastructure failure, not
-     as a missing result. Not fixed.
+     as a missing result. Not fixed. [Replaced by D39: such a run is a failure with score 0, plus
+     a sensitivity check; D45 makes the session's own deadline end the episode first.]
   Also: Hybrid needs `--action-model-checkpoint-sha256`; `planner_command` now passes
   `upstream.wallx_checkpoint_sha256` (measured: `771b82f3...8940`). WALL-OSS returns 32-action
   chunks, as declared. Two bridges in turn connect to one model server on the first try.
   Memory restarts are not logged anywhere yet, so D15 cannot be measured until they are.
+  [Logged since D36.]
 - **Still to do:** the one-arm fix (smoke item 2) and the memory-start log are fork commits 4
   and 5 (D35, D36). The fork commits are not pushed yet. Push order: first fast-forward and push
-  the fork's `planner-study` branch to the pinned commit (now `fa7e3b8`, D37), then push this
+  the fork's `planner-study` branch to the pinned commit (now `d511726`, A13), then push this
   repo; CI (`.github/workflows/ci.yml:34`) runs `scripts/setup_uni_robot_agent.sh`, which fetches
   `planner-study` and checks out that commit. Before the main run: the executors. The rule for
   unstable and PhysX-broken episodes is D38; the planner side reads a run folder with
@@ -517,7 +519,7 @@ author gave it, not taken from a source.
 - **Implemented:** analysis plan A9; patch 0005; `tests/fork/` (one test). GPU check: day-1
   checklist section 3, "Memory".
 
-### D37. Same PhysX checks in every arm, fork commit 6, amendment A9 (2026-12-16, decided, unverified on GPU)
+### D37. Same PhysX checks in every arm, fork commit 6, amendment A9 (2026-12-16, decided, unverified on GPU; monitor start order fixed in A13)
 - **Decision:** answers open question 6. The fork's environment server turns RoboDojo's PhysX log
   monitor on with RoboDojo's own rule (`src/eval_client/main.py`, `_physx_monitor_needed`): on for
   tasks whose config declares an `Articulation` section, and on if the config cannot be read. Of
@@ -551,7 +553,7 @@ author gave it, not taken from a source.
   `PhysXFatalError` in `environment/server_error.txt`); `tests/test_outcomes.py`. The arm A
   executor, which reads the unstable and abandoned layout ids RoboDojo writes, is not written yet.
 
-### D39. Time limits and episodes that run out of time, amendment A10 (2026-12-16, decided)
+### D39. Time limits and episodes that run out of time, amendment A10 (2026-12-16, decided; time-limit path changed by D45)
 - **Decision:** planner episodes keep uni-robot-agent's defaults: a 10,800 s episode time limit
   and no turn limit (`config.py:294` and `config.py:249`). Reaching the time limit
   ends a finished episode, not an infrastructure failure. Success and score come from RoboDojo's
@@ -663,6 +665,39 @@ author gave it, not taken from a source.
   tool output can hold account and machine details, which a public repo must not carry, and the
   videos are about 180 MB. The findings, numbers and commits they led to are in the decisions log.
 - **Implemented:** `.gitignore`; day-1 checklist.
+
+### D45. Planner episodes end by their own deadline, fork commit 8, amendment A13 (2026-12-16, decided, unverified on GPU)
+- **Decision:** with `--deploy local` the evaluator gets the episode deadline (3 h, D39) when it
+  starts, and the supervisor's deadline is 300 s later. Fork commit `5c0dff8`, patch 0008.
+- **Reason:** the supervisor's deadline started a few seconds before the session's, so it always
+  fired first and stopped the evaluator with SIGINT (`services/deployment/manager.py:148` at
+  `fa7e3b8`). The episode then ended as cancelled: no wall-time path, no final check, and an
+  outcome lost if a tool call was running (D34 smoke item 3). Now the session's normal
+  wall-time path ends the episode; the agent's time is unchanged. The 300 s grace is the author's
+  choice, well above the 15 s the tools get to close; how long the finish takes after a 3 h
+  episode is measured on the GPU. The supervisor's own timeout remains as a backstop and counts
+  as the time limit (D39). (D39's "13 to 24 minutes" are the two smoke episodes' 810 s and
+  1,413 s of agent time, `elapsed_s` in their `result.json`; outputs kept locally, D44.)
+- **Patch rule:** this is the first fork change in `services/deployment/`; that one file is added
+  to the paths `tests/test_patches.py` allows. It changes no prompt, tool, limit or score.
+- **Implemented:** analysis plan A13; `patches/uni-robot-agent/0008-*`; `tests/fork/`. GPU check:
+  day-1 checklist section 3.
+
+### D46. Every episode end runs RoboDojo's final check, fork commit 9, amendment A13 (2026-12-16, decided, unverified on GPU)
+- **Decision:** the environment adapter runs the task's final check at every end of a stable
+  episode that has not already ended, not only when the agent finishes or hits a turn or time
+  limit. Fork commit `d511726`, patch 0009.
+- **Reason:** arm A's evaluator forces the final check whenever a policy returns
+  (`src/eval_client/eval_env.py:924-934`); the fork gave an episode that ended any other way
+  (agent stopped early, session finished, cancelled, agent error) no success verdict. The same
+  end state should get the same verdict in every arm. The partial score code is unchanged: the
+  fork reads RoboDojo's score cache, gated by the latest reward check
+  (`env/reward_manager/reward_manager.py:644-661`, `728-741`), and once the final check has run
+  that gate equals arm A's gate on final success. Unstable episodes are skipped, as in arm A, and
+  so are episodes with broken PhysX, where RoboDojo's evaluator never reaches the check.
+- **Patch rule:** the patch removes one line that names `max_turns` (the old list of finish
+  reasons); `tests/test_patches.py` allows exactly that reviewed line.
+- **Implemented:** analysis plan A13; `patches/uni-robot-agent/0009-*`; `tests/fork/`.
 
 ## Open questions
 

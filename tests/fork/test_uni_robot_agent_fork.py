@@ -576,3 +576,94 @@ def test_installed_skills_match_the_frozen_manifest():
         if p.is_file()
     }
     assert found == manifest["files"]
+
+
+@pytest.mark.parametrize(
+    "reason", ["agent_stopped_early", "session_finished", "cancelled", "agent_error"]
+)
+def test_every_episode_end_runs_the_final_check(tmp_path, reason):
+    """RoboDojo's evaluator runs the final check whenever a policy returns; so must the fork."""
+    checks = []
+
+    def get_reward(final_check):
+        checks.append(final_check)
+        return [1.0]
+
+    adapter = finishing_adapter(tmp_path, lambda *a: None)
+    adapter.started = True
+    adapter.env.reward_manager = SimpleNamespace(get_reward=get_reward, get_score=lambda: [0.0])
+    outcome = adapter.finish(reason)
+    assert checks == [True]
+    assert outcome["task_success"] is True and outcome["complete"] is True
+
+    unstable = finishing_adapter(tmp_path, lambda *a: None)
+    unstable.started, unstable.env.unstable_envs = True, {0}
+    unstable.env.reward_manager = SimpleNamespace(get_reward=get_reward, get_score=lambda: [0.0])
+    assert unstable.finish(reason)["task_success"] is None
+
+    broken = finishing_adapter(tmp_path, lambda *a: None)
+    broken.started, broken.env.physx_monitor_enabled = True, True
+    broken.env._physx_get_monitor = lambda: SimpleNamespace(
+        get_broken_envs=lambda: {0}, is_fatal=lambda: False
+    )
+    broken.env.reward_manager = SimpleNamespace(get_reward=get_reward, get_score=lambda: [0.0])
+    outcome = broken.finish(reason)
+    assert outcome["task_success"] is None and outcome["native_physx_broken"] is True
+    assert checks == [True]
+
+
+def test_local_episode_deadline_fires_before_the_supervisor(tmp_path, monkeypatch):
+    """The session's own deadline ends the episode; the supervisor waits FINISH_GRACE_S more."""
+    import json
+    import subprocess
+    import time
+
+    from uni_robot_agent.services.deployment import manager
+
+    sent = {}
+
+    class Service:
+        url, info, record = "http://env", {}, {"runtime": "fake"}
+        process = SimpleNamespace(process=SimpleNamespace(poll=lambda: None))
+
+        def __init__(self, *args):
+            pass
+
+        def start(self):
+            pass
+
+        def close(self):
+            pass
+
+    class Child:
+        def __init__(self, *args, **kwargs):
+            def wait(timeout):
+                time.sleep(timeout)
+                raise subprocess.TimeoutExpired("child", timeout)
+
+            self.process = SimpleNamespace(wait=wait)
+
+        def start(self, input_data):
+            sent.update(json.loads(input_data))
+
+        def close(self, sig):
+            pass
+
+    monkeypatch.setattr(manager, "Deployment", Service)
+    monkeypatch.setattr(manager, "OwnedProcess", Child)
+    monkeypatch.setattr(manager, "adapter_for", lambda args: None)
+    monkeypatch.setattr(manager, "FINISH_GRACE_S", 0.5)
+    args = SimpleNamespace(
+        output_dir=str(tmp_path),
+        integration="robodojo",
+        episode_timeout_s=0.2,
+        shutdown_timeout_s=1,
+        monitor=False,
+    )
+    started = time.time()
+    assert manager.run_local(args) == 124
+    elapsed = time.time() - started
+    assert abs(sent["_episode_deadline"] - (started + 0.2)) < 0.1
+    assert elapsed >= 0.7
+    status = json.loads(next(tmp_path.glob("*/supervisor.json")).read_text())
+    assert status["state"] == "episode_timeout"

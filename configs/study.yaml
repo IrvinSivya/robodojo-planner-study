@@ -1,4 +1,4 @@
-# Phase 1 conditions and tasks. See docs/analysis_plan.md (amendments A1-A8) and
+# Phase 1 conditions and tasks. See docs/analysis_plan.md (amendments A1-A13) and
 # docs/decisions.md.
 # Sealed layouts: configs/sealed_layouts.yaml (assets 7289160, seed 0, arx_x5; amendment A11).
 conditions:  # amendment A6: run order A, P3, then P1 and P2, then P4 and P5
@@ -48,7 +48,7 @@ upstream:
   robodojo_assets: RoboDojo-Benchmark/RoboDojo@7289160159f99f9a65d3dc56921b053e14676326  # ASSET_VERSION 2026.12.01
   # Amendments A2 and A8: harness fork, branch planner-study.
   uni_robot_agent_fork: https://github.com/IrvinSivya/uni-robot-agent
-  uni_robot_agent_fork_commit: fa7e3b89a720535b08cae69d96a197ec3fde165b
+  uni_robot_agent_fork_commit: d5117260213d374c27bec4d3d2cba20facc52926
   uni_robot_agent_base: 5e97206af530228bfcb5678a59800fefe3f4a55c
   wallx_robodojo_binding: robodojo_x5_ee
   robot_model: x-square-robot/wall-oss-1.0-lite-robodojo@9b20e7051e60d9a9cf9da085a93874ea5f55f9e0

@@ -423,6 +423,23 @@ memory restarts (A9). No test is run on the subset of episodes that called the m
 that choice is made by the planner during the episode. The pilot records the same numbers and
 they are not used to change arm C. Decided before any sealed run (`docs/decisions.md` D43).
 
+**A13 (2026-12-16): three fork fixes found in review.** An independent review of A8-A12 found
+these by reading the code, before any sealed run (`docs/decisions.md` D45, D46):
+- Arms B and C run fork commit `d5117260213d374c27bec4d3d2cba20facc52926`, three commits after
+  A9's (`patches/uni-robot-agent/0007-*` to `0009-*`):
+  1. RoboDojo's PhysX log monitor starts before Isaac Sim, as RoboDojo's eval client does
+     (`src/eval_client/main.py:118-128`), so Kit's PhysX warnings pass through it. A9 item 3
+     picked the right tasks but started the monitor after Isaac Sim.
+  2. A planner episode that reaches the time limit ends through the session's own deadline; the
+     supervisor's deadline is 300 s later, as a backstop (D45). Before, the supervisor always
+     fired first and the episode ended as cancelled, without RoboDojo's final check.
+  3. Every end of a stable planner episode runs RoboDojo's final check, as arm A's evaluator
+     does whenever a policy returns (D46). The score code is unchanged; with the check, the
+     partial score is computed as in arm A.
+- A9's "no tool change" means the planner's tools and what it is told about them; patch 0004
+  changes how a one-arm robot-model call is carried out.
+
+
 ## Change log
 
 - 2026-12-10: first version.
@@ -443,3 +460,4 @@ they are not used to change arm C. Decided before any sealed run (`docs/decision
 - 2026-12-16: amendment A11 (instruction, sealed candidates, tic-tac-toe) added and the
   sealed list committed, before any sealed run.
 - 2026-12-16: amendment A12 (robot-model use in arm C) added, before any sealed run.
+- 2026-12-16: amendment A13 (three fork fixes found in review) added, before any sealed run.

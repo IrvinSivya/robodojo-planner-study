@@ -24,8 +24,8 @@ def files(text: str) -> list[str]:
     return [line.split(" b/")[-1] for line in text.splitlines() if line.startswith("diff --git")]
 
 
-def test_there_are_exactly_six_patches():
-    assert len(list(PATCHES.glob("*.patch"))) == 6
+def test_there_are_exactly_nine_patches():
+    assert len(list(PATCHES.glob("*.patch"))) == 9
 
 
 def test_login_patch_touches_only_the_oauth_lines():
@@ -46,19 +46,34 @@ ALLOWED = (
     "uni_robot_agent/services/actor/backends/xpolicylab/",
     "examples/services/",
     "docs/services.md",
+    "uni_robot_agent/services/deployment/manager.py",
 )
 FORBIDDEN = ("prompt", "resources/", "tools/", "agents/", "reward", "context/")
 
 
-@pytest.mark.parametrize("number", ["0002", "0003", "0004", "0005", "0006"])
+@pytest.mark.parametrize("number", [f"{n:04d}" for n in range(2, 10)])
 def test_connector_patches_stay_out_of_planner_prompts_tools_and_scoring(number):
     touched = files(diff_part(f"{number}-*.patch"))
     assert touched and all(path.startswith(ALLOWED) for path in touched), touched
     assert not any(word in path for path in touched for word in FORBIDDEN), touched
 
 
-@pytest.mark.parametrize("number", ["0003", "0004", "0005", "0006"])
+# Lines that name a score or limit word without changing a score or limit, each reviewed.
+REVIEWED_LINES = {
+    # 0009 removes the old list of finish reasons that got the final check (decision D46).
+    "0009": {
+        '-            final_check = status is not None or reason in {"give_up", "max_turns",'
+        ' "wall_time_limit"}'
+    },
+}
+
+
+@pytest.mark.parametrize("number", [f"{n:04d}" for n in range(3, 10)])
 def test_later_patches_leave_scores_and_limits_alone(number):
     words = ("get_score", "get_reward", "step_lim", "max_turns", "prompt")
-    lines = changed(diff_part(f"{number}-*.patch"))
+    lines = [
+        line
+        for line in changed(diff_part(f"{number}-*.patch"))
+        if line not in REVIEWED_LINES.get(number, ())
+    ]
     assert not any(w in line for line in lines for w in words)
