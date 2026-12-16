@@ -506,7 +506,8 @@ def test_an_interrupt_records_the_check_and_stops(machine):
 def write_arm_a_launch(words: list[str]) -> tuple[int, str]:
     """What run_study.py leaves after a good arm A run on make_kong 0 and 50."""
     run_dir = Path(words[words.index("--run-dir") + 1])
-    launch = run_dir / "model_alone/make_kong/launch-1"
+    base = run_dir / "model_alone/make_kong"
+    launch = base / f"launch-{len(list(base.glob('launch-*'))) + 1}"
     launch.mkdir(parents=True)
     others = [i for i in range(65) if i not in (0, 50)]
     (launch / "manifest_start.json").write_text(json.dumps({"abandoned_layout_ids": others}))
@@ -519,7 +520,8 @@ def write_arm_a_launch(words: list[str]) -> tuple[int, str]:
     with open(run_dir / "episodes.jsonl", "a") as log:
         for lid in (0, 50):
             row = {"key": f"A/make_kong/{lid}", "condition": "A", "task": "make_kong",
-                   "layout_id": lid, "attempt": 1, "status": "done", "score": 50.0}  # fmt: skip
+                   "layout_id": lid, "attempt": 1, "status": "done", "score": 50.0,
+                   "launch_dir": f"model_alone/make_kong/{launch.name}"}  # fmt: skip
             log.write(json.dumps(row) + "\n")
     return 0, ""
 
@@ -820,3 +822,33 @@ def test_child_processes_get_no_keyboard_input(machine):
 
     day1.System(popen=popen).run(["true"], timeout=5, grace=1)
     assert seen == [subprocess.DEVNULL]
+
+
+def test_failed_earlier_launches_do_not_count_and_dependents_read_the_new_one(machine):
+    """On the VM (2026-12-16) two tries that logged no rows left launch-1 and launch-2 (D56)."""
+    base = machine.parent / "run/executors/model_alone/make_kong"
+    for name in ("launch-1", "launch-2"):
+        (base / name).mkdir(parents=True)
+        (base / name / "eval.log").write_text("setup_eval_policy_server.sh: conda: not found\n")
+    earlier(machine, *day1.BASE, "layout-files", "wallx-setup")
+    fake = Fake(machine.parent, **{"run_study.py": write_arm_a_launch})
+    results = run(machine, fake, *ARM_A_ROWS)
+    arm_a = results["arm-a-executor"]
+    assert arm_a["status"] == "manual" and arm_a["partial"], arm_a
+    assert arm_a["data"]["launch"] == "launch-3"
+    assert "launch-3/eval.log" in arm_a["todo"][0]
+    for derived in ARM_A_ROWS[1:]:
+        assert results[derived]["status"] == "pass", results[derived]
+
+
+def test_rows_from_two_launches_fail_the_one_launch_check(machine):
+    def two_launches(words):
+        write_arm_a_launch(words)
+        run_dir = Path(words[words.index("--run-dir") + 1])
+        (run_dir / "model_alone/make_kong/launch-2").mkdir()
+        return 0, ""
+
+    earlier(machine, *day1.BASE, "layout-files", "wallx-setup")
+    fake = Fake(machine.parent, **{"run_study.py": two_launches})
+    result = run(machine, fake, "arm-a-executor")["arm-a-executor"]
+    assert result["status"] == "fail" and "not exactly one launch" in result["reason"]

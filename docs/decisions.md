@@ -1038,6 +1038,17 @@ author gave it, not taken from a source.
 - **Implemented:** `src/planner_study/executors/machine.py` (`KIT_EULA`, `require_kit_eula`),
   `model_alone.py`, `planner.py`, `scripts/day1_checks.py`, `docs/day1_checklist.md`, tests.
 
+### D57. Arm A's day-1 check judges the launch it made (2026-12-16, decided)
+- **Decision:** `arm-a-executor` passes "one launch" when its own run made exactly one launch
+  folder and every arm A row names it (`launch_dir`); folders left by earlier tries are not
+  counted. It records that folder, and `wallx-adapter` and `camera-arm-a` read it instead of a
+  fixed `launch-1`.
+- **Reason:** on the VM two earlier tries (D55, D56) stopped before logging rows and left
+  `launch-1` and `launch-2`. The third launch ran both layouts in one launch (resume filter: 63
+  of 65 excluded, 2 remaining; layout 0 failed, layout 50 succeeded), yet the check failed on the
+  folder count, and the dependent checks would have read the failed first try.
+- **Implemented:** `scripts/day1_checks.py`, tests.
+
 ## Open questions
 
 Every entry above has a recorded reason (2026-12-10). Still to decide or measure:

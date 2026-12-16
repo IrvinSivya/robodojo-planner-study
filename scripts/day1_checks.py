@@ -865,12 +865,18 @@ def check_arm_a_executor(p: Probe) -> None:
     log = ctx.run_dir / "executors" / "episodes.jsonl"
     if any(r.get("condition") == "A" for r in read_log(log)):
         raise Keep("not rerun: executors/episodes.jsonl already has arm A rows")
-    run_study(p, ["A"], "run_study_A.log")
     base = ctx.run_dir / "executors" / "model_alone" / CHECK_TASK
-    launches = sorted(base.glob("launch-*"))
-    p.expect(len(launches) == 1, f"{len(launches)} launch folder(s)", "not exactly one launch")
+    before = {f.name for f in base.glob("launch-*")}  # earlier tries that logged no rows
+    run_study(p, ["A"], "run_study_A.log")
+    new = sorted({f.name for f in base.glob("launch-*")} - before, key=_launch_number)
     ids = sorted(ctx.check_layouts["layouts"][CHECK_TASK])
     rows = [r for r in read_log(log) if r.get("condition") == "A"]
+    used = sorted({str(r.get("launch_dir")) for r in rows if r.get("status") == "done"})
+    p.expect(
+        len(new) == 1 and used == [f"model_alone/{CHECK_TASK}/{new[0]}"],
+        f"this run made launch folder(s) {new or 'none'}; the arm A rows use {used or 'none'}",
+        "not exactly one launch for all arm A rows",
+    )
     done = sorted(
         r["layout_id"] for r in rows if r.get("status") == "done" and r.get("score") is not None
     )
@@ -879,7 +885,8 @@ def check_arm_a_executor(p: Probe) -> None:
         f"episodes.jsonl: {len(rows)} arm A row(s); done with a score: {CHECK_TASK} {done}",
         f"expected {len(ids)} done rows with scores, {CHECK_TASK} {ids}",
     )
-    launch = launches[0] if launches else base / "launch-1"
+    launch = base / (new[-1] if new else "launch-1")
+    p.data["launch"] = launch.name
     start = _json(launch / "manifest_start.json") or {}
     count = ctx.check_layouts["candidates"][CHECK_TASK]
     others = sorted(set(range(count)) - set(ids))
@@ -899,10 +906,22 @@ def check_arm_a_executor(p: Probe) -> None:
     )
 
 
+def _launch_number(name: str) -> int:
+    digits = name.removeprefix("launch-")
+    return int(digits) if digits.isdigit() else -1
+
+
+def arm_a_launch(p: Probe) -> Path:
+    """The launch folder arm-a-executor made and recorded; a failed expectation if none."""
+    name = p.ctx.data_of("arm-a-executor").get("launch")
+    p.expect(bool(name), f"arm-a-executor's launch: {name}", "arm-a-executor recorded no launch")
+    return p.ctx.run_dir / "executors" / "model_alone" / CHECK_TASK / (name or "missing")
+
+
 def check_wallx_adapter(p: Probe) -> None:
     ctx = p.ctx
-    launch = ctx.run_dir / "executors" / "model_alone" / CHECK_TASK / "launch-1"
-    p.call(f"read executors/model_alone/{CHECK_TASK}/launch-1 (from arm-a-executor)")
+    launch = arm_a_launch(p)
+    p.call(f"read executors/model_alone/{CHECK_TASK}/{launch.name} (from arm-a-executor)")
     code = ctx.data_of("arm-a-executor").get("exit_code")
     p.expect(code == 0, f"run_study.py exit code {code}", "the arm A run did not finish cleanly")
     result = _json(launch / "_result.json") or {}
@@ -933,8 +952,8 @@ def camera_lines(p: Probe, log: Path, wants: tuple[str, ...]) -> None:
 
 
 def check_camera_arm_a(p: Probe) -> None:
-    log = p.ctx.run_dir / "executors" / "model_alone" / CHECK_TASK / "launch-1" / "eval.log"
-    p.call(f"read executors/model_alone/{CHECK_TASK}/launch-1/eval.log")
+    log = arm_a_launch(p) / "eval.log"
+    p.call(f"read executors/model_alone/{CHECK_TASK}/{log.parent.name}/eval.log")
     camera_lines(p, log, (RENDER_SYNC,))
 
 
