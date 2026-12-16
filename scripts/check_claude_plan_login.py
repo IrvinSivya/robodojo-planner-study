@@ -114,7 +114,7 @@ def live() -> int:
             UPSTREAM,
             adapter=runtime.adapter,
             protocol=runtime.protocol,
-            trace_dir=Path(d) / runtime.trace_directory,
+            trace_dir=None,  # traces need the session ArtifactStore; a reply is all we check
             model_binding=runtime.binding,
         )
         endpoint = gateway.start()
