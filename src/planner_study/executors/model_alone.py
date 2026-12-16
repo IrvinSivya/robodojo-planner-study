@@ -67,6 +67,7 @@ from planner_study.executors.machine import (
     check_environment,
     layout_file,
     machine_places,
+    require_kit_eula,
     scrub,
     stop_group,
     wallx_settings,
@@ -159,6 +160,7 @@ class ModelAloneExecutor:
 
     def _launch(self, task: str, layout_id: int) -> None:
         check_environment(ARM_A_ENV, ROBODOJO_PREFIXES)
+        require_kit_eula()
         if self.sealed["layout_set"] != f"Assets/Eval_Layout/{BENCHMARK}/{ENV_CFG}/{SEED}":
             raise ConfigError(f"sealed layout set {self.sealed['layout_set']} is not arm A's")
         wallx_setup(self.cfg, self.machine, self.run)
@@ -221,6 +223,7 @@ class ModelAloneExecutor:
                     self._command(task, len(targets)),
                     cwd=self.root,
                     env=env,
+                    stdin=subprocess.DEVNULL,  # a prompt fails at once, never hangs (D56)
                     stdout=log,
                     stderr=subprocess.STDOUT,
                     start_new_session=True,

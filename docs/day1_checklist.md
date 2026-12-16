@@ -13,9 +13,12 @@ Sealed layouts are never used for any of these checks.
 On the GPU machine, in this repo, from a plain terminal (not from inside Claude Code, D50), inside
 `tmux` so a dropped SSH connection does not stop it. `conda` must be on PATH: RoboDojo's
 launcher and XPolicyLab's server script call it (D55); in a new shell, run
-`eval "$(<conda>/bin/conda shell.bash hook)"` first. Close other Claude Code or Codex sessions on
+`eval "$(<conda>/bin/conda shell.bash hook)"` first. `OMNI_KIT_ACCEPT_EULA=YES` must be
+exported, once a person has accepted the NVIDIA Omniverse licence (Irvin did, 2026-12-15): Isaac
+Sim otherwise stops at its licence question (D56). Close other Claude Code or Codex sessions on
 the machine first: the leftovers checks count their processes as left over (the checks' own
-shell and tmux are not counted).
+shell and the tmux server are not counted). Start `tmux` first and type the command inside it: a
+tmux client started with the command on its own command line would count as a leftover.
 
 1. Logins first (Irvin types these): `claude setup-token`, then
    `export CLAUDE_CODE_OAUTH_TOKEN=<token>` in the same shell; `codex login --device-auth`.

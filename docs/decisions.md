@@ -1021,6 +1021,23 @@ author gave it, not taken from a source.
 - **Implemented:** `src/planner_study/executors/machine.py` (`find_conda`, `wallx_setup`),
   `scripts/day1_checks.py` (`parent_pid`, `System.own_pids`), `docs/day1_checklist.md`, tests.
 
+### D56. No child waits for keyboard input; the Kit licence is the shell's (2026-12-16, decided)
+- **Decision:** every process the executors and the day-1 checks start gets no keyboard input
+  (stdin from /dev/null), so a question fails at once instead of waiting. Arms A, B and C stop as
+  a setup error unless `OMNI_KIT_ACCEPT_EULA=YES` is set in the shell the run starts from
+  (`machine.require_kit_eula`), and the day-1 shell check reports it. The study never sets the
+  variable itself: accepting the NVIDIA Omniverse licence is a person's act.
+- **Options:** set the variable in the executors; check it and leave it to the shell; only feed
+  no input.
+- **Reason:** in the first GPU run of the day-1 checks (VM, 2026-12-16) the shell lacked the
+  variable. Arm A's Isaac Sim printed "Do you accept the EULA? (Yes/No)" and waited on the tmux
+  terminal with the WallX server loaded (13.5 GB) for 35 minutes, until stopped by hand; the
+  executor's timeout is 4 hours. The hand-run smoke tests had exported it after Irvin accepted
+  the licence (2026-12-15). With no input a prompt fails fast, and the check names the fix
+  before any launch.
+- **Implemented:** `src/planner_study/executors/machine.py` (`KIT_EULA`, `require_kit_eula`),
+  `model_alone.py`, `planner.py`, `scripts/day1_checks.py`, `docs/day1_checklist.md`, tests.
+
 ## Open questions
 
 Every entry above has a recorded reason (2026-12-10). Still to decide or measure:

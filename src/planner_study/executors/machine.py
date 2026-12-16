@@ -154,6 +154,20 @@ def wallx_settings(machine: Machine) -> WallX:
     )
 
 
+KIT_EULA = "OMNI_KIT_ACCEPT_EULA"  # Isaac Sim's Kit asks on stdin unless this is YES (D56)
+
+
+def require_kit_eula() -> None:
+    """Isaac Sim runs in every arm and asks to accept the NVIDIA Omniverse licence on its first
+    start unless OMNI_KIT_ACCEPT_EULA=YES. The study never sets it: a person accepts the licence
+    and exports it in the shell the run starts from (D56)."""
+    if os.environ.get(KIT_EULA, "").strip().upper() != "YES":
+        raise ConfigError(
+            f"{KIT_EULA} is not YES: Isaac Sim would wait for its licence question. After a "
+            f"person has accepted the NVIDIA Omniverse licence, export {KIT_EULA}=YES"
+        )
+
+
 def find_conda() -> str | None:
     """`conda` on this process's PATH, which every child inherits (child_environment)."""
     return shutil.which("conda")

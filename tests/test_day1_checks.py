@@ -78,7 +78,8 @@ class Fake:
     gpu_sample_s = 0.01
 
     def __init__(self, tmp: Path, environ=None, free=True, **answers):
-        self.tmp, self.environ, self.answers, self.free = tmp, environ or {}, answers, free
+        self.tmp, self.answers, self.free = tmp, answers, free
+        self.environ = {"OMNI_KIT_ACCEPT_EULA": "YES", **(environ or {})}  # the checklist's shell
         self.calls: list[str] = []
         self.graces: list[float] = []
         self.ticks = 0
@@ -790,3 +791,32 @@ def test_parent_pid_reads_the_real_system():
 
     assert day1.parent_pid(os.getpid()) == os.getppid()
     assert os.getppid() in day1.System().own_pids()
+
+
+@pytest.mark.parametrize("value", ["", "no"])
+def test_shell_check_fails_without_the_kit_licence_variable(machine, value):
+    """On the VM (2026-12-16) arm A's Isaac Sim waited 35 min at its licence question (D56)."""
+    fake = Fake(machine.parent, environ={"OMNI_KIT_ACCEPT_EULA": value})
+    result = run(machine, fake, "shell-variables")["shell-variables"]
+    assert result["status"] == "fail"
+    assert "export OMNI_KIT_ACCEPT_EULA=YES" in json.dumps(result)
+
+
+def test_child_processes_get_no_keyboard_input(machine):
+    seen = []
+
+    class Done:
+        returncode = 0
+
+        def communicate(self, timeout=None):
+            return b"", None
+
+        def poll(self):
+            return 0
+
+    def popen(argv, **kwargs):
+        seen.append(kwargs.get("stdin"))
+        return Done()
+
+    day1.System(popen=popen).run(["true"], timeout=5, grace=1)
+    assert seen == [subprocess.DEVNULL]

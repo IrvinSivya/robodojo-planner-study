@@ -294,3 +294,13 @@ def test_find_conda_reads_path(tmp_path, monkeypatch, real_find_conda):
     assert real_find_conda() == str(conda)
     monkeypatch.setenv("PATH", str(tmp_path))
     assert real_find_conda() is None
+
+
+@pytest.mark.parametrize("value, ok", [("YES", True), ("yes", True), ("", False), ("no", False)])
+def test_kit_licence_must_be_accepted_in_the_shell(monkeypatch, value, ok):
+    monkeypatch.setenv("OMNI_KIT_ACCEPT_EULA", value)
+    if ok:
+        machine.require_kit_eula()
+    else:
+        with pytest.raises(ConfigError, match="OMNI_KIT_ACCEPT_EULA is not YES"):
+            machine.require_kit_eula()

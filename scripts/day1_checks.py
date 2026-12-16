@@ -57,6 +57,7 @@ import yaml
 
 from planner_study.executors import model_alone, planner
 from planner_study.executors.machine import (
+    KIT_EULA,
     STOP_GRACE_S,
     WALLX_ENV,
     Machine,
@@ -240,8 +241,8 @@ class System:
         sink = open(log, "wb") if log else subprocess.PIPE  # noqa: SIM115
         try:
             process = self.popen(
-                [str(a) for a in argv], cwd=cwd, env=env, stdout=sink,
-                stderr=subprocess.STDOUT, start_new_session=True,
+                [str(a) for a in argv], cwd=cwd, env=env, stdin=subprocess.DEVNULL,
+                stdout=sink, stderr=subprocess.STDOUT, start_new_session=True,
             )  # fmt: skip
         except OSError as error:
             return 127, f"cannot start {Path(str(argv[0])).name}: {error.strerror}"
@@ -488,6 +489,13 @@ def check_shell_variables(p: Probe) -> None:
         f"refused variables set: {', '.join(found) or 'none'}",
         f"unset {', '.join(found)} first: start from a plain terminal, not from inside Claude "
         "Code (D49, D50)",
+    )
+    eula = p.ctx.sys.environ.get(KIT_EULA, "").strip().upper() == "YES"
+    p.expect(
+        eula,
+        f"{KIT_EULA}: {'YES' if eula else 'not YES'}",
+        f"export {KIT_EULA}=YES after a person has accepted the NVIDIA Omniverse licence: "
+        "otherwise Isaac Sim waits for its licence question (D56)",
     )
 
 

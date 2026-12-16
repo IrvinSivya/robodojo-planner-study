@@ -93,6 +93,7 @@ from planner_study.executors.machine import (
     child_environment,
     layout_file,
     machine_places,
+    require_kit_eula,
     scrub,
     stop_group,
     wallx_setup,
@@ -446,6 +447,7 @@ class WallXServer:
                 command,
                 cwd=wallx.policy_dir,
                 env=wallx.environment(),
+                stdin=subprocess.DEVNULL,  # a prompt fails at once, never hangs (D56)
                 stdout=log,
                 stderr=subprocess.STDOUT,
                 start_new_session=True,
@@ -515,6 +517,7 @@ class PlannerExecutor:
         check_environment(
             PLANNER_ENV + (WALLX_ENV if hybrid else ()), PLANNER_ENV_PREFIXES, PLANNER_ENV_ALLOWED
         )
+        require_kit_eula()
         episode = self.run_dir / "episodes" / job.condition / job.task / str(job.layout_id)
         attempt = _next_attempt(episode)
         options = list(self.settings["options"])
@@ -569,11 +572,13 @@ class PlannerExecutor:
             if bridge_text is not None:
                 with open(attempt / "bridge.log", "wb") as log:
                     bridge = self.popen(self._bridge_command(attempt, bridge_text), stdout=log,
+                                        stdin=subprocess.DEVNULL,
                                         stderr=subprocess.STDOUT, start_new_session=True,
                                         env=child_environment())  # fmt: skip
                 self._wait_for_bridge(bridge, attempt / "bridge_identity.json", url)
             with open(attempt / "harness.log", "wb") as log:
                 harness = self.popen([self.settings["harness"], *args], stdout=log,
+                                     stdin=subprocess.DEVNULL,
                                      stderr=subprocess.STDOUT, start_new_session=True,
                                      env=child_environment())  # fmt: skip
                 code = harness.wait(timeout=self.settings["harness_guard_s"])

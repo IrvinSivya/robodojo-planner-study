@@ -27,3 +27,9 @@ def conda_on_path(monkeypatch):
 @pytest.fixture
 def real_find_conda():
     return REAL_FIND_CONDA
+
+
+@pytest.fixture(autouse=True)
+def kit_eula_accepted(monkeypatch):
+    """The shell a run starts from has OMNI_KIT_ACCEPT_EULA=YES, as the checklist says (D56)."""
+    monkeypatch.setenv(machine.KIT_EULA, "YES")

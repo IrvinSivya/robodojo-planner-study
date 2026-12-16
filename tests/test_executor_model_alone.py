@@ -82,8 +82,9 @@ class FakeRoboDojo:
         self.launches = []  # (task, targets, run id, manifest as written by the executor)
         self.commands = []
 
-    def __call__(self, cmd, *, cwd, env, stdout, stderr, start_new_session):
+    def __call__(self, cmd, *, cwd, env, stdin, stdout, stderr, start_new_session):
         assert stderr == subprocess.STDOUT and start_new_session and cwd == self.root
+        assert stdin == subprocess.DEVNULL  # a prompt must never wait (D56)
         assert env["WALLX_CHECKPOINT"] and env["WALLX_REPO"].endswith("wall-x")
         self.commands.append(cmd)
         self.envs.append(env)

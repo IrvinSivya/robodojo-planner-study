@@ -124,8 +124,9 @@ class Machines:
     def bridge(self):
         return self.bridges[-1] if self.bridges else None
 
-    def popen(self, command, *, stdout, stderr, start_new_session, cwd=None, env=None):
+    def popen(self, command, *, stdin, stdout, stderr, start_new_session, cwd=None, env=None):
         assert stderr == subprocess.STDOUT and start_new_session
+        assert stdin == subprocess.DEVNULL  # a prompt must never wait (D56)
         self.commands.append(command)
         if command[:2] == ["bash", "setup_eval_policy_server.sh"]:
             assert cwd.parts[-3:] == ("XPolicyLab", "policy", "WallX")
