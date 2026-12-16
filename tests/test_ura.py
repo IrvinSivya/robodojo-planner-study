@@ -66,6 +66,9 @@ def test_arm_c_uses_hybrid_with_the_ee_binding():
     args = command(config(), "C-P1")
     assert args[args.index("--action-profile") + 1] == "hybrid"
     assert args[args.index("--action-model-binding") + 1] == "robodojo_x5_ee"
+    sha = args[args.index("--action-model-checkpoint-sha256") + 1]
+    assert sha == STUDY["upstream"]["wallx_checkpoint_sha256"] and len(sha) == 64
+    assert "--action-model-checkpoint-sha256" not in command(config(), "B-P1")
     assert command(config(), "B-P2")[command(config(), "B-P2").index("--action-profile") + 1] == (
         "direct"
     )

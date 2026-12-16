@@ -33,6 +33,7 @@ FIXED_FLAGS = (
     "action-profile",
     "tool-profile",
     "agent",
+    "action-model-checkpoint-sha256",
 )
 ARM_PROFILE = {"planner_alone": "direct", "planner_plus_model": "hybrid"}
 
@@ -85,5 +86,8 @@ def planner_command(
     if planner.get("reasoning_effort"):
         args += ["--reasoning-effort", planner["reasoning_effort"]]
     if profile == "hybrid":
-        args += ["--action-model-binding", cfg["upstream"]["wallx_robodojo_binding"]]
+        args += [
+            "--action-model-binding", cfg["upstream"]["wallx_robodojo_binding"],
+            "--action-model-checkpoint-sha256", cfg["upstream"]["wallx_checkpoint_sha256"],
+        ]  # fmt: skip
     return args + list(extra)
