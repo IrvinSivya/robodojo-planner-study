@@ -456,7 +456,30 @@ author gave it, not taken from a source.
   `configs/instructions.yaml`; `configs/skills_manifest.yaml` (fork commit only);
   `scripts/setup_uni_robot_agent.sh`; `THIRD_PARTY.md`; README; `tests/fork/` (four new tests);
   integration notes, "The fork". GPU checks: day-1 checklist section 2.
-- **Still to do:** the fork commit is not pushed yet. Push order: first fast-forward and push the
+- **GPU smoke, 2026-12-16 (swap_blocks layout 0, outside the 8; not study data):** Claude Opus
+  5.5 on a plan login (`claude setup-token`; `scripts/check_claude_plan_login.py --live` passes).
+  Direct and Hybrid each ended with an outcome, native score 1.0, both zero-delay lines present,
+  no unstable or PhysX flags. In Hybrid, Opus never called `actor_act`, so a separate check with a
+  non-study instruction override exercised WALL-OSS. It found three problems:
+  1. The harness environment needs the `robodojo` extra (scipy); with `[xpolicylab]` alone every
+     `actor_act` fails before any step. Fixed in setup (day-1 checklist, "Harness install").
+  2. `actor_act` with one arm in `active_groups` failed (`KeyError: 'position'`): the shared
+     adapter gives the idle arm a joint target, which the end-effector binding cannot use. Fix in
+     the fork's binding (`integrations/robodojo/action_binding.py`, 6 lines: pose-only control, so
+     the idle arm holds its measured pose); new fork test. Checked on the GPU: one-arm calls ran
+     6 and 4 chunks of 16 actions. **Not committed to the fork yet** (needs the owner's go; it
+     would be a fourth fork commit and patch 0004).
+  3. When the episode time limit ends during a running `actor_act`, the run fails with "Claude
+     tool execution is still active during cleanup" and writes no `result.json` or
+     `native_outcome.json`. The executor must count such a run as an infrastructure failure, not
+     as a missing result. Not fixed.
+  Also: Hybrid needs `--action-model-checkpoint-sha256`; `planner_command` now passes
+  `upstream.wallx_checkpoint_sha256` (measured: `771b82f3...8940`). WALL-OSS returns 32-action
+  chunks, as declared. Two bridges in turn connect to one model server on the first try.
+  Memory restarts are not logged anywhere yet, so D15 cannot be measured until they are.
+- **Still to do:** the one-arm binding fix (smoke item 2) must become a fork commit and patch 0004
+  before any arm C episode; memory restarts need a log line in the bridge (D15). The fork commit
+  is not pushed yet. Push order: first fast-forward and push the
   fork's `planner-study` branch to `9bcc6e5`, then push this repo; CI
   (`.github/workflows/ci.yml:34`) runs `scripts/setup_uni_robot_agent.sh`, which fetches
   `planner-study` and checks out that commit. Before the main run (not needed for this commit):
