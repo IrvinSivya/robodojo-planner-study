@@ -1,7 +1,8 @@
 # Day 1 on the GPU machine
 
 What must be checked before the pilot. Only the first arm A checks have run (section 2). Each item says how to
-check it and what counts as a pass. Results go in `results/day1/` and the project log.
+check it and what counts as a pass. Raw outputs go in `results/day1/`, which stays out of git
+(D44); findings go in `docs/decisions.md`.
 Sealed layouts are never used for any of these checks.
 
 ## 0. Machine

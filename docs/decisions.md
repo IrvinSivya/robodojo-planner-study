@@ -652,6 +652,18 @@ author gave it, not taken from a source.
 - **Implemented:** analysis plan A12. Counted from the planner's tool calls in each run's
   trajectory and `actor_sessions/` folder (executor, not written yet) and the bridge log (D36).
 
+### D44. Setup-check outputs stay out of git (2026-12-16, decided)
+- **Decision:** outputs of checks run before the study (day-1 checklist, GPU smoke tests) stay on
+  the machines that ran them: run logs, tool output, images and videos (`results/day1/`,
+  `results/a8_smoke/`, git-ignored). What they showed is recorded in this file (D34 and later
+  entries) and the day-1 checklist. Study episodes are different: their per-episode rows are
+  committed in `results/` (analysis plan section 4).
+- **Options:** commit them; commit a selection; keep them local and record the findings.
+- **Reason:** they are not study data and use layouts or tasks outside the sealed set. Run logs and
+  tool output can hold account and machine details, which a public repo must not carry, and the
+  videos are about 180 MB. The findings, numbers and commits they led to are in the decisions log.
+- **Implemented:** `.gitignore`; day-1 checklist.
+
 ## Open questions
 
 Every entry above has a recorded reason (2026-12-10). Still to decide or measure:

@@ -28,6 +28,10 @@ logs/
 wandb/
 results/**/raw_steps/
 results/**/videos/
+# Setup checks before the study (day-1 checklist, GPU smoke tests) stay local: run logs, tool
+# output, images and videos. Their findings are in docs/decisions.md (D34, D44).
+results/day1/
+results/a8_smoke/
 
 # Videos and images
 *.mp4
