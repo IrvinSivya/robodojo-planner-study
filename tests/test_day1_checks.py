@@ -31,10 +31,10 @@ FORK_INFO = json.dumps({"files": day1.FORK_FILES, "name": "uni-robot-agent", "ve
 ARM_A_ROWS = ("arm-a-executor", "wallx-adapter", "camera-arm-a", "gpu-memory-a")
 
 
-def with_models() -> dict:
+def with_models(model=lambda name: f"model-{name}") -> dict:
     cfg = copy.deepcopy(STUDY)
     for name, settings in cfg["planners"].items():
-        settings["model"] = f"model-{name}"
+        settings["model"] = model(name)
     return cfg
 
 
@@ -273,7 +273,8 @@ def test_planner_checks_skip_while_the_models_are_null(machine):
         **{"check_claude_plan_login.py": (0, "model: x\nlive check: PASS\n")},
     )
     earlier(machine, *day1.BASE, "harness-install")
-    results = run(machine, fake, "login-claude", "episode-end", make_planner=never)
+    results = run(machine, fake, "login-claude", "episode-end", make_planner=never,
+                  cfg=with_models(lambda name: None))  # fmt: skip
     assert results["login-claude"]["status"] == "pass"
     assert results["login-claude.leftovers"]["status"] == "pass"
     assert results["episode-end"]["status"] == "skipped"

@@ -1082,6 +1082,15 @@ author gave it, not taken from a source.
 - **Implemented:** `src/planner_study/executors/model_alone.py` (`keep_output`),
   `scripts/pull_outputs.sh`, `README.md`, tests.
 
+### D60. Claude Opus model string (2026-12-17, decided)
+- **Decision:** `planners.claude_opus.model` is `claude-opus-5-5`. Its reasoning effort stays
+  open until the pilot (D31). The other planners stay null until read from their logins.
+- **Reason:** it is the string Irvin's Claude plan login accepted through the harness in the A8
+  smoke tests (Direct and Hybrid on swap_blocks, 2026-12-16, D34) and the Anthropic model ID of
+  Claude Opus 5.5. The day-1 planner checks run claude_opus (as the run order starts with P3)
+  and skip while it is null.
+- **Implemented:** `configs/study.yaml`; a test that needed null models now sets them itself.
+
 ## Open questions
 
 Every entry above has a recorded reason (2026-12-10). Still to decide or measure:
