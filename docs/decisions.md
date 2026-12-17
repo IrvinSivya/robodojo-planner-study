@@ -1115,6 +1115,23 @@ author gave it, not taken from a source.
 - **Implemented:** fork commit `9212a43`; `patches/uni-robot-agent/0010-*`; `configs/study.yaml`;
   `scripts/setup_uni_robot_agent.sh`; `FORK_FILES` in `scripts/day1_checks.py`; tests.
 
+### D63. The environment runtime gets the fork's runtime wheel in place (2026-12-17, decided)
+- **Decision:** after a fork change, the cached environment runtime
+  (`<cache-dir>/robodojo/0.2.0-<recipe>/venv`) gets the fork's `uni-robot-agent-runtime` wheel,
+  built with the fork's `scripts/release/prepare.py`, by `pip install --no-deps
+  --force-reinstall`. The wheel is kept in the cache's `inputs/<sha256>/`, beside the one setup
+  used, and the step is appended to its `setup.log`. The day-1 `episode-end` check confirms the
+  15 patched files by SHA-256.
+- **Reason:** the first day-1 run with planner episodes (2026-12-17, `day1-2026-12-17c`) failed
+  `episode-end`: the runtime had 8 of 15 patched files at fork 9212a43. It was set up on
+  2026-12-16 from a runtime wheel of fork 9bcc6e5 (patches 1-3), and the harness keys the cache
+  by version and recipe, so installing newer CLI wheels never changed it. The harness's own
+  setup refuses a cache entry prepared with another wheel, and a second 21 GB cache does not fit
+  the 28 GB free on `/data`. Only that package changed (`pip freeze` before and after differ in
+  one line; `pip check` clean). It follows that the environment side of the A8 smoke tests
+  (2026-12-16, not study data) ran fork 9bcc6e5's runtime.
+- **Implemented:** on the VM (wheel `192aa0d2...`); `docs/day1_checklist.md`.
+
 ## Open questions
 
 Every entry above has a recorded reason (2026-12-10). Still to decide or measure:
