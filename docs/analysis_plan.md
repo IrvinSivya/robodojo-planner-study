@@ -216,7 +216,8 @@ phase 2 results are labelled local study only.
 
 - All conditions, all tests, all adjusted p-values, including null results.
 - Raw per-episode rows committed in `results/`.
-- Limits stated next to the results: one seed, hosted models that change, local results only.
+- Limits stated next to the results: one seed, hosted models that change, local results only,
+  and the measured run-to-run variation of arm A (A15).
 
 ## Amendments
 
@@ -450,6 +451,14 @@ any sealed run (`docs/decisions.md` D47, D48):
   except a robot or tool call that the deadline itself cut off; otherwise the episode counts,
   with the time limit as part of the system's budget (A10).
 
+**A15 (2026-12-16): one run per layout; run-to-run variation measured and reported.** Before any
+sealed run (`docs/decisions.md` D58): each sealed layout still runs once per condition. In the
+pilot, arm A runs the 2 check layouts (`configs/check_layouts.yaml`, make_kong 0 and 50, never
+sealed) 5 times with the same code and settings; the result per layout and run is reported, with
+the share of layouts whose outcome changed between runs, as a stated limit next to the results
+(section 10). The analysis treats every episode as one random draw; no test, family or decision
+rule changes.
+
 ## Change log
 
 - 2026-12-10: first version.
@@ -477,3 +486,5 @@ any sealed run (`docs/decisions.md` D47, D48):
   synthetic data, before any sealed run. It fixes details section 6 leaves open, such as how
   Holm treats a family with a test that cannot run yet (decisions.md D52); the methods are
   unchanged.
+- 2026-12-16: amendment A15 (one run per layout; run-to-run variation measured) added, before
+  any sealed run.

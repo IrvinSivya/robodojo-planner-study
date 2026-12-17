@@ -1049,6 +1049,24 @@ author gave it, not taken from a source.
   folder count, and the dependent checks would have read the failed first try.
 - **Implemented:** `scripts/day1_checks.py`, tests.
 
+### D58. One run per layout; measure run-to-run variation in the pilot, amendment A15 (2026-12-16, decided)
+- **Decision:** keep one run per sealed layout and condition. In the pilot, arm A runs the two
+  check layouts (make_kong 0 and 50) 5 times with the same code and settings, and the variation
+  is reported as a limit. No test or decision rule changes.
+- **Options:** keep one run and measure the variation; run every layout several times; try to
+  make runs deterministic.
+- **Reason:** in the day-1 checks (VM, 2026-12-16, study acd88ef and the commit before it) arm A
+  gave 1/2 (layout 50 success) and, 30 minutes later, 0/2 on the same two layouts with the same
+  code and seeds; layout 0 had succeeded in the A8 smoke test. Seeds are the layout ids
+  (RoboDojo `env/seed_manager/seed_manager.py`), so the variation is not from the layout or
+  seed. The cause is not measured; GPU simulation and model inference are often not
+  bit-for-bit repeatable, but this is not claimed until measured. Every arm has such
+  randomness (planners sample too), and the paired tests treat each episode as one draw, so the
+  comparisons stay unbiased; the variation lowers power instead. Repeats of all 880 episodes
+  would multiply the run time beyond the 7-day target. Five repeats of two layouts cost about
+  75 GPU minutes.
+- **Implemented:** analysis plan A15; Irvin chose this in chat (2026-12-16).
+
 ## Open questions
 
 Every entry above has a recorded reason (2026-12-10). Still to decide or measure:
