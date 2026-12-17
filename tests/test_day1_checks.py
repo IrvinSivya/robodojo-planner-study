@@ -107,6 +107,9 @@ class Fake:
         self.ticks += 60
         return float(self.ticks)
 
+    def sleep(self, seconds):
+        self.slept = getattr(self, "slept", 0) + seconds
+
     def own_pids(self):
         return {42}
 
@@ -853,3 +856,37 @@ def test_rows_from_two_launches_fail_the_one_launch_check(machine):
     fake = Fake(machine.parent, **{"run_study.py": two_launches})
     result = run(machine, fake, "arm-a-executor")["arm-a-executor"]
     assert result["status"] == "fail" and "not exactly one launch" in result["reason"]
+
+
+def ps_answers(*rounds):
+    """A ps fake: each call answers with the next round's lines; the last round repeats."""
+    calls = iter(rounds)
+
+    def ps(words):
+        lines = next(calls, rounds[-1])
+        return 0, "".join(f"{line}\n" for line in lines)
+
+    return ps
+
+
+def test_a_helper_that_exits_on_its_own_is_not_a_leftover(machine):
+    """Isaac Sim's telemetry helper outlived the harness by moments on the VM (D61)."""
+    telemetry = "  3658 /isaac-sim/kit/omni.telemetry.transmitter --no-window"
+    earlier(machine, *day1.BASE, "layout-files", "wallx-setup")
+    fake = Fake(machine.parent, **{"run_study.py": write_arm_a_launch,
+                                   "ps -eo": ps_answers([telemetry], [telemetry], [])})  # fmt: skip
+    leftovers = run(machine, fake, *ARM_A_ROWS)["arm-a-executor.leftovers"]
+    assert leftovers["status"] == "pass", leftovers
+    assert fake.slept == 2 * day1.LEFTOVER_POLL_S
+    assert "ps: waited 20 s for processes to exit on their own" in leftovers["observed"]
+
+
+def test_a_process_that_stays_is_a_leftover_after_the_wait(machine):
+    stuck = "  4100 /isaac-sim/kit/kit --exec eval_client.py"
+    earlier(machine, *day1.BASE, "layout-files", "wallx-setup")
+    fake = Fake(machine.parent, **{"run_study.py": write_arm_a_launch,
+                                   "ps -eo": ps_answers([stuck])})  # fmt: skip
+    leftovers = run(machine, fake, *ARM_A_ROWS)["arm-a-executor.leftovers"]
+    assert leftovers["status"] == "fail"
+    assert fake.slept == day1.LEFTOVER_WAIT_S
+    assert "pid 4100 kit (isaac)" in leftovers["observed"][0]

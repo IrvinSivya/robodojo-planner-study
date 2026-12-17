@@ -200,6 +200,9 @@ VULKAN = ["vulkaninfo", "--summary"]
 GPU_DEVICE = re.compile(
     r"deviceType\s*=\s*PHYSICAL_DEVICE_TYPE_(?:DISCRETE|INTEGRATED|VIRTUAL)_GPU"
 )
+# Leftovers get this long to exit on their own: on the VM (2026-12-17) Isaac Sim's
+# omni.telemetry.transmitter outlived the harness's process group by moments (D61).
+LEFTOVER_WAIT_S, LEFTOVER_POLL_S = 60, 10
 # Words in a command line that mark a simulator, WallX, harness or planner process. The
 # machine's conda envs are added as /envs/<name>/.
 PROCESS_WORDS = (
@@ -268,6 +271,9 @@ class System:
 
     def now(self) -> datetime:
         return datetime.now(UTC)
+
+    def sleep(self, seconds: float) -> None:
+        time.sleep(seconds)
 
     def monotonic(self) -> float:
         return time.monotonic()
@@ -1339,9 +1345,9 @@ def process_words(ctx: Ctx) -> tuple[str, ...]:
     return tuple(f"/envs/{name.lower()}/" for name in envs if name) + PROCESS_WORDS
 
 
-def check_leftovers(p: Probe, owner: str) -> None:
-    ctx = p.ctx
-    own, words = ctx.sys.own_pids(), process_words(ctx)
+def leftover_processes(p: Probe) -> tuple[int, list[str]]:
+    """ps's exit code and the processes that look like a simulator, WallX, harness or planner."""
+    own, words = p.ctx.sys.own_pids(), process_words(p.ctx)
     code, out = p.run(PS, timeout=60)
     found = []
     for line in out.splitlines() if code == 0 else []:
@@ -1351,11 +1357,24 @@ def check_leftovers(p: Probe, owner: str) -> None:
         word = next((w for w in words if w in args.lower()), None)
         if word:
             found.append(f"pid {pid} {Path(args.split()[0]).name} ({word})")
+    return code, found
+
+
+def check_leftovers(p: Probe, owner: str) -> None:
+    ctx = p.ctx
+    code, found = leftover_processes(p)
+    waited = 0
+    while code == 0 and found and waited < LEFTOVER_WAIT_S:  # helpers that exit on their own
+        ctx.sys.sleep(LEFTOVER_POLL_S)
+        waited += LEFTOVER_POLL_S
+        code, found = leftover_processes(p)
     p.expect(
         code == 0 and not found,
         f"ps: leftover processes {found[:5] or 'none'}",
         "simulator, WallX, harness or planner processes are left: stop them before going on",
     )
+    if waited:
+        p.see(f"ps: waited {waited} s for processes to exit on their own")
     code, out = p.run(NVSMI_APPS, timeout=60)
     apps = [line for line in out.splitlines() if line.strip()]
     p.expect(

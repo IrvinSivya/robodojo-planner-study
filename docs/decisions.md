@@ -1091,6 +1091,16 @@ author gave it, not taken from a source.
   and skip while it is null.
 - **Implemented:** `configs/study.yaml`; a test that needed null models now sets them itself.
 
+### D61. Leftover processes get 60 s to exit on their own (2026-12-17, decided)
+- **Decision:** the day-1 leftovers check looks again every 10 s, for up to 60 s, before it
+  counts a process as left over, and notes how long it waited.
+- **Reason:** on the VM (2026-12-17) the hung-harness check passed, but its leftovers check
+  failed on Isaac Sim's `omni.telemetry.transmitter`, which outlives the harness's process group
+  by moments, uses no GPU and no port, and was gone when looked at by hand. That stopped the
+  day-1 run before the planner episodes. A process that is still there after 60 s fails as
+  before.
+- **Implemented:** `scripts/day1_checks.py` (`leftover_processes`, `LEFTOVER_WAIT_S`), tests.
+
 ## Open questions
 
 Every entry above has a recorded reason (2026-12-10). Still to decide or measure:
