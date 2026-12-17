@@ -23,7 +23,7 @@ model_alone:
   # env_gpu: 0
   # timeout_s: 14400  # one launch covers up to 10 layouts of a task; lower only with day1_check
 
-# Arms B and C (src/planner_study/executors/planner.py): the uni-robot-agent fork d511726.
+# Arms B and C (src/planner_study/executors/planner.py): the uni-robot-agent fork 9212a43.
 planner:
   harness: /data/ura-runtime/bin/uni-robot-agent  # the fork's executable
   options: []  # only ura.MACHINE_FLAGS, e.g. ["--native-root", "/data/RoboDojo", "--env-gpu", "0"]

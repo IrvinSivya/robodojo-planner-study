@@ -24,8 +24,20 @@ def files(text: str) -> list[str]:
     return [line.split(" b/")[-1] for line in text.splitlines() if line.startswith("diff --git")]
 
 
-def test_there_are_exactly_nine_patches():
-    assert len(list(PATCHES.glob("*.patch"))) == 9
+def test_there_are_exactly_ten_patches():
+    assert len(list(PATCHES.glob("*.patch"))) == 10
+
+
+def test_codex_patch_changes_only_the_sdk_version():
+    """0010 moves the Codex runtime to openai-codex 0.177.1 and nothing else (A16, D62)."""
+    text = diff_part("0010-*.patch").split("\n-- \n")[0]  # without git's signature
+    assert files(text) == ["pyproject.toml", "uni_robot_agent/agents/codex/events.py"]
+    assert changed(text) == [
+        '-    "openai-codex==0.147.0",',
+        '+    "openai-codex==0.177.1",',
+        '-_SUPPORTED_VERSION = "0.147.0"',
+        '+_SUPPORTED_VERSION = "0.177.1"',
+    ]
 
 
 def test_login_patch_touches_only_the_oauth_lines():

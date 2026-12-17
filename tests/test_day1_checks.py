@@ -737,7 +737,8 @@ def test_episode_end_and_the_rows_read_from_its_run_folder(machine):
     for check_id in ids:
         assert results[check_id]["status"] == "pass", results[check_id]
     observed = " ".join(results["episode-end"]["observed"])
-    assert "environment runtime: 14 of 14 files" in observed
+    n = len(day1.FORK_FILES)
+    assert f"environment runtime: {n} of {n} files" in observed
     assert any(str(runtime / "bin/python") in call for call in fake.calls)
 
 

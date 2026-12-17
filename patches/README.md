@@ -2,9 +2,9 @@
 
 Arms B and C run on a public fork of uni-robot-agent:
 github.com/IrvinSivya/uni-robot-agent, branch `planner-study`, commit
-`d5117260213d374c27bec4d3d2cba20facc52926`, based on upstream
-`5e97206af530228bfcb5678a59800fefe3f4a55c` (analysis plan, amendments A2, A8, A9 and A13). The files
-here are the exact diffs of the fork's nine commits (`git format-patch`).
+`9212a438aa8c63e10305d41a33d79219fc920873`, based on upstream
+`5e97206af530228bfcb5678a59800fefe3f4a55c` (analysis plan, amendments A2, A8, A9, A13 and A16). The files
+here are the exact diffs of the fork's ten commits (`git format-patch`).
 `scripts/setup_uni_robot_agent.sh` installs the fork and fails if these patches do not reproduce
 it exactly.
 
@@ -19,6 +19,7 @@ it exactly.
 | `0007-Start-the-PhysX-monitor-before-Isaac-...` | The environment server starts the PhysX log monitor before Isaac Sim, as RoboDojo's eval client does, so Kit's output passes through it | Started after Isaac, the monitor could miss Kit's PhysX warnings (amendment A13) |
 | `0008-End-local-episodes-by-their-own-deadline-...` | With `--deploy local`, the evaluator gets the episode deadline when it starts; the supervisor's deadline is 300 s later, as a backstop | The supervisor fired first and ended every time-limited episode as cancelled, without RoboDojo's final check (decision D45) |
 | `0009-Run-the-final-check-on-every-episode-end-...` | Every end of a stable episode runs the task's final check, not only an agent finish or a turn or time limit; unstable or PhysX-broken episodes are skipped, as in RoboDojo | RoboDojo's evaluator does this whenever a policy returns; same verdict in every arm (decision D46) |
+| `0010-Run-the-Codex-runtime-on-openai-codex-0.177.1.patch` | The `openai-codex` pin (0.147.0 to 0.177.1, which brings its CLI 0.177.1) and the matching version the Codex event source accepts; 2 lines | With a ChatGPT plan login, Codex 0.147.0 cannot use GPT-6.3 Astra (P2) (amendment A16, decision D62) |
 
 No patch touches planner prompts, the planner's tools, step limits or score code;
 `tests/test_patches.py` checks this. Design and limits: `docs/integration_notes.md`, "The fork".

@@ -1101,6 +1101,20 @@ author gave it, not taken from a source.
   before.
 - **Implemented:** `scripts/day1_checks.py` (`leftover_processes`, `LEFTOVER_WAIT_S`), tests.
 
+### D62. Codex 0.177.1 for the GPT planners; P2 runs as gpt-6.3-astra (2026-12-17, decided)
+- **Decision:** the fork pins `openai-codex==0.177.1` (fork commit `9212a43`, patch 0010,
+  amendment A16), and `planners.gpt_astra.model` is `gpt-6.3-astra`. Irvin chose this over
+  keeping 0.147.0 and changing the GPT models.
+- **Reason:** on the VM, Codex 0.147.0 (the fork's and upstream's pin) with Irvin's ChatGPT login
+  answered "The 'gpt-6.3-astra' model is not supported when using Codex with a ChatGPT account";
+  its model list had only GPT-5.6 models. Codex 0.177.1, with the same login, lists GPT-6.3 Astra
+  and GPT-6 Luna and answered a test prompt with `gpt-6.3-astra` (2026-12-17). An independent
+  comparison of the two SDKs found the calls and notification fields the fork uses unchanged;
+  two lines had to change (the pin, and the event source's exact version check). Not confirmed:
+  default changes inside the CLI binary itself, which the day-1 Codex checks run end to end.
+- **Implemented:** fork commit `9212a43`; `patches/uni-robot-agent/0010-*`; `configs/study.yaml`;
+  `scripts/setup_uni_robot_agent.sh`; `FORK_FILES` in `scripts/day1_checks.py`; tests.
+
 ## Open questions
 
 Every entry above has a recorded reason (2026-12-10). Still to decide or measure:

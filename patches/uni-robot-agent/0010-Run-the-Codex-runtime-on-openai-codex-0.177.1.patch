@@ -1,0 +1,51 @@
+From 9212a438aa8c63e10305d41a33d79219fc920873 Mon Sep 17 00:00:00 2001
+From: IrvinSivya <122709176+IrvinSivya@users.noreply.github.com>
+Date: Wed, 16 Dec 2026 21:41:54 -0500
+Subject: [PATCH] Run the Codex runtime on openai-codex 0.177.1
+
+With a ChatGPT plan login, Codex 0.147.0 cannot use GPT-6.3 Astra: the
+server answers that the model is not supported. 0.177.1 lists it and ran
+it with the same login (2026-12-17). Pin 0.177.1, which brings
+openai-codex-cli-bin 0.177.1, and let the event source accept it.
+
+The SDK calls the runtime makes (Codex, thread_start, Thread.turn, the
+turn stream, CodexConfig, ApprovalMode.deny_all, Sandbox.full_access,
+the text and image inputs) and the notification fields the event
+adapter reads are unchanged between the two versions; 0.177.1 adds
+optional fields only.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+---
+ pyproject.toml                         | 2 +-
+ uni_robot_agent/agents/codex/events.py | 2 +-
+ 2 files changed, 2 insertions(+), 2 deletions(-)
+
+diff --git a/pyproject.toml b/pyproject.toml
+index 125c406..aa45d69 100644
+--- a/pyproject.toml
++++ b/pyproject.toml
+@@ -28,7 +28,7 @@ dependencies = [
+     "httpx>=0.28,<1",
+     "fastapi>=0.115,<1",
+     "uvicorn>=0.29,<1",
+-    "openai-codex==0.147.0",
++    "openai-codex==0.177.1",
+     "claude-agent-sdk==0.2.165",
+     "textual>=0.70.0",
+ ]
+diff --git a/uni_robot_agent/agents/codex/events.py b/uni_robot_agent/agents/codex/events.py
+index 43605c3..7d8932c 100644
+--- a/uni_robot_agent/agents/codex/events.py
++++ b/uni_robot_agent/agents/codex/events.py
+@@ -16,7 +16,7 @@ logger = get_logger("codex")
+ 
+ 
+ _STOP = object()
+-_SUPPORTED_VERSION = "0.147.0"
++_SUPPORTED_VERSION = "0.177.1"
+ 
+ _TOOL_ITEMS = {"mcpToolCall", "dynamicToolCall", "commandExecution", "fileChange", "collabAgentToolCall"}
+ 
+-- 
+2.56.0
+

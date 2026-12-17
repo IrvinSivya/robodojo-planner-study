@@ -134,5 +134,6 @@ def test_refuses_model_alone_and_unfixed_model():
     with pytest.raises(ValueError):
         command(config(), "A")
     cfg = yaml.safe_load((ROOT / "configs/study.yaml").read_text())
+    cfg["planners"]["gpt_astra"]["model"] = None
     with pytest.raises(ValueError, match="not fixed"):
         command(cfg, "C-P2")

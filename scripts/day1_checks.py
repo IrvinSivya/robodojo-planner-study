@@ -116,7 +116,7 @@ FORK_CHECK = (
     "import sys; from uni_robot_agent.integrations.robodojo.environment.native_compat "
     "import resolve_native_root; resolve_native_root(sys.argv[1])"
 )
-# SHA-256 of every packaged file the study's patches change, at fork commit d511726
+# SHA-256 of every packaged file the study's patches change, at fork commit 9212a43 (A16)
 # (patches/uni-robot-agent/), relative to the uni_robot_agent package. An install from the fork's
 # git commit or from a wheel built from it has exactly these files.
 FORK_VERSION = "0.2.0"
@@ -124,6 +124,7 @@ FORK_FILES = {
     "agents/claude_code/agent.py": (
         "2ac3c8629d0f04c102754fda429077655e3bef436f43580d2298cebc57e44340"
     ),
+    "agents/codex/events.py": ("d09ed010f4f87c56215721c8ff947c98f18d756087a41c7022d552ba8d47cac9"),
     "integrations/robodojo/action_binding.py": (
         "9f37ca4ffb23765d6cdffa89e66458fd0142813d1ba2322768fdfa01732c5066"
     ),

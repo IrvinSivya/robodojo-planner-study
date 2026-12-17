@@ -459,6 +459,16 @@ the share of layouts whose outcome changed between runs, as a stated limit next 
 (section 10). The analysis treats every episode as one random draw; no test, family or decision
 rule changes.
 
+**A16 (2026-12-17): the Codex runtime moves to openai-codex 0.177.1.** Before any sealed run
+(`docs/decisions.md` D62): arms B and C run fork commit
+`9212a438aa8c63e10305d41a33d79219fc920873`, one commit after A13's
+(`patches/uni-robot-agent/0010-*`). It changes only the `openai-codex` pin (0.147.0 to 0.177.1,
+with its CLI 0.177.1) and the SDK version the Codex event source accepts. Reason: with Irvin's
+ChatGPT plan login, Codex 0.147.0 refuses GPT-6.3 Astra (P2, A7) as "not supported when using
+Codex with a ChatGPT account"; 0.177.1 lists it and ran it with the same login (2026-12-17, on
+the GPU VM). P2's model string is `gpt-6.3-astra`. The Claude planners do not use Codex and are
+unaffected. No prompt, tool, limit or score changes.
+
 ## Change log
 
 - 2026-12-10: first version.
@@ -488,3 +498,5 @@ rule changes.
   unchanged.
 - 2026-12-16: amendment A15 (one run per layout; run-to-run variation measured) added, before
   any sealed run.
+- 2026-12-17: amendment A16 (Codex runtime on openai-codex 0.177.1, fork commit 10) added,
+  before any sealed run.

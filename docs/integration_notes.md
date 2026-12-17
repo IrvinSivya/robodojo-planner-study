@@ -150,9 +150,9 @@ Two more facts found while writing the fix:
 ## The fork (amendment A2)
 
 github.com/IrvinSivya/uni-robot-agent, branch `planner-study`, commit
-`d5117260213d374c27bec4d3d2cba20facc52926`, based on upstream `5e97206`. The exact diffs are in
+`9212a438aa8c63e10305d41a33d79219fc920873`, based on upstream `5e97206`. The exact diffs are in
 `patches/uni-robot-agent/`; `scripts/setup_uni_robot_agent.sh` installs the fork and checks that
-the patches turn upstream into exactly that commit. Nine commits:
+the patches turn upstream into exactly that commit. Ten commits:
 
 1. `a04d81b` Claude plan login (section a). 2 lines.
 2. `7859dfb` End-effector robot-model connector, about 210 lines:
@@ -242,6 +242,10 @@ the patches turn upstream into exactly that commit. Nine commits:
    of a stable episode that has not already ended runs the task's final check, as arm A's
    evaluator does (`src/eval_client/eval_env.py:924-934`); unstable or PhysX-broken episodes are
    skipped, as there. Before, only an agent finish or a turn or time limit did.
+10. `9212a43` Codex 0.177.1 (A16, D62), in `pyproject.toml` and `agents/codex/events.py`: the
+   `openai-codex` pin and the SDK version the Codex event source accepts. With a ChatGPT plan
+   login, 0.147.0 cannot use GPT-6.3 Astra. The SDK calls and notification fields the runtime
+   uses are the same in both versions.
 
 Not changed: planner prompts, the planner's tools, step limits, score code, the Direct-mode tools. Tests:
 `tests/fork/` in this repo (30 tests, no simulator), run in CI against the installed fork; the
