@@ -1067,6 +1067,21 @@ author gave it, not taken from a source.
   75 GPU minutes.
 - **Implemented:** analysis plan A15; Irvin chose this in chat (2026-12-16).
 
+### D59. Every output is kept and copied off with checksums (2026-12-16, decided)
+- **Decision:** every file a run writes is kept: videos, images, logs, transcripts and results,
+  in every arm, for checks, the pilot and the sealed runs. The arm A executor copies RoboDojo's
+  output folder of each launch (videos included) into `robodojo_output/` of its launch folder,
+  so each run folder holds all of its data; RoboDojo's own copy stays. `scripts/pull_outputs.sh`
+  copies a run folder off the GPU machine and checks every file against a SHA-256 list made on
+  the machine; only after a clean check may the machine's copy be deleted (D54). The only files
+  not kept are Isaac Sim's Kit caches (D54), which are rebuilt and hold no results.
+- **Reason:** Irvin asked that all data, videos included, be saved and retrievable
+  (2026-12-16). Arm A's videos were only in RoboDojo's `eval_result` folder, outside the run
+  folder, and the day-1 copy to this Mac had left videos out. A checksum list shows that a copy
+  is complete before anything is deleted from the VM.
+- **Implemented:** `src/planner_study/executors/model_alone.py` (`keep_output`),
+  `scripts/pull_outputs.sh`, `README.md`, tests.
+
 ## Open questions
 
 Every entry above has a recorded reason (2026-12-10). Still to decide or measure:

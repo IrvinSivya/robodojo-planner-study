@@ -121,6 +121,7 @@ class FakeRoboDojo:
             save_dir = self.root / manifest["save_dir"]
             save_dir.mkdir(parents=True)
             (save_dir / "_result.json").write_text(json.dumps({"details": details}))
+            (save_dir / "episode_0000001_cam_head.mp4").write_bytes(b"video")
         if self.rc or self.hang:  # a failed run leaves its manifest, with what it marked
             manifest["unstable_layout_ids"] = sorted(self.unstable)
             manifest_path.write_text(json.dumps(manifest))
@@ -619,3 +620,27 @@ def test_robodojo_accepts_the_manifest_save_dir_and_run_id(setup, monkeypatch):
     monkeypatch.chdir(ROBODOJO)  # RoboDojo resolves save_dir from its own root
     saved = path_utils.validate_resume_save_dir(manifest["save_dir"], parent)
     assert saved == (ROBODOJO / parent / run_id).resolve()
+
+
+def test_robodojos_output_and_videos_are_kept_in_the_launch_folder(setup):
+    """All data stays retrievable from the run folder (D59); RoboDojo's own copy stays too."""
+    execute, fake = setup["make"]()
+    execute(Job("A", "make_kong", 1))
+    launch = setup["run_dir"] / "model_alone/make_kong/launch-1"
+    kept = launch / "robodojo_output"
+    assert (kept / "episode_0000001_cam_head.mp4").read_bytes() == b"video"
+    assert (kept / "_result.json").is_file()
+    manifest = json.loads((launch / "manifest_start.json").read_text())
+    assert (setup["root"] / manifest["save_dir"] / "episode_0000001_cam_head.mp4").is_file()
+
+
+def test_a_failed_output_copy_changes_no_result(setup, monkeypatch):
+    from planner_study.executors import model_alone
+
+    def broken(*args, **kwargs):
+        raise OSError("disk full")
+
+    monkeypatch.setattr(model_alone.shutil, "copytree", broken)
+    execute, fake = setup["make"]()
+    row = execute(Job("A", "make_kong", 4))
+    assert row["success"] is True

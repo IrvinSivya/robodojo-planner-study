@@ -34,7 +34,10 @@ How a launch works (decisions D21, D34, D38, D41, D49; analysis plan A8, A10, A1
 
 Files per launch, in `<run_dir>/model_alone/<task>/launch-<k>/`: `eval.log`, `manifest_start.json`,
 and copies of `_result.json` and of the final manifest when RoboDojo left them. Result rows and
-error messages name them relative to the run folder.
+error messages name them relative to the run folder. After every launch, RoboDojo's whole output
+folder for the run id (videos included) is copied to `robodojo_output/` in the launch folder, so
+every arm's data is under the run folder (D59); RoboDojo's own copy stays where it is. A failed
+copy is logged and changes no result.
 
 Machine keys: the shared `wallx` section (machine.py) and, under `model_alone`:
   eval_env   conda env of the simulator client (robodojo.sh --eval-env, required)
@@ -46,7 +49,9 @@ Machine keys: the shared `wallx` section (machine.py) and, under `model_alone`:
 from __future__ import annotations
 
 import json
+import logging
 import re
+import shutil
 import subprocess
 import uuid
 from collections.abc import Callable, Mapping
@@ -74,6 +79,8 @@ from planner_study.executors.machine import (
     wallx_setup,
 )
 from planner_study.runner import ConfigError, InfraError, Job, job_state, read_log
+
+logger = logging.getLogger(__name__)
 
 CONDITION = "A"
 ADDITIONAL_INFO = f"ckpt_name={CKPT_LABEL},action_type={ACTION_TYPE}"  # as robodojo.sh builds it
@@ -236,6 +243,7 @@ class ModelAloneExecutor:
                 stop_group(process, STOP_GRACE_S)
         result = self._copy(save_dir / "_result.json", folder / "_result.json") or {}
         final = self._copy(manifest, folder / "manifest_final.json") or {}
+        keep_output(save_dir, folder / "robodojo_output")
         code = None if timed_out else process.returncode
         self._store(task, targets, layout_id, folder, run_id, code, result, final)
 
@@ -388,3 +396,17 @@ def make_model_alone_executor(
     """The arm A executor. `cfg` is study.yaml and `sealed` is sealed_layouts.yaml, as loaded.
     Call `close()` when done (nothing is left running between launches)."""
     return ModelAloneExecutor(cfg, sealed, machine, run_dir, popen, run)
+
+
+def keep_output(save_dir: Path, target: Path) -> None:
+    """Copy RoboDojo's output folder of one launch (videos, results) into the launch folder (D59).
+
+    Never raises: RoboDojo's own copy stays in its eval_result folder, so a failed copy loses
+    nothing; it is logged.
+    """
+    if not save_dir.is_dir():
+        return
+    try:
+        shutil.copytree(save_dir, target, dirs_exist_ok=True)
+    except (OSError, shutil.Error) as error:
+        logger.warning("could not copy RoboDojo's output %s: %s", save_dir.name, error)

@@ -89,6 +89,8 @@ changes an episode is in `configs/study.yaml`). `run_study.py` logs every attemp
 `results/phase1/episodes.jsonl` and continues where it stopped; `--dry-run` lists what is left.
 It stops before an episode when the run directory's disk has less than 10 GB free: copy the
 finished episode folders off the machine, delete them there, and start it again (D54).
+Every output is kept, videos included; `scripts/pull_outputs.sh <user@host> <remote folder>
+<local folder>` copies a run folder off the machine and checks each file's SHA-256 (D59).
 `analyze.py` writes the pre-registered tests and tables (analysis plan section 6) next to it.
 
 ## Limits
