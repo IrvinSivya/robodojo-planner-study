@@ -457,7 +457,9 @@ pilot, arm A runs the 2 check layouts (`configs/check_layouts.yaml`, make_kong 0
 sealed) 5 times with the same code and settings; the result per layout and run is reported, with
 the share of layouts whose outcome changed between runs, as a stated limit next to the results
 (section 10). The analysis treats every episode as one random draw; no test, family or decision
-rule changes.
+rule changes. These repeats use make_kong, one of the 8 tasks, on its two check layouts (never
+sealed), like the day-1 checks; section 8's "tasks outside the 8" applies to the planner pilot
+episodes. Each repeat runs into its own run folder.
 
 **A16 (2026-12-17): the Codex runtime moves to openai-codex 0.177.1.** Before any sealed run
 (`docs/decisions.md` D62): arms B and C run fork commit
@@ -500,3 +502,5 @@ unaffected. No prompt, tool, limit or score changes.
   any sealed run.
 - 2026-12-17: amendment A16 (Codex runtime on openai-codex 0.177.1, fork commit 10) added,
   before any sealed run.
+- 2026-12-19: A15 says which layouts its repeats use against section 8's pilot rule, and that
+  each repeat has its own run folder (found in an independent review); no change to what runs.

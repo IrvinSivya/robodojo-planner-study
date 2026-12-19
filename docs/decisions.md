@@ -1065,7 +1065,11 @@ author gave it, not taken from a source.
   comparisons stay unbiased; the variation lowers power instead. Repeats of all 880 episodes
   would multiply the run time beyond the 7-day target. Five repeats of two layouts cost about
   75 GPU minutes.
-- **Implemented:** analysis plan A15; Irvin chose this in chat (2026-12-16).
+- **Implemented:** analysis plan A15; Irvin chose this in chat (2026-12-16). Each repeat runs
+  into its own run folder (`run_study.py --sealed configs/check_layouts.yaml --conditions A
+  --tasks make_kong --run-dir <folder>/rep-<k>`): in one folder the runner skips layouts already
+  done. Done on the VM, 2026-12-17: layout 0 succeeded 3 of 5, layout 50 4 of 5
+  (`pilot-variance-2026-12-17`).
 
 ### D59. Every output is kept and copied off with checksums (2026-12-16, decided)
 - **Decision:** every file a run writes is kept: videos, images, logs, transcripts and results,

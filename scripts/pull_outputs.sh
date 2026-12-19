@@ -14,6 +14,11 @@ if [ $# -ne 3 ]; then
   exit 2
 fi
 host=$1 remote=${2%/} local=${3%/}
+# ssh and rsync pass the remote folder through the remote shell: allow only plain path characters.
+if ! [[ $remote =~ ^[A-Za-z0-9._/-]+$ ]]; then
+  echo "remote folder must use only letters, digits and . _ / -: $remote" >&2
+  exit 2
+fi
 
 mkdir -p "$local"
 ssh -o BatchMode=yes "$host" bash -s -- "$remote" > "$local/SHA256SUMS.new" <<'REMOTE'
@@ -21,6 +26,11 @@ set -euo pipefail
 cd "$1"
 find . -type f ! -name SHA256SUMS ! -name episodes.lock -print0 | sort -z | xargs -0 -r sha256sum
 REMOTE
+if ! [ -s "$local/SHA256SUMS.new" ]; then
+  rm -f "$local/SHA256SUMS.new"
+  echo "remote folder $remote lists no files: nothing to copy or check" >&2
+  exit 1
+fi
 mv "$local/SHA256SUMS.new" "$local/SHA256SUMS"
 echo "remote: $(wc -l < "$local/SHA256SUMS") files listed"
 
@@ -29,8 +39,8 @@ rsync -a --exclude episodes.lock --exclude SHA256SUMS -e "ssh -o BatchMode=yes" 
 
 cd "$local"
 if command -v sha256sum > /dev/null; then
-  sha256sum --quiet -c SHA256SUMS
+  sha256sum --quiet --strict -c SHA256SUMS
 else
-  shasum -a 256 --quiet -c SHA256SUMS
+  shasum -a 256 --quiet --strict -c SHA256SUMS
 fi
 echo "local: all $(wc -l < SHA256SUMS) files match in $local"
