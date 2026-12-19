@@ -1148,6 +1148,31 @@ author gave it, not taken from a source.
 - **Implemented:** `run_tasks` in `scripts/run_study.py`; `tests/test_run_study.py`. Which pilot
   tasks and layouts to use is still open (Irvin decides; a proposal is in the session plan).
 
+### D65. Model strings for Claude Sonnet, Claude Haiku and GPT-6 Luna (2026-12-19, decided)
+- **Decision:** `claude_sonnet` is `claude-sonnet-5-5`, `claude_haiku` is `claude-haiku-5-5`,
+  `gpt_luna` is `gpt-6-luna`. Reasoning effort stays open until the pilot (D31). All five
+  planners now have a model string.
+- **Reason:** each was read from Irvin's plan logins on his Mac (2026-12-19, his yes in chat).
+  The two Claude names passed `scripts/check_claude_plan_login.py --live` (through the
+  harness's Claude Code runtime, fork 9212a43) with `CHECK_MODEL` set; a made-up name failed
+  the same check ("issue with the selected model"), so a pass means the name was accepted.
+  GPT-6 Luna answered a test prompt through Codex 0.177.1 (`codex exec -m gpt-6-luna`) on the
+  ChatGPT login; a made-up name was refused ("not supported when using Codex with a ChatGPT
+  account"). Luna went through the Codex CLI, not the harness; its first pilot episode does that.
+- **Implemented:** `configs/study.yaml`.
+
+### D66. Pilot task: store_tools_in_toolbox, layout 0 (2026-12-19, decided)
+- **Decision:** the pilot runs on `store_tools_in_toolbox` layout 0 (`configs/pilot_layouts.yaml`):
+  arm A once, and B and C for each of the five planners (11 episodes). Irvin chose it over
+  swap_blocks layout 1.
+- **Reason:** it is outside the 8 (analysis plan section 8) and multi-step (place each tool,
+  then reset the arm), so its minutes per episode are a fairer guide to the study's cost than a
+  short task. swap_blocks ran in the day-1 checks in 11 to 17 minutes, which would understate
+  the time of the 8 tasks. Arm A is added so all three arms are measured and filmed on the same
+  layout; it costs about 8 GPU minutes.
+- **Implemented:** `configs/pilot_layouts.yaml` (hash from the Hugging Face file list of assets
+  7289160; the task file is in RoboDojo at 1c17559); `tests/test_run_study.py`.
+
 ## Open questions
 
 Every entry above has a recorded reason (2026-12-10). Still to decide or measure:

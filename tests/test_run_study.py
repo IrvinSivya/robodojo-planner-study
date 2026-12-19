@@ -82,3 +82,14 @@ def test_other_layout_files_may_not_name_a_sealed_layout(tmp_path):
     cfg = yaml.safe_load((ROOT / "configs/study.yaml").read_text())
     with pytest.raises(SystemExit, match=f"make_kong {lid}"):
         run_study.run_tasks(cfg, {"make_kong": [0, str(lid)]}, tmp_path / "pilot.yaml", None)
+
+
+def test_the_pilot_file_runs_one_task_outside_the_8():
+    cfg = yaml.safe_load((ROOT / "configs/study.yaml").read_text())
+    path = ROOT / "configs/pilot_layouts.yaml"
+    pilot = yaml.safe_load(path.read_text())
+    assert run_study.run_tasks(cfg, pilot["layouts"], path, None) == ["store_tools_in_toolbox"]
+    assert not set(pilot["layouts"]) & set(cfg["tasks"])
+    assert set(pilot["sha256"]) == set(pilot["layouts"])
+    for task, ids in pilot["layouts"].items():
+        assert set(pilot["sha256"][task]) == set(ids)

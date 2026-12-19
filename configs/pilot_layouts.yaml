@@ -1,0 +1,15 @@
+# Pilot layouts (analysis plan section 8, D66): a task outside the 8, never sealed, in the format
+# of configs/sealed_layouts.yaml. Run with scripts/run_study.py --sealed configs/pilot_layouts.yaml
+# and a run directory outside results/ (D64: the runner runs this file's own tasks and refuses a
+# sealed layout). sha256: Hugging Face file list of assets 7289160 (read 2026-12-19). The task is
+# in RoboDojo at 1c17559 (task/RoboDojo/tasks/store_tools_in_toolbox.py), instruction "Place each
+# tool into its matching position in the toolbox, then reset the robot arm."
+assets: RoboDojo-Benchmark/RoboDojo@7289160159f99f9a65d3dc56921b053e14676326
+layout_set: Assets/Eval_Layout/RoboDojo/arx_x5/0
+candidates:
+  store_tools_in_toolbox: 55
+layouts:
+  store_tools_in_toolbox: [0]
+sha256:
+  store_tools_in_toolbox:
+    0: c0aea25a91597120d50f19c19e42e8af96967a08cabbc3b6b79b9e191027b851
