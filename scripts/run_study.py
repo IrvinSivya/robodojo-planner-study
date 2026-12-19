@@ -68,7 +68,7 @@ def check_run_dir(run_dir: Path, sealed_path: Path, machine: Machine | None) -> 
     (other layouts, or a day1_check machine file) never run sealed layouts or write there."""
     study_results = (ROOT / "results").resolve()
     inside = run_dir.resolve().is_relative_to(study_results)
-    sealed = sealed_path.resolve() == (ROOT / "configs/sealed_layouts.yaml").resolve()
+    sealed = sealed_path.resolve() == SEALED_FILE.resolve()
     day1 = bool(getattr(machine, "day1_check", False))
     if sealed and day1:
         raise SystemExit("day1_check is for check layouts only: use --sealed with another file")
@@ -76,6 +76,29 @@ def check_run_dir(run_dir: Path, sealed_path: Path, machine: Machine | None) -> 
         raise SystemExit(f"sealed layouts run only into {study_results}: use a run dir there")
     if not sealed and inside:
         raise SystemExit(f"a check run cannot write into {study_results}: use another --run-dir")
+
+
+SEALED_FILE = ROOT / "configs/sealed_layouts.yaml"
+
+
+def run_tasks(cfg: dict, layouts: dict, layout_path: Path, wanted: list[str] | None) -> list[str]:
+    """The study runs its 8 tasks on the sealed list. Any other layout file (day-1 checks, the
+    pilot) runs the tasks it names, so the pilot can use tasks outside the 8 (D64); it may not
+    name a sealed layout."""
+    if layout_path.resolve() == SEALED_FILE.resolve():
+        names = list(cfg["tasks"])
+    else:
+        sealed = yaml.safe_load(SEALED_FILE.read_text())["layouts"]
+        hits = [
+            f"{task} {lid}"
+            for task, ids in layouts.items()
+            for lid in ids
+            if int(lid) in {int(x) for x in sealed.get(task, ())}
+        ]
+        if hits:
+            raise SystemExit(f"{layout_path} names sealed layouts: {hits}")
+        names = list(layouts)
+    return [t for t in names if not wanted or t in wanted]
 
 
 def main() -> None:
@@ -101,7 +124,7 @@ def main() -> None:
     conds = cfg.get("run_order") or [c["id"] for c in cfg["conditions"]]
     if args.conditions:
         conds = [c for c in conds if c in args.conditions]
-    tasks = [t for t in cfg["tasks"] if not args.tasks or t in args.tasks]
+    tasks = run_tasks(cfg, sealed["layouts"], args.sealed, args.tasks)
     jobs = plan_jobs(conds, tasks, sealed["layouts"])
 
     todo = list(pending(jobs, read_log(args.run_dir / "episodes.jsonl")))

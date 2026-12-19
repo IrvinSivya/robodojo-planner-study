@@ -54,3 +54,31 @@ def test_sealed_layouts_run_only_into_the_study_results(tmp_path):
         run_study.check_run_dir(ROOT / "results/phase1", sealed, day1)
     with pytest.raises(SystemExit, match="day1_check"):
         run_study.check_run_dir(tmp_path, sealed, day1)
+
+
+def test_the_sealed_list_runs_the_studys_tasks_only():
+    cfg = yaml.safe_load((ROOT / "configs/study.yaml").read_text())
+    sealed = yaml.safe_load((ROOT / "configs/sealed_layouts.yaml").read_text())["layouts"]
+    path = ROOT / "configs/sealed_layouts.yaml"
+    assert run_study.run_tasks(cfg, {**sealed, "swap_blocks": [0]}, path, None) == cfg["tasks"]
+    assert run_study.run_tasks(cfg, sealed, path, ["make_kong"]) == ["make_kong"]
+
+
+def test_other_layout_files_run_their_own_tasks(tmp_path):
+    """The pilot runs tasks outside the 8 through the study's executors (D64)."""
+    cfg = yaml.safe_load((ROOT / "configs/study.yaml").read_text())
+    pilot = tmp_path / "pilot.yaml"
+    layouts = {"swap_blocks": [0, 1], "make_kong": [0]}
+    assert run_study.run_tasks(cfg, layouts, pilot, None) == ["swap_blocks", "make_kong"]
+    assert run_study.run_tasks(cfg, layouts, pilot, ["swap_blocks"]) == ["swap_blocks"]
+    check = yaml.safe_load((ROOT / "configs/check_layouts.yaml").read_text())["layouts"]
+    path = ROOT / "configs/check_layouts.yaml"
+    assert run_study.run_tasks(cfg, check, path, None) == ["make_kong"]
+
+
+def test_other_layout_files_may_not_name_a_sealed_layout(tmp_path):
+    sealed = yaml.safe_load((ROOT / "configs/sealed_layouts.yaml").read_text())["layouts"]
+    lid = sealed["make_kong"][0]
+    cfg = yaml.safe_load((ROOT / "configs/study.yaml").read_text())
+    with pytest.raises(SystemExit, match=f"make_kong {lid}"):
+        run_study.run_tasks(cfg, {"make_kong": [0, str(lid)]}, tmp_path / "pilot.yaml", None)

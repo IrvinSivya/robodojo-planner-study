@@ -1132,6 +1132,18 @@ author gave it, not taken from a source.
   (2026-12-16, not study data) ran fork 9bcc6e5's runtime.
 - **Implemented:** on the VM (wheel `192aa0d2...`); `docs/day1_checklist.md`.
 
+### D64. The pilot runs through the study's runner on its own layout file (2026-12-19, decided)
+- **Decision:** `scripts/run_study.py` runs the study's 8 tasks only with
+  `configs/sealed_layouts.yaml`. Any other layout file (`--sealed`, for day-1 checks or the
+  pilot) runs the tasks it names, and is refused if it names a sealed layout.
+- **Reason:** the pilot runs on tasks outside the 8 (analysis plan, section 6), and should use
+  the same executors, records and limits as the study so its minutes, memory and plan-limit
+  numbers carry over. Before, the runner took its tasks from `configs/study.yaml` whatever the
+  layout file, so a pilot task could not run. The new refusal is a second guard, beside
+  `check_run_dir`, that keeps sealed layouts out of checks and the pilot.
+- **Implemented:** `run_tasks` in `scripts/run_study.py`; `tests/test_run_study.py`. Which pilot
+  tasks and layouts to use is still open (Irvin decides; a proposal is in the session plan).
+
 ## Open questions
 
 Every entry above has a recorded reason (2026-12-10). Still to decide or measure:
