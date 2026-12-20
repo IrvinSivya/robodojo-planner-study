@@ -1,0 +1,9 @@
+# Egg-holder layouts RoboDojo's start-up check rejects (analysis plan A17, decision D72), with
+# 1 scene (as arms B and C load them) or with 10 (as arm A does). They are never sealed:
+# scripts/seal_layouts.py and tests/test_layouts.py leave them out. Found by
+# scripts/start_check.py; no system's result is used. Add ids here, never remove one.
+rejected:
+  fill_egg_holder: [0, 28, 33, 53, 58, 61, 64]  # practice layouts, 2026-12-20 (D71)
+# The sealed layouts themselves: not checked yet. run_study.py refuses sealed runs
+# of the tasks above until this is true.
+sealed_set_passed: false

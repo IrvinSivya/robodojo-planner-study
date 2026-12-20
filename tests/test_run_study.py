@@ -93,3 +93,14 @@ def test_the_pilot_file_runs_one_task_outside_the_8():
     assert set(pilot["sha256"]) == set(pilot["layouts"])
     for task, ids in pilot["layouts"].items():
         assert set(pilot["sha256"][task]) == set(ids)
+
+
+def test_sealed_egg_holder_waits_for_the_start_check(tmp_path):
+    record = {"rejected": {"fill_egg_holder": [0]}, "sealed_set_passed": False}
+    sealed = run_study.SEALED_FILE
+    with pytest.raises(SystemExit, match="start_check"):
+        run_study.check_start_check(["make_kong", "fill_egg_holder"], sealed, record)
+    run_study.check_start_check(["make_kong"], sealed, record)
+    run_study.check_start_check(["fill_egg_holder"], tmp_path / "check.yaml", record)
+    passed = record | {"sealed_set_passed": True}
+    run_study.check_start_check(["fill_egg_holder"], sealed, passed)

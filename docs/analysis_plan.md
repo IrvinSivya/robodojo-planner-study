@@ -471,6 +471,21 @@ Codex with a ChatGPT account"; 0.177.1 lists it and ran it with the same login (
 the GPU VM). P2's model string is `gpt-6.3-astra`. The Claude planners do not use Codex and are
 unaffected. No prompt, tool, limit or score changes.
 
+**A17 (2026-12-20): egg-holder layouts that fail the start-up check are replaced.** Before any
+sealed run and before any sealed layout was loaded (`docs/decisions.md` D71, D72). RoboDojo can
+reject a fill_egg_holder layout as unstable before the episode starts, and the verdict can differ
+between arm A (10 scenes loaded) and arms B and C (1 scene). Rule:
+1. The start-up check alone (`scripts/start_check.py`: no policy, no planner, no score) runs on the
+   10 sealed fill_egg_holder layouts twice: one at a time, and all 10 together as arm A loads them.
+2. A layout rejected in either goes into `configs/start_check.yaml` and leaves the sealed set. Its
+   place goes to the layout with the next smallest key of section 3's rule.
+3. Both checks run again on the whole new set, until neither rejects a layout. No layout in
+   `configs/start_check.yaml` comes back. After 5 rounds without a clean one, stop and report.
+4. The final set is used in every condition. The replaced ids and all check outputs are reported.
+
+The other 7 tasks keep their layouts: none of their 345 unsealed layouts was rejected either way.
+A layout that still fails at the start during the study is handled by A10, as before.
+
 ## Change log
 
 - 2026-12-10: first version.
@@ -518,3 +533,5 @@ unaffected. No prompt, tool, limit or score changes.
 - 2026-12-20: found that an egg-holder layout can be rejected at the start in one arm only, because
   arm A loads 10 scenes and the planner arms 1 (decisions.md D71). No rule changed yet; to be
   settled before the first sealed run.
+- 2026-12-20: amendment A17 (egg-holder layouts that fail the start-up check are replaced by a
+  fixed rule) added, before any sealed layout was loaded.

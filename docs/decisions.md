@@ -1298,7 +1298,7 @@ Every entry above has a recorded reason (2026-12-10). Still to decide or measure
   10 sealed egg-holder layouts would be lost for the planners.
 - **Limits:** one pass per layout. With 10 scenes the verdict may also depend on which layouts share
   the batch. The sealed layouts were not tested.
-- **Open (Irvin), before the first sealed run:** (a) run the start-up check alone on the sealed
+- **Open (Irvin), before the first sealed run [settled by D72: option (a)]:** (a) run the start-up check alone on the sealed
   egg-holder layouts, as each arm loads them, and replace any that either arm rejects with a
   spare picked by a rule written down first (recommended: it looks at no system's result, and
   keeps the pairs);
@@ -1306,3 +1306,19 @@ Every entry above has a recorded reason (2026-12-10). Still to decide or measure
   layouts); (c) keep the rule and report it.
 - **PhysX monitor row of the day-1 checklist:** passes. `enabled=True` on fill_egg_holder in both
   arms, before Isaac Sim starts, and `False` on store_tools_in_toolbox.
+
+### D72. Swap egg-holder layouts that fail the start-up check, amendment A17 (2026-12-20, decided by Irvin)
+- **Decision:** option (a) of D71. A sealed fill_egg_holder layout that either arm's way of loading
+  rejects at the start is replaced by the next layout in the sealing rule's own order, and the new
+  set is checked again until it is clean. The 7 practice layouts already seen to fail are left out
+  from the start; none of them was sealed, so the sealed list has not changed yet.
+- **Reason:** a rejected layout gives one side a score of 0 that says nothing about it (D71). The
+  rule is written before any sealed layout is loaded, uses no system's result, and leaves nothing
+  to choose by hand. It replaces D38's refusal of spare layouts (d) for this one case: there the
+  set would have depended on how runs went; here it is fixed before any run.
+- **Limit:** with 10 scenes the verdict may depend on which layouts share the batch, so a rerun of
+  a few arm A layouts could still be rejected; A10 covers that.
+- **Still to do:** the check itself on the GPU machine, then `sealed_set_passed: true`.
+- **Guard:** `scripts/run_study.py` refuses sealed fill_egg_holder runs until that line is true.
+- **Implemented:** analysis plan A17; `configs/start_check.yaml`, `scripts/start_check.py`,
+  `scripts/seal_layouts.py`, `scripts/run_study.py`, `src/planner_study/layouts.py`; tests.

@@ -3,7 +3,9 @@
 The rule is fixed in docs/analysis_plan.md. Each candidate layout gets a key
 SHA-256("<salt>:<task>:<layout_id>"); the layouts with the smallest keys are
 sealed. A hash is used instead of a random generator so the choice does not
-depend on library versions and anyone can recompute it by hand.
+depend on library versions and anyone can recompute it by hand. Layouts that RoboDojo rejects at
+the start (configs/start_check.yaml, amendment A17) are left out first, so each one's place goes
+to the layout with the next smallest key.
 """
 
 from __future__ import annotations
@@ -31,9 +33,16 @@ def sealed_layouts(
 
 
 def sealed_set(
-    candidates_by_task: Mapping[str, Iterable[int | str]], n: int = N_SEALED, salt: str = SALT
+    candidates_by_task: Mapping[str, Iterable[int | str]],
+    n: int = N_SEALED,
+    salt: str = SALT,
+    rejected: Mapping[str, Iterable[int | str]] | None = None,
 ) -> dict[str, list[int | str]]:
-    return {t: sealed_layouts(t, c, n, salt) for t, c in sorted(candidates_by_task.items())}
+    out = {task: set(ids) for task, ids in (rejected or {}).items()}
+    return {
+        task: sealed_layouts(task, [i for i in ids if i not in out.get(task, ())], n, salt)
+        for task, ids in sorted(candidates_by_task.items())
+    }
 
 
 def is_sealed(task: str, layout_id: int | str, sealed: Mapping[str, Iterable[int | str]]) -> bool:

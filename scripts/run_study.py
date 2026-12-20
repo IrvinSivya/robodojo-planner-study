@@ -79,6 +79,19 @@ def check_run_dir(run_dir: Path, sealed_path: Path, machine: Machine | None) -> 
 
 
 SEALED_FILE = ROOT / "configs/sealed_layouts.yaml"
+START_CHECK_FILE = ROOT / "configs/start_check.yaml"
+
+
+def check_start_check(tasks: list[str], sealed_path: Path, record: dict) -> None:
+    """Analysis plan A17: a sealed task with layouts that can fail RoboDojo's start-up check runs
+    only after the final sealed set has passed that check."""
+    waiting = [t for t in tasks if t in record["rejected"]]
+    if (
+        sealed_path.resolve() == SEALED_FILE.resolve()
+        and waiting
+        and record["sealed_set_passed"] is not True
+    ):
+        raise SystemExit(f"{waiting}: run scripts/start_check.py on the sealed layouts first (A17)")
 
 
 def run_tasks(cfg: dict, layouts: dict, layout_path: Path, wanted: list[str] | None) -> list[str]:
@@ -137,6 +150,7 @@ def main() -> None:
         raise SystemExit("--machine is required to run episodes")
     machine = Machine.load(args.machine)
     check_run_dir(args.run_dir, args.sealed, machine)
+    check_start_check(tasks, args.sealed, yaml.safe_load(START_CHECK_FILE.read_text()))
     stop_on_signals()
     execute = Dispatch(cfg, sealed, machine, args.run_dir)
     try:

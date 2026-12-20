@@ -5,7 +5,8 @@
 Candidates are every seed-0 `arx_x5` layout file of each task at the pinned asset revision
 (analysis plan section 3 and amendment A11, decision D41). The file list and each file's
 SHA-256 come from the Hugging Face API for that revision; no layout file is downloaded. The
-choice itself is `planner_study.layouts.sealed_set`, which depends only on task names and ids.
+choice itself is `planner_study.layouts.sealed_set`, which depends only on task names and ids, and
+on the layouts RoboDojo rejects at the start (configs/start_check.yaml, amendment A17).
 """
 
 from __future__ import annotations
@@ -49,7 +50,8 @@ def main() -> None:
         ids = sorted(sha[task])
         if ids != list(range(len(ids))):
             raise SystemExit(f"{task}: layout ids are not 0..count-1 without gaps")
-    sealed = sealed_set({task: sha[task] for task in study["tasks"]})
+    rejected = yaml.safe_load((ROOT / "configs/start_check.yaml").read_text())["rejected"]
+    sealed = sealed_set({task: sha[task] for task in study["tasks"]}, rejected=rejected)
     header = (
         "# Sealed test layouts: 10 per task, the same in every condition (analysis plan\n"
         "# section 3 and amendment A11; decisions D4, D41). Written by scripts/seal_layouts.py\n"
