@@ -675,6 +675,61 @@ def test_usage_limit_on_a_provider_fault_pauses(setup, executor, monkeypatch):
     assert waits == [3600]
 
 
+THREAD = "01a29255-4123-77c2-87ab-305ccb638fcc"
+
+
+def codex_log(home: Path, error, thread=THREAD):
+    """Codex's own session log, ending as the pilot's C-P2 episode did on 2026-12-20 (D68)."""
+    folder = home / ".codex/sessions/2026/12/20"
+    folder.mkdir(parents=True)
+    done = {"type": "task_complete", "last_agent_message": None, "error": error}
+    lines = [{"type": "event_msg", "payload": {"type": "token_count"}},
+             {"type": "response_item", "payload": {"text": "usage_limit_exceeded"}},
+             {"type": "event_msg", "payload": done}]  # fmt: skip
+    text = "".join(json.dumps(line) + "\n" for line in lines)
+    (folder / f"rollout-2026-12-20T07-23-11-{thread}.jsonl").write_text(text + '{"cut')
+
+
+def codex_run(output, **result):
+    finished(output, result={**RESULT, "failure_category": "agent_stopped_early", **result})
+    trajectory = output / "robodojo_1765900000_0a1b2c3d/trajectory.jsonl"
+    with open(trajectory, "a") as file:
+        file.write(json.dumps({"type": "AgentActivity", "kind": "failed", "agent_id": THREAD}))
+    return 1
+
+
+LIMIT = {"message": "You've hit your usage limit.", "codex_error_info": "usage_limit_exceeded"}
+
+
+@pytest.mark.parametrize("turns", [3, 0])  # in the middle of an episode, or before its first turn
+def test_a_codex_usage_limit_pauses(setup, executor, monkeypatch, tmp_path, turns):
+    monkeypatch.setenv("HOME", str(tmp_path / "home"))
+    codex_log(tmp_path / "home", LIMIT)
+    waits = []
+    machines = Machines(harness=lambda out: codex_run(out, turns_used=turns))
+    with pytest.raises(UsageLimitPause, match="plan usage limit"):
+        executor(machines, sleep=waits.append)(Job("B-P2", "make_kong", 13))
+    assert waits == [3600]
+
+
+@pytest.mark.parametrize(
+    ("error", "thread"),
+    [
+        (None, THREAD),
+        ({"message": "stream lost", "codex_error_info": "other"}, THREAD),
+        (LIMIT, "01a29239-2058-7d42-8884-8d1518f59f58"),  # another run's limit
+    ],
+)
+def test_other_codex_endings_are_not_a_usage_limit(tmp_path, error, thread):
+    codex_log(tmp_path, error, thread)
+    out = tmp_path / "out"
+    out.mkdir()
+    codex_run(out)
+    run = out / "robodojo_1765900000_0a1b2c3d"
+    assert planner.usage_limit_reached(run, tmp_path / ".codex/sessions") is False
+    assert planner.usage_limit_reached(run, tmp_path / "missing") is False
+
+
 def test_setup_error_comes_before_the_usage_limit(setup, executor, monkeypatch):
     monkeypatch.setattr(planner, "usage_limit_reached", lambda folder: True)
 

@@ -733,7 +733,7 @@ author gave it, not taken from a source.
 - **Note on D38:** RoboDojo seeds the reset with the layout id (D34), so a layout that is unstable
   at reset may be unstable on every attempt and end as a failure labelled other. This is the same
   in every arm and is reported per task.
-- **Not built yet:** the usage-limit check. How a plan usage limit shows up in the harness's files
+- **Not built yet [built for Codex in D68]:** the usage-limit check. How a plan usage limit shows up in the harness's files
   is not known; the pilot records it and the planner executor (not written; now D50) detects it from that
   (D31). Until then step 2 is a rule without code. The executor must also give every attempt its
   own `--output-dir`, so the classification never reads an earlier attempt's folder.
@@ -858,7 +858,7 @@ author gave it, not taken from a source.
   `services/actor/backends/xpolicylab/client.py:56`). A harness that refuses its command (exit
   2), a missing run folder or several run folders are setup errors, since retrying cannot fix
   them.
-- **Not built yet:** the usage-limit check (D47) returns "no limit" until the pilot shows how a
+- **Not built yet [built for Codex in D68]:** the usage-limit check (D47) returns "no limit" until the pilot shows how a
   plan limit appears. Arm C runs one episode at a time (one bridge port). Two arm B episodes at
   once (D16) would need separate job lists, environment ports and output folders per process,
   which the runner does not have; decided after the pilot measures memory.
@@ -1200,7 +1200,22 @@ Every entry above has a recorded reason (2026-12-10). Still to decide or measure
   Those rows are not results; the episodes are run again in a new run folder.
 - **Cost:** Codex runs have no relay archive, so `planner_models_reported` is empty for them.
 - **Still open:** a plan usage limit in the middle of a Codex episode may look the same as a
-  planner that stopped early (`usage_limit_reached`, D47 step 2). Until that is built, Codex's own
-  session logs are read after each run.
+  planner that stopped early (`usage_limit_reached`, D47 step 2). [It does; built in D68.]
 - **Implemented:** `src/planner_study/ura.py`, `src/planner_study/executors/planner.py`,
   `scripts/day1_checks.py` (uses the same function); tests.
+
+### D68. A Codex plan usage limit pauses the run instead of counting as a result (2026-12-20, decided)
+- **Decision:** `usage_limit_reached` (D47 step 2) now detects a ChatGPT plan limit. It takes the
+  thread ids from the run's `trajectory.jsonl`, opens the matching logs in `~/.codex/sessions`, and
+  looks for `codex_error_info: usage_limit_exceeded`. Such an episode is a usage pause and runs
+  again from the start, as D47 already says; it does not use an attempt.
+- **Reason:** the pilot's C-P2 episode (`pilot-gpt-2026-12-20`) was cut off by the 5-hour limit of
+  a ChatGPT Plus plan after 32.7 minutes and 183 tool calls, with one tool left to place. The run
+  folder only says `agent_stopped_early`, with no reason, and the runner stored it as `done`, score
+  50. That row is not a result; the episode runs again in a new run folder.
+- **Cost seen:** the B-P2 episode before it took the 5-hour window from 0% to 62% and the weekly
+  one from 16% to 25%, at reasoning effort `max`. One Astra episode per window is what this plan
+  allows, which matters for the study's size (open decision 2).
+- **Still open:** how a Claude plan limit appears. No Claude episode has hit one yet, so the check
+  is False for Claude planners.
+- **Implemented:** `src/planner_study/executors/planner.py`; tests.

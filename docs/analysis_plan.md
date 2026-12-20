@@ -507,3 +507,6 @@ unaffected. No prompt, tool, limit or score changes.
 - 2026-12-20: A14's "setup error" now includes an episode whose planner never answered (0 turns,
   0 tool calls, before the time limit); found in the pilot (decisions.md D67), before any sealed
   run. No change to what a planner runs with.
+- 2026-12-20: A14's usage-limit check now works for the Codex planners; found when the pilot's
+  C-P2 episode was cut off by the plan limit (decisions.md D68), before any sealed run. The rule
+  (pause, then run the episode again) is unchanged.

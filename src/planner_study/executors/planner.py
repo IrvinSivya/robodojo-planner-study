@@ -75,7 +75,7 @@ import time
 import tomllib
 import urllib.error
 import urllib.request
-from collections.abc import Mapping
+from collections.abc import Iterator, Mapping
 from pathlib import Path
 
 from planner_study.executors.machine import (
@@ -153,19 +153,49 @@ PLANNER_ENV_ALLOWED = ("CLAUDE_CODE_OAUTH_TOKEN",)
 # session failed" or "Actor client is closed" (an earlier failure poisoned the session).
 MODEL_ERROR_TYPES = ("HttpCallError", "ActorUncertain")
 MODEL_RUNTIME_ERRORS = ("Actor session failed", "Actor client is closed")
+# Codex's error code for a plan usage limit, and its thread ids (D68).
+CODEX_LIMIT = "usage_limit_exceeded"
+THREAD_ID = re.compile(r"[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}")
 # One stderr line per WALL-OSS memory start (fork actor/backends/xpolicylab/kfmem.py:59-60).
 MEMORY_START = re.compile(
     r"\[uni-robot-agent\] WALL-OSS keyframe memory start \d+ \(.*?\) at step \d+: (.*)"
 )
 
 
-def usage_limit_reached(run_folder: Path) -> bool:
-    """Whether the planner's plan login hit its usage limit during this run.
+def _json_lines(path: Path) -> Iterator[dict]:
+    """The JSON objects in a log, skipping lines that are not one (a cut-off last line)."""
+    with open(path, encoding="utf-8", errors="replace") as lines:
+        for line in lines:
+            try:
+                value = json.loads(line)
+            except ValueError:
+                continue
+            if isinstance(value, dict):
+                yield value
 
-    D47 step 2: the harness reports a usage limit like a provider fault. The pilot records how
-    a plan usage limit appears in the run folder, and this check is then filled in. Until then
-    it returns False, so such a run counts as an infrastructure fault and uses an attempt.
+
+def usage_limit_reached(run_folder: Path, sessions: Path | None = None) -> bool:
+    """Whether the planner's plan login hit its usage limit during this run (D47 step 2, D68).
+
+    Codex only: the harness records such a run as a planner that stopped early and drops the
+    reason. Codex's own session log keeps it, in the error of its last task_complete event. The
+    log's file name ends with the thread id that the run's trajectory records as agent_id.
+    How a Claude plan limit appears is still unknown, so for Claude planners this is False.
     """
+    sessions = sessions or Path.home() / ".codex" / "sessions"  # CODEX_HOME is refused
+    trajectory = run_folder / "trajectory.jsonl"
+    if not trajectory.is_file() or not sessions.is_dir():
+        return False
+    threads = {event.get("agent_id") for event in _json_lines(trajectory)}
+    for thread in threads:
+        if not isinstance(thread, str) or not THREAD_ID.fullmatch(thread):
+            continue
+        for log in sessions.glob(f"*/*/*/rollout-*-{thread}.jsonl"):
+            for event in _json_lines(log):
+                payload = event.get("payload")
+                error = payload.get("error") if isinstance(payload, dict) else None
+                if isinstance(error, dict) and error.get("codex_error_info") == CODEX_LIMIT:
+                    return True
     return False
 
 
