@@ -125,7 +125,9 @@ def planner_command(
         "--output-dir", str(output_dir),
     ]  # fmt: skip
     if planner.get("reasoning_effort"):
-        args += ["--reasoning-effort", planner["reasoning_effort"]]
+        # The harness refuses --reasoning-effort for Claude Code (D69).
+        flag = "--claude-effort" if planner["agent"] == "claude_code" else "--reasoning-effort"
+        args += [flag, planner["reasoning_effort"]]
     if profile == "hybrid":
         args += [
             "--action-model-binding", cfg["upstream"]["wallx_robodojo_binding"],

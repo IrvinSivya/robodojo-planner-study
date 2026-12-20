@@ -182,21 +182,26 @@ def usage_limit_reached(run_folder: Path, sessions: Path | None = None) -> bool:
     log's file name ends with the thread id that the run's trajectory records as agent_id.
     How a Claude plan limit appears is still unknown, so for Claude planners this is False.
     """
+    for event in _codex_events(run_folder, sessions):
+        error = event["payload"].get("error")
+        if isinstance(error, dict) and error.get("codex_error_info") == CODEX_LIMIT:
+            return True
+    return False
+
+
+def _codex_events(run_folder: Path, sessions: Path | None = None) -> Iterator[dict]:
+    """This run's events in Codex's own session logs (none for Claude planners)."""
     sessions = sessions or Path.home() / ".codex" / "sessions"  # CODEX_HOME is refused
     trajectory = run_folder / "trajectory.jsonl"
     if not trajectory.is_file() or not sessions.is_dir():
-        return False
+        return
     threads = {event.get("agent_id") for event in _json_lines(trajectory)}
     for thread in threads:
-        if not isinstance(thread, str) or not THREAD_ID.fullmatch(thread):
-            continue
-        for log in sessions.glob(f"*/*/*/rollout-*-{thread}.jsonl"):
-            for event in _json_lines(log):
-                payload = event.get("payload")
-                error = payload.get("error") if isinstance(payload, dict) else None
-                if isinstance(error, dict) and error.get("codex_error_info") == CODEX_LIMIT:
-                    return True
-    return False
+        if isinstance(thread, str) and THREAD_ID.fullmatch(thread):
+            for log in sessions.glob(f"*/*/*/rollout-*-{thread}.jsonl"):
+                for event in _json_lines(log):
+                    if isinstance(event.get("payload"), dict):
+                        yield event
 
 
 def http_status(url: str) -> int | None:
@@ -379,7 +384,9 @@ def _descriptives(run_folder: Path, wall_s: float) -> dict:
         "planner_model": result.get("model"),  # artifacts/run.py:42, the --model given
         "planner_models_reported": _reported_models(run_folder, result.get("provider_log_path")),
         "agent_backend": result.get("agent_backend"),  # artifacts/run.py:41
-        "reasoning_effort": result.get("reasoning_effort"),  # artifacts/run.py:64
+        # artifacts/run.py:64; always "none" for Claude planners, whose level is another option
+        "reasoning_effort": result.get("reasoning_effort"),
+        "reasoning_effort_sent": _effort_sent(run_folder, result.get("provider_log_path")),
         "supervisor_state": supervisor.get("state"),  # outcomes.py reads the same file
     }
 
@@ -405,6 +412,24 @@ def _reported_models(run_folder: Path, log: str | None) -> list[str] | None:
                     names.update(_models_in(gzip.decompress(path.read_bytes())))
                 break
     return sorted(names) or None
+
+
+def _effort_sent(run_folder: Path, log: str | None) -> list[str] | None:
+    """The thinking levels the planner's requests asked for (D69); None if nothing shows one.
+
+    Claude: `output_config.effort` in the requests the harness archived. Codex: `effort` in the
+    turn_context events of its own session log.
+    """
+    levels = set()
+    for exchange in sorted((run_folder / log).glob("exchange_*")) if log else ():
+        with contextlib.suppress(OSError, EOFError, ValueError):
+            body = json.loads(gzip.decompress((exchange / "request.provider.json.gz").read_bytes()))
+            config = body.get("output_config") if isinstance(body, dict) else None
+            levels.add(config.get("effort") if isinstance(config, dict) else None)
+    for event in _codex_events(run_folder):
+        if event.get("type") == "turn_context":
+            levels.add(event["payload"].get("effort"))
+    return sorted(level for level in levels if isinstance(level, str)) or None
 
 
 def _models_in(body: bytes) -> set[str]:

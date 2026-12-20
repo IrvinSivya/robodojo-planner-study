@@ -614,6 +614,28 @@ def test_row_records_the_planner_as_the_harness_reports_it(setup, executor):
 def test_row_fields_are_none_when_the_harness_wrote_nothing(setup, executor):
     row = executor(Machines())(Job("B-P3", "make_kong", 13))
     assert row["planner_models_reported"] is None and row["planner_model"] is None
+    assert row["reasoning_effort_sent"] is None
+
+
+def test_row_records_the_thinking_level_sent(setup, executor, monkeypatch, tmp_path):
+    def claude(output):  # result.json says "none" for every Claude planner (D69)
+        finished(output, result={**RESULT, "reasoning_effort": "none",
+                                 "provider_log_path": "claude_messages"})  # fmt: skip
+        for index, body in enumerate([{"output_config": {"effort": "medium"}}, {"model": "x"}]):
+            folder = output / f"robodojo_1765900000_0a1b2c3d/claude_messages/exchange_{index:04d}"
+            folder.mkdir(parents=True)
+            (folder / "request.provider.json.gz").write_bytes(
+                gzip.compress(json.dumps(body).encode())
+            )
+        return 0
+
+    row = executor(Machines(harness=claude))(Job("B-P3", "make_kong", 13))
+    assert (row["reasoning_effort"], row["reasoning_effort_sent"]) == ("none", ["medium"])
+
+    monkeypatch.setenv("HOME", str(tmp_path / "home"))
+    codex_log(tmp_path / "home", None)
+    row = executor(Machines(harness=codex_run))(Job("B-P2", "make_kong", 13))
+    assert row["reasoning_effort_sent"] == ["max"]
 
 
 def test_bridge_is_stopped_when_the_harness_fails(setup, executor):
@@ -683,7 +705,8 @@ def codex_log(home: Path, error, thread=THREAD):
     folder = home / ".codex/sessions/2026/12/20"
     folder.mkdir(parents=True)
     done = {"type": "task_complete", "last_agent_message": None, "error": error}
-    lines = [{"type": "event_msg", "payload": {"type": "token_count"}},
+    lines = [{"type": "turn_context", "payload": {"effort": "max"}},
+             {"type": "event_msg", "payload": {"type": "token_count"}},
              {"type": "response_item", "payload": {"text": "usage_limit_exceeded"}},
              {"type": "event_msg", "payload": done}]  # fmt: skip
     text = "".join(json.dumps(line) + "\n" for line in lines)

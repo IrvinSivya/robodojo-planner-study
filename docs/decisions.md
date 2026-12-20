@@ -1219,3 +1219,25 @@ Every entry above has a recorded reason (2026-12-10). Still to decide or measure
 - **Still open:** how a Claude plan limit appears. No Claude episode has hit one yet, so the check
   is False for Claude planners.
 - **Implemented:** `src/planner_study/executors/planner.py`; tests.
+
+### D69. Thinking level: what ran, and how it is recorded (2026-12-20; the level itself is open)
+- **Finding:** `reasoning_effort` is null for all five planners, so each harness used its own
+  default, and the defaults differ. Read from the requests themselves:
+
+  | Planners | Level sent | Where it was read |
+  |---|---|---|
+  | Claude Opus, Sonnet, Haiku (P3, P1, P4) | `medium`, adaptive thinking | `output_config.effort` in every archived request |
+  | GPT-6.3 Astra, GPT-6 Luna (P2, P5) | `max` | `effort` in Codex's session logs |
+
+  This holds for every planner episode so far: the A8 smoke tests, the day-1 checks and both pilot
+  runs. `result.json` says `none` for Claude planners because the harness keeps their level in
+  another option; it does not mean thinking was off. WALL-OSS has no such setting.
+- **Consequence:** the pilot's GPT and Claude scores differ in thinking level as well as in model,
+  so they say nothing about which model is better. `max` also uses up a ChatGPT plan faster (D68).
+- **Decision:** (1) rows record `reasoning_effort_sent`, read from the requests (Claude) or the
+  session log (Codex). (2) A level set for a Claude planner goes to the harness as
+  `--claude-effort`; it refuses `--reasoning-effort`, which the builder passed before.
+- **Open (Irvin):** which level each planner uses in the study. It is set in `configs/study.yaml`
+  before the first sealed run. The same name need not mean the same amount of thinking for
+  Claude and GPT.
+- **Implemented:** `src/planner_study/executors/planner.py`, `src/planner_study/ura.py`; tests.

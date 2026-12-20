@@ -147,3 +147,16 @@ def test_refuses_model_alone_and_unfixed_model():
     cfg["planners"]["gpt_astra"]["model"] = None
     with pytest.raises(ValueError, match="not fixed"):
         command(cfg, "C-P2")
+
+
+@pytest.mark.parametrize(
+    ("condition", "flag"), [("B-P3", "--claude-effort"), ("B-P2", "--reasoning-effort")]
+)
+def test_each_agent_gets_its_own_thinking_option(condition, flag):
+    cfg = config()
+    for planner in cfg["planners"].values():
+        planner["reasoning_effort"] = "medium"
+    args = command(cfg, condition)
+    assert args[args.index(flag) + 1] == "medium"
+    other = {"--claude-effort", "--reasoning-effort"} - {flag}
+    assert not other & set(args)
