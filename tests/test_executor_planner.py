@@ -689,6 +689,28 @@ def test_setup_error_comes_before_the_usage_limit(setup, executor, monkeypatch):
         executor(Machines(harness=mismatch))(Job("B-P3", "make_kong", 13))
 
 
+def no_answer(output, **result):
+    """What the pilot's GPT episodes left on 2026-12-20: Codex had no login (D67)."""
+    finished(output, result={**RESULT, "turns_used": 0, "elapsed_s": 5.0,
+                             "failure_category": "agent_stopped_early", **result})  # fmt: skip
+    trajectory = output / "robodojo_1765900000_0a1b2c3d/trajectory.jsonl"
+    trajectory.write_text(json.dumps({"type": "SessionEnd", "turns": 0, "tool_calls": 0}) + "\n")
+    return 1
+
+
+def test_a_planner_that_never_answered_stops_the_run(setup, executor):
+    with pytest.raises(ConfigError, match="attempt-1: the planner never answered"):
+        executor(Machines(harness=no_answer))(Job("B-P3", "make_kong", 13))
+
+
+def test_no_answer_until_the_time_limit_is_a_result(setup, executor):
+    def slow(output):
+        return no_answer(output, agent_stop_reason="wall_time_limit")
+
+    row = executor(Machines(harness=slow))(Job("B-P3", "make_kong", 13))
+    assert row["time_limit"] is True and row["planner_turns"] == 0
+
+
 def test_model_alone_is_refused(setup, executor):
     with pytest.raises(ValueError, match="not a planner condition"):
         executor(Machines())(Job("A", "make_kong", 13))

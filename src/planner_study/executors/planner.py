@@ -618,7 +618,13 @@ class PlannerExecutor:
             raise UsageLimitPause("plan usage limit reached; waited for it to reset")
         if fault is not None:
             raise fault
-        return row | _descriptives(folder, wall_s), folder
+        row |= _descriptives(folder, wall_s)
+        # D67: no turn, no tool call and time to spare means the planner never answered (login,
+        # plan or endpoint). The harness reports it as a planner that stopped early, and as a
+        # result it would be a false zero. A rerun would end the same way, so the run stops.
+        if row["planner_turns"] == 0 and not row["tool_calls"] and not row["time_limit"]:
+            raise ConfigError("the planner never answered (0 turns, 0 tool calls); see harness.log")
+        return row, folder
 
     def _bridge_command(self, attempt: Path, text: str) -> list[str]:
         config = attempt / "wallx_bridge.toml"

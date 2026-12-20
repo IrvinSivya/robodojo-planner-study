@@ -114,6 +114,16 @@ def test_machine_options_are_passed_through():
     assert args[args.index("--deploy") + 1] == "local"
 
 
+@pytest.mark.parametrize("condition", ["B-P2", "C-P2", "B-P5", "C-P5"])
+@pytest.mark.parametrize(
+    "url", [["--provider-url", "https://x.test"], ["--provider-url=https://x.test"]]
+)
+def test_codex_planners_never_get_a_provider_url(condition, url):
+    args = command(config(), condition, [*url, "--env-port", "18761"])
+    assert not any("provider-url" in word or "x.test" in word for word in args)
+    assert args[-2:] == ["--env-port", "18761"]
+
+
 @pytest.mark.parametrize(
     "extra",
     [["--env-gpu"], ["stray"], ["--env-port", "18761", "--seed", "4"], ["-v"]],

@@ -504,3 +504,6 @@ unaffected. No prompt, tool, limit or score changes.
   before any sealed run.
 - 2026-12-19: A15 says which layouts its repeats use against section 8's pilot rule, and that
   each repeat has its own run folder (found in an independent review); no change to what runs.
+- 2026-12-20: A14's "setup error" now includes an episode whose planner never answered (0 turns,
+  0 tool calls, before the time limit); found in the pilot (decisions.md D67), before any sealed
+  run. No change to what a planner runs with.

@@ -1185,3 +1185,22 @@ Every entry above has a recorded reason (2026-12-10). Still to decide or measure
 6. Settled by D37: PhysX checks follow RoboDojo's rule in every arm.
 7. Settled by D41: candidates are all layout ids; the sealed list is committed.
 8. Settled by D42: the tic-tac-toe layouts are kept as the rule chooses and reported.
+
+### D67. Codex never gets the relay address; a planner that never answers stops the run (2026-12-20, decided)
+- **Decision:** (1) `planner_command` leaves `--provider-url` out for Codex planners, even if the
+  machine file sets it. (2) An episode that ends before its time limit with 0 planner turns and 0
+  tool calls is a setup error: the run stops (D47 step 1) and no result is recorded.
+- **Reason:** the pilot's four GPT episodes (`pilot-2026-12-19`: B-P2, C-P2, B-P5, C-P5) ended
+  after about 3 minutes with no request sent. The machine file's `--provider-url`, which the
+  Claude login needs, also went to Codex. The harness then moves `CODEX_HOME` to the run folder
+  and wants an API key (`UNI_ROBOT_AGENT_CODEX_KEY`), so the ChatGPT login was not used. The notes
+  already said not to pass it (`docs/integration_notes.md` (a)) and the day-1 `login-codex` check
+  removed it itself, so that check passed and did not cover the runner. The harness reported the
+  four as `agent_stopped_early` without an error, and the runner stored them as `done`, score 0.
+  Those rows are not results; the episodes are run again in a new run folder.
+- **Cost:** Codex runs have no relay archive, so `planner_models_reported` is empty for them.
+- **Still open:** a plan usage limit in the middle of a Codex episode may look the same as a
+  planner that stopped early (`usage_limit_reached`, D47 step 2). Until that is built, Codex's own
+  session logs are read after each run.
+- **Implemented:** `src/planner_study/ura.py`, `src/planner_study/executors/planner.py`,
+  `scripts/day1_checks.py` (uses the same function); tests.

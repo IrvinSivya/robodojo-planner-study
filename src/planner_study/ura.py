@@ -70,6 +70,18 @@ def check_machine_options(extra: Sequence[str]) -> None:
             words.pop(0)  # the value, even if it starts with "-"
 
 
+def without_provider_url(options: Sequence[str]) -> list[str]:
+    """`options` without `--provider-url` and its value."""
+    kept, words = [], list(options)
+    while words:
+        word = words.pop(0)
+        if word == "--provider-url":
+            del words[:1]  # its value
+        elif not word.startswith("--provider-url="):
+            kept.append(word)
+    return kept
+
+
 def planner_command(
     cfg: Mapping,
     condition_id: str,
@@ -83,7 +95,8 @@ def planner_command(
 
     `extra` carries machine-specific options (MACHINE_FLAGS, as `--flag value` or
     `--flag=value`); anything else is refused, so a machine cannot change what the planner runs
-    with.
+    with. A Codex planner never gets `--provider-url` (D67): with it the harness moves
+    CODEX_HOME to the run folder and wants an API key, so the ChatGPT plan login is not used.
     """
     check_planner_run(cfg["planner_run"])
     condition = next(c for c in cfg["conditions"] if c["id"] == condition_id)
@@ -94,6 +107,8 @@ def planner_command(
         name = condition["planner"]
         raise ValueError(f"planner {name}: model not fixed yet (set after the pilot)")
     check_machine_options(extra)
+    if planner["agent"] == "codex":
+        extra = without_provider_url(extra)
 
     profile = ARM_PROFILE[condition["arm"]]
     args = [

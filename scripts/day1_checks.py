@@ -55,6 +55,7 @@ from types import SimpleNamespace
 
 import yaml
 
+from planner_study import ura
 from planner_study.executors import model_alone, planner
 from planner_study.executors.machine import (
     KIT_EULA,
@@ -1220,13 +1221,7 @@ def check_run_settings(p: Probe) -> None:
 
 
 def without_provider_url(machine: Machine) -> Machine:
-    options, words = [], list(machine.planner.get("options") or [])
-    while words:  # the row says: no --provider-url
-        word = words.pop(0)
-        if word == "--provider-url":
-            del words[:1]  # its value
-        elif not word.startswith("--provider-url="):
-            options.append(word)
+    options = ura.without_provider_url(machine.planner.get("options") or [])
     return dataclasses.replace(machine, planner={**machine.planner, "options": options})
 
 
