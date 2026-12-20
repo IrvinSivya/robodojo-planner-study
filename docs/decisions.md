@@ -1177,7 +1177,7 @@ author gave it, not taken from a source.
 
 Every entry above has a recorded reason (2026-12-10). Still to decide or measure:
 
-1. Exact planner model strings and reasoning effort for the five planners (pilot, D31).
+1. Settled by D60, D65 and D70: model strings and reasoning effort for the five planners.
 2. Whether 880 episodes fit the 7-day target; measured in the pilot (D31).
 3. Phase 2 training dry run: confirm fine-tuning starts from the released checkpoint and fix N.
 4. Settled by D40: the short native instruction in every arm.
@@ -1237,7 +1237,42 @@ Every entry above has a recorded reason (2026-12-10). Still to decide or measure
 - **Decision:** (1) rows record `reasoning_effort_sent`, read from the requests (Claude) or the
   session log (Codex). (2) A level set for a Claude planner goes to the harness as
   `--claude-effort`; it refuses `--reasoning-effort`, which the builder passed before.
-- **Open (Irvin):** which level each planner uses in the study. It is set in `configs/study.yaml`
+- **Open (Irvin) [settled by D70]:** which level each planner uses in the study. It is set in `configs/study.yaml`
   before the first sealed run. The same name need not mean the same amount of thinking for
   Claude and GPT.
 - **Implemented:** `src/planner_study/executors/planner.py`, `src/planner_study/ura.py`; tests.
+
+### D70. Thinking levels matched by how much the models think (2026-12-20, decided by Irvin: "the equivalent of the claude ... based on facts")
+- **Decision:** Claude planners stay at `medium` (what they ran at so far, D69). GPT-6.3 Astra runs
+  at `max` and GPT-6 Luna at `xhigh`. All five are now written in `configs/study.yaml`, so a change
+  of a tool's default cannot change a run. Astra is matched to Opus and Luna to Haiku: the
+  strongest and the smallest planner from each company in this study.
+- **Facts:** Artificial Analysis runs the same tests on every model at every level (Intelligence
+  Index v5.1, model pages read 2026-12-20). Averages per test task:
+
+  | Model, level | Thinking tokens | All output tokens | Index score | Cost | Minutes |
+  |---|---|---|---|---|---|
+  | **Claude Opus 5.5, medium** | 24,600 | 53,300 | 44.7 | $2.91 | 8.1 |
+  | Astra, low | 240 | 3,900 | 38.6 | $0.41 | 1.2 |
+  | Astra, medium | 1,300 | 9,800 | 53.7 | $1.20 | 3.0 |
+  | Astra, high | 3,900 | 17,100 | 57.6 | $2.39 | 5.1 |
+  | Astra, xhigh | 7,400 | 23,900 | 58.9 | $3.37 | 7.5 |
+  | **Astra, max** | 26,500 | 52,600 | 61.5 | $8.06 | 16.4 |
+  | **Claude Haiku 5.5, medium** | 43,000 | 70,200 | 22.1 | $0.46 | 5.1 |
+  | Luna, high | 26,000 | 40,700 | 18.8 | $0.11 | 5.3 |
+  | **Luna, xhigh** | 35,400 | 52,700 | 20.6 | $0.16 | 6.8 |
+  | Luna, max | 66,700 | 89,500 | 24.4 | $0.27 | 10.8 |
+
+  Claude Sonnet 5.5 at medium: 18,400 thinking tokens, score 27.9.
+- **Our own runs agree on the direction:** on the pilot layout Astra at `max` used 5,202 thinking
+  tokens in 162 requests (B-P2) and Opus at `medium` 76,918 in 313 (B-P3). A lower Astra level would
+  be further from Opus, not closer.
+- **Options:** match by (a) amount of thinking, (b) test score, (c) cost or time. For Luna, (a) and
+  (b) give the same level. For Astra they do not: (b) gives `low`, (c) `high` or `xhigh`.
+- **Reason for (a):** the setting controls how much a model thinks, so that is what is made equal.
+  Matching scores would hide the difference between models that the planners are meant to show.
+- **Limits:** each company counts tokens its own way, the matches are the nearest level and not
+  exact, and the tests are not robot tasks. At equal thinking Astra still scores higher and costs
+  more, so GPT against Claude is a comparison of models at similar thinking, not at similar cost.
+- **Effect on the pilot:** B-P2 (`max`) stands. C-P2 runs at `max`, B-P5 and C-P5 at `xhigh`.
+- **Implemented:** `configs/study.yaml`.

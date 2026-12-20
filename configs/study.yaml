@@ -16,13 +16,15 @@ conditions:  # amendment A6: run order A, P3, then P1 and P2, then P4 and P5
 run_order: [A, B-P3, C-P3, B-P1, C-P1, B-P2, C-P2, B-P4, C-P4, B-P5, C-P5]
 # Exact CLI model strings are read from each plan login in the pilot and set here before the
 # first sealed episode (analysis plan A6). The builder refuses to run while a model is null.
+# reasoning_effort: what Claude Code sent by default for the Claude planners, and the GPT level
+# that does about the same amount of thinking (D70).
 planners:
-  claude_sonnet: {agent: claude_code, model: claude-sonnet-5-5, reasoning_effort: null}  # Claude Sonnet 5.5 (D65)
+  claude_sonnet: {agent: claude_code, model: claude-sonnet-5-5, reasoning_effort: medium}  # Claude Sonnet 5.5 (D65)
   # A7: GPT-6.3 Astra replaces GPT-6.2 Sol; Codex Persistent mode off.
-  gpt_astra: {agent: codex, model: gpt-6.3-astra, reasoning_effort: null}  # GPT-6.3 Astra
-  claude_opus: {agent: claude_code, model: claude-opus-5-5, reasoning_effort: null}  # Claude Opus 5.5 (D60)
-  claude_haiku: {agent: claude_code, model: claude-haiku-5-5, reasoning_effort: null}  # Claude Haiku 5.5 (D65)
-  gpt_luna: {agent: codex, model: gpt-6-luna, reasoning_effort: null}  # GPT-6 Luna (D65)
+  gpt_astra: {agent: codex, model: gpt-6.3-astra, reasoning_effort: max}  # GPT-6.3 Astra
+  claude_opus: {agent: claude_code, model: claude-opus-5-5, reasoning_effort: medium}  # Claude Opus 5.5 (D60)
+  claude_haiku: {agent: claude_code, model: claude-haiku-5-5, reasoning_effort: medium}  # Claude Haiku 5.5 (D65)
+  gpt_luna: {agent: codex, model: gpt-6-luna, reasoning_effort: xhigh}  # GPT-6 Luna (D65)
 # Shared by every planner condition; checked by planner_study.ura (amendments A4, A5).
 planner_run:
   include_extra_task_requirements: false  # A4: no per-task hints

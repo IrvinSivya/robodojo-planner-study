@@ -513,3 +513,5 @@ unaffected. No prompt, tool, limit or score changes.
 - 2026-12-20: each row now records the thinking level the planner's requests asked for. The pilot
   ran Claude planners at `medium` and GPT planners at `max`, their harness defaults (decisions.md
   D69). The study's levels are still to be fixed before the first sealed run.
+- 2026-12-20: thinking levels fixed in the pilot: Claude planners `medium`, GPT-6.3 Astra `max`,
+  GPT-6 Luna `xhigh`, matched by measured thinking tokens (decisions.md D70), before any sealed run.
