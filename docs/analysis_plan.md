@@ -515,3 +515,6 @@ unaffected. No prompt, tool, limit or score changes.
   D69). The study's levels are still to be fixed before the first sealed run.
 - 2026-12-20: thinking levels fixed in the pilot: Claude planners `medium`, GPT-6.3 Astra `max`,
   GPT-6 Luna `xhigh`, matched by measured thinking tokens (decisions.md D70), before any sealed run.
+- 2026-12-20: found that an egg-holder layout can be rejected at the start in one arm only, because
+  arm A loads 10 scenes and the planner arms 1 (decisions.md D71). No rule changed yet; to be
+  settled before the first sealed run.

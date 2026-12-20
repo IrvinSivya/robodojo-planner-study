@@ -732,7 +732,7 @@ author gave it, not taken from a source.
   lost.
 - **Note on D38:** RoboDojo seeds the reset with the layout id (D34), so a layout that is unstable
   at reset may be unstable on every attempt and end as a failure labelled other. This is the same
-  in every arm and is reported per task.
+  in every arm and is reported per task. [Not the same in every arm: D71.]
 - **Not built yet [built for Codex in D68]:** the usage-limit check. How a plan usage limit shows up in the harness's files
   is not known; the pilot records it and the planner executor (not written; now D50) detects it from that
   (D31). Until then step 2 is a rule without code. The executor must also give every attempt its
@@ -1276,3 +1276,33 @@ Every entry above has a recorded reason (2026-12-10). Still to decide or measure
   more, so GPT against Claude is a comparison of models at similar thinking, not at similar cost.
 - **Effect on the pilot:** B-P2 (`max`) stands. C-P2 runs at `max`, B-P5 and C-P5 at `xhigh`.
 - **Implemented:** `configs/study.yaml`.
+
+### D71. Egg-holder layouts can start "unstable" in one arm only (2026-12-20; finding, the fix is open)
+- **Finding:** before an episode RoboDojo runs 300 physics steps and rejects the layout if an object
+  moves or turns too much (`check_layout_stability`; 10 degrees over the last 100 steps). Arm A
+  loads 10 scenes at once (`num_envs: 10`), arms B and C load 1. The other scenes change the physics
+  slightly, so a borderline layout can pass in one arm and be rejected in the other. Checked on
+  fill_egg_holder layout 0, where the eggs rock in place: rejected in every start with 1 scene, by
+  the fork's server and by RoboDojo's own evaluator with the same logged motion, and accepted with
+  10. The simulator's cache makes no difference.
+- **How common** (all 400 unsealed layouts of the 8 tasks, start-up check only, no policy or planner):
+
+  | Task | Layouts | Rejected with 1 scene | Rejected with 10 |
+  |---|---|---|---|
+  | fill_egg_holder | 55 | 5 (0, 33, 53, 58, 64) | 2 (28, 61) |
+  | the other 7 | 345 | 0 | 0 |
+
+- **Consequence:** D38 and the note in D47 say an unstable layout fails the same way in every arm.
+  That is wrong for this task. Such a layout fails all 3 attempts and is scored 0 for every planner
+  condition while arm A gets a normal episode, or the other way round. At these rates about 1 of the
+  10 sealed egg-holder layouts would be lost for the planners.
+- **Limits:** one pass per layout. With 10 scenes the verdict may also depend on which layouts share
+  the batch. The sealed layouts were not tested.
+- **Open (Irvin), before the first sealed run:** (a) run the start-up check alone on the sealed
+  egg-holder layouts, as each arm loads them, and replace any that either arm rejects with a
+  spare picked by a rule written down first (recommended: it looks at no system's result, and
+  keeps the pairs);
+  (b) run arm A with 1 scene too, so all arms share the same verdict (slower, and still loses
+  layouts); (c) keep the rule and report it.
+- **PhysX monitor row of the day-1 checklist:** passes. `enabled=True` on fill_egg_holder in both
+  arms, before Isaac Sim starts, and `False` on store_tools_in_toolbox.
