@@ -19,7 +19,7 @@ layouts:
   classify_objects: [2, 5, 14, 17, 19, 28, 33, 43, 44, 49]
   put_bottles_into_dustbin: [2, 4, 21, 22, 31, 38, 41, 51, 53, 54]
   play_tic_tac_toe: [6, 7, 10, 18, 19, 20, 21, 36, 43, 62]
-  fill_egg_holder: [10, 11, 13, 29, 36, 39, 41, 49, 56, 59]
+  fill_egg_holder: [9, 10, 13, 29, 36, 39, 41, 49, 56, 59]
   organize_table: [1, 15, 19, 20, 28, 32, 39, 42, 50, 53]
   make_kong: [13, 27, 28, 35, 43, 45, 46, 49, 55, 58]
   play_stacking_toy: [6, 12, 13, 15, 16, 21, 32, 41, 45, 49]
@@ -69,8 +69,8 @@ sha256:
     43: 7c4d8d74482fd57bd5777ec7bb68095d7f3a6e49735c94a8d24134d59025079f
     62: 2785dfa8270810eaff0592f011f3f4754d184c357a4c5a384e5abef0cca370ff
   fill_egg_holder:
+    9: 242619870d6404c8043e57ba213fd3d485966c8c19101b46161630ac0a8b9018
     10: a5be72de439d7e4d5fefa92f4a771290e1dfe6d59d131e74ae8b27e007473c7d
-    11: 98a060947a78e3fc3fa7bc355ca455a0a0197fb22554c29e04916c9991c429d6
     13: 3823ddd31003ccb94b73df9912ccae149c6adca9901cb4a8a52146856857f22d
     29: 6f83ea5423af3d9c93a43a860e964d0392eab2f6742c7afd1b6c4cac23c983e1
     36: 36b0b490ba109660424f1b2d595e84bfc74a5aabda5e500986d20b9ce926b74a

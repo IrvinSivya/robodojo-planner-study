@@ -1318,7 +1318,11 @@ Every entry above has a recorded reason (2026-12-10). Still to decide or measure
   set would have depended on how runs went; here it is fixed before any run.
 - **Limit:** with 10 scenes the verdict may depend on which layouts share the batch, so a rerun of
   a few arm A layouts could still be rejected; A10 covers that.
-- **Still to do:** the check itself on the GPU machine, then `sealed_set_passed: true`.
+- **Result (GPU machine, 2026-12-20, 15:50-15:58 UTC):** the script first gave the known answers on
+  practice layouts (1 scene: 0 and 33 rejected, 1 and 2 not; 10 scenes: only 28 of its batch).
+  Round 1: sealed layout 11 was rejected with 1 scene and accepted with 10. It is replaced by
+  layout 9, the next key. Round 2: the new set (9, 10, 13, 29, 36, 39, 41, 49, 56, 59) passed both
+  ways. No policy or planner ran on any of them.
 - **Guard:** `scripts/run_study.py` refuses sealed fill_egg_holder runs until that line is true.
 - **Implemented:** analysis plan A17; `configs/start_check.yaml`, `scripts/start_check.py`,
   `scripts/seal_layouts.py`, `scripts/run_study.py`, `src/planner_study/layouts.py`; tests.

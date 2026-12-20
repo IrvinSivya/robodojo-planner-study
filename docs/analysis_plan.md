@@ -535,3 +535,5 @@ A layout that still fails at the start during the study is handled by A10, as be
   settled before the first sealed run.
 - 2026-12-20: amendment A17 (egg-holder layouts that fail the start-up check are replaced by a
   fixed rule) added, before any sealed layout was loaded.
+- 2026-12-20: A17 carried out: sealed fill_egg_holder layout 11 replaced by 9; the new set passed
+  the start-up check with 1 and with 10 scenes (decisions.md D72).
