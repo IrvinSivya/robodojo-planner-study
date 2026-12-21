@@ -104,3 +104,19 @@ def test_sealed_egg_holder_waits_for_the_start_check(tmp_path):
     run_study.check_start_check(["fill_egg_holder"], tmp_path / "check.yaml", record)
     passed = record | {"sealed_set_passed": True}
     run_study.check_start_check(["fill_egg_holder"], sealed, passed)
+
+
+def test_the_opus_5_6_pilot_file_only_changes_the_planner():
+    """D74: same settings as the study apart from the planner and its two conditions."""
+    study, extra = (
+        yaml.safe_load((run_study.ROOT / "configs" / f).read_text())
+        for f in ("study.yaml", "pilot_opus_5_6.yaml")
+    )
+    planner = extra["planners"].pop("claude_opus_5_6")
+    assert extra["planners"] == {}
+    assert planner == study["planners"]["claude_opus"] | {"model": "claude-opus-5-6"}
+    assert [c["arm"] for c in extra["conditions"]] == ["planner_alone", "planner_plus_model"]
+    changed = {"conditions", "run_order", "planners"}
+    assert {k: v for k, v in extra.items() if k not in changed} == {
+        k: v for k, v in study.items() if k not in changed
+    }

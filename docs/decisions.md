@@ -1345,3 +1345,17 @@ Every entry above has a recorded reason (2026-12-10). Still to decide or measure
   Until it is recorded, the page says it is coming. The video of all 11 runs is under Test runs.
 - **Not in git:** the videos and pictures (`site/media/`, about 70 MB).
 - **Implemented:** `site/`, `scripts/build_site_data.py`, `tests/test_site.py`, `README.md`.
+
+### D74. Claude Opus 5.6 is added to the pilot, not to the study (2026-12-21, decided by Irvin)
+- **Decision:** two extra pilot episodes with `claude-opus-5-6`, alone (B-P6) and with the robot
+  model (C-P6), on the pilot's toolbox layout. Everything else is as in the pilot: one try each, the
+  same instruction, tools, limits and versions. The settings are in their own file,
+  `configs/pilot_opus_5_6.yaml`; a test checks that only the planner differs from
+  `configs/study.yaml`. The study's 11 conditions and its analysis plan do not change.
+- **Thinking level:** `medium`, the level every other Claude planner ran at (Irvin: "the same as
+  other runs"). The level really sent is read from the requests, as in D69.
+- **Limit:** the choice was made after the other pilot results were known, and it is one try, so it
+  does not show whether Opus 5.6 is better than Opus 5.5.
+- **Checked first:** the model answers on the Claude plan login through the harness
+  (`scripts/check_claude_plan_login.py --live`, 2026-12-21).
+- **Implemented:** `configs/pilot_opus_5_6.yaml`, `tests/test_run_study.py`.
