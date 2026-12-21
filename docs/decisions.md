@@ -1341,5 +1341,7 @@ Every entry above has a recorded reason (2026-12-10). Still to decide or measure
 - **Video and charts in sync:** the videos have several frames per movement step. Each step's saved
   head-camera picture is matched to the closest video frame, in order. Arm A's run has no saved
   robot states, so its page has no charts.
+- **Demo page:** holds Irvin's recorded walkthrough of the site (`WALKTHROUGH` in `site/content.js`).
+  Until it is recorded, the page says it is coming. The video of all 11 runs is under Test runs.
 - **Not in git:** the videos and pictures (`site/media/`, about 70 MB).
 - **Implemented:** `site/`, `scripts/build_site_data.py`, `tests/test_site.py`, `README.md`.

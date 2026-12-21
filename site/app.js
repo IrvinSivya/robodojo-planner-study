@@ -1,4 +1,4 @@
-// Results site for the pilot. Pages are hash routes: #/, #/setup, #/runs, #/results, #/reflection, #/run/<id>.
+// Results site for the pilot. Pages are hash routes: #/, #/setup, #/runs, #/results, #/reflection, #/all, #/run/<id>.
 // Numbers come from data/site.json and data/runs/<id>.json (made by scripts/build_site_data.py), words from content.js.
 'use strict';
 
@@ -20,37 +20,55 @@ const planned = () => S.runs.filter((r) => r.planner);
 const mean = (key) => planned().reduce((a, r) => a + r[key], 0) / planned().length;
 const go = (href, label) => `<a class="go" href="${href}">${label} →</a>`;
 const section = (id, title, body) => `<section class="part" id="${id}"><h2>${title}</h2>${body}</section>`;
+// Every setup keeps one colour on the whole site.
+const color = (r) => ({ A: 'c-orange', B: 'c-blue', C: 'c-both' }[r.arm]);
+const square = (cls) => `<i class="sq ${cls}" aria-hidden="true"></i>`;
+const slots = (n, cls) => `<span class="slots ${cls}" role="img" aria-label="${n} of 4 tools">${[0, 1, 2, 3].map((k) => `<i${k < n ? ' class="in"' : ''}></i>`).join('')}</span>`;
+const ICON = {
+  arm: '<path d="M4 28h12M10 28l3-15 10-3v6M19 16h8M20 16v6M26 16v6"/><path class="fill" d="M10 10h6v6h-6zM20.5 7.5h5v5h-5z"/>',
+  chat: '<path d="M4 5h24v17H15l-6 6v-6H4z"/><path class="fill" d="M9 12h3v3H9zM14.5 12h3v3h-3zM20 12h3v3h-3z"/>',
+};
+const icon = (k) => `<svg class="icon" viewBox="0 0 32 32" aria-hidden="true">${ICON[k]}</svg>`;
 const clock = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
 
 // ------------------------------------------------------------------ Demo
+// The walkthrough: paste a Loom share link (or the path of a video file) into WALKTHROUGH in content.js.
 function pageHome() {
+  const loom = WALKTHROUGH.match(/loom\.com\/(?:share|embed)\/([0-9a-f]+)/i);
+  const video = loom ? `<iframe src="https://www.loom.com/embed/${loom[1]}" title="Walkthrough of this site" allow="fullscreen" allowfullscreen></iframe>`
+    : WALKTHROUGH ? `<video controls playsinline preload="metadata" src="${esc(WALKTHROUGH)}" aria-label="Walkthrough of this site"></video>`
+    : '<div class="soon"><b>Walkthrough video coming soon</b></div>';
+  return `<div class="stage full"><div class="home"><div class="head-row"><h1>${TITLE}</h1>
+      <a class="btn primary" href="#/runs">Watch and analyze test runs →</a></div><div class="demo">${video}</div></div></div>`;
+}
+function pageAll() {
   const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
-  return `<div class="home"><div class="head-row"><h1>${TITLE}</h1>
-      <a class="btn primary" href="#/runs">Watch and analyze test runs →</a></div>
-    <div class="demo"><video controls muted playsinline loop ${still ? '' : 'autoplay'} preload="metadata" poster="media/overview.jpg" src="media/overview.mp4" aria-label="All 11 test runs side by side, then their scores"></video></div></div>`;
+  return `<div class="stage full"><div class="home"><div class="head"><a class="back" href="#/runs">← All test runs</a><h1>All 11 runs side by side</h1></div>
+    <div class="demo"><video controls muted playsinline loop ${still ? '' : 'autoplay'} preload="metadata" poster="media/overview.jpg" src="media/overview.mp4" aria-label="All 11 test runs side by side, then their scores"></video></div></div></div>`;
 }
 
 // ------------------------------------------------------------------ Setup
 function pageSetup() {
-  const box = (cls, id, title, text) => `<div class="fc-node ${cls}" id="${id}"><b>${title}</b><span>${text}</span></div>`;
+  const box = (cls, id, title, text, top = '') => `<div class="fc-node ${cls}" id="${id}">${top}<div><b>${title}</b><span>${text}</span></div></div>`;
   const flow = `<p class="lead">Every run gets the same task in simulation: put four tools in their matching slots in a toolbox, then move both arms back to where they started.</p>
-    <div class="legend big"><span><i class="k-start"></i>Start</span><span><i class="k-setup"></i>Three setups</span><span><i class="k-run"></i>Run</span><span><i class="k-score"></i>Score</span></div>
     <div class="fc" id="flow"><svg class="fc-lines" aria-hidden="true"></svg>
-      ${box('start', 'fc-start', 'Same scene', 'A hammer, wrench, tape measure and pliers lie around an open toolbox.')}
-      ${box('setup s1', 'fc-a', 'Robot model alone', 'WALL-OSS turns camera pictures and the instruction straight into arm movements.')}
-      ${box('setup s2', 'fc-b', 'Planner alone', 'Claude or GPT looks at the pictures and moves the arms with simple tools: move, grasp and release.')}
-      ${box('setup s3', 'fc-c', 'Planner + robot model', 'The planner can also tell WALL-OSS what to do, like “pick up the pliers”.')}
+      ${box('start', 'fc-start', 'Same scene', 'A hammer, wrench, tape measure and pliers lie around an open toolbox.', '<div class="scene" role="img" aria-label="The toolbox and the four tools at the start"></div>')}
+      ${box('setup s1 c-orange', 'fc-a', 'Robot model alone', 'WALL-OSS turns camera pictures and the instruction straight into arm movements.', `<div class="icons">${icon('arm')}</div>`)}
+      ${box('setup s2 c-blue', 'fc-b', 'Planner alone', 'Claude or GPT looks at the pictures and moves the arms with simple tools: move, grasp and release.', `<div class="icons">${icon('chat')}</div>`)}
+      ${box('setup s3 c-both', 'fc-c', 'Planner + robot model', 'The planner can also tell WALL-OSS what to do, like “pick up the pliers”.', `<div class="icons">${icon('chat')}${icon('arm')}</div>`)}
       ${box('run', 'fc-run', 'One run each', `The robot can take up to ${S.step_limit} movement steps. A planner decides by itself when to stop.`)}
-      ${box('points', 'fc-score', 'RoboDojo scores it', '25 points for each tool in its own slot, up to 75. All 100 needs four tools and both arms back at the start.')}
-    </div>`;
-  const cards = PLANNERS.map((p) => { const r = run(p);
-    return `<div class="card set"><a class="set-pic" href="#/run/${p}" aria-label="Watch ${name(r)}"><img src="media/runs/${p}.jpg" alt="" width="640" height="480" loading="lazy"></a>
-      <b>${r.planner}</b><div class="set-row"><span>Thinking level</span><b>${r.level[0].toUpperCase() + r.level.slice(1)}</b></div>
-      <div class="set-foot">${go(`#/run/${p}`, 'Alone')}${go(`#/run/${p}-robot`, 'With robot model')}</div></div>`; }).join('');
+      ${box('points', 'fc-score', 'RoboDojo scores it', '25 points for each tool in its own slot, up to 75. All 100 needs four tools and both arms back at the start.', slots(4, 'c-yellow'))}
+    </div>
+    <div class="legend big"><span>${square('c-orange')}Robot model moves the arms</span><span>${square('c-blue')}Planner moves the arms</span><span>${square('c-both')}Either one can</span></div>`;
+  const most = Math.max(...Object.values(THINKING));
+  const cards = PLANNERS.map((p) => { const r = run(p), [maker, ...rest] = r.planner.split(/[ -]/), model = r.planner.startsWith('GPT') ? r.planner : rest.join(' ');
+    return `<div class="card set"><small>${maker === 'GPT' ? 'OpenAI' : 'Anthropic'}</small><h3>${model}</h3>
+      <div class="level"><span>Thinking level</span><b>${r.level[0].toUpperCase() + r.level.slice(1)}</b></div>
+      <div class="level"><span>Thinking tokens*</span><b>${THINKING[p].toLocaleString('en-US')}</b></div><div class="tape"><i style="width:${100 * THINKING[p] / most}%"></i></div></div>`; }).join('');
   const spec = `<div class="card spec">${SETTINGS.map(([k, v, href]) => `<div><small>${k}</small><b>${href ? `<a href="${href}" target="_blank" rel="noopener">${v} ↗</a>` : v}</b></div>`).join('')}</div>`;
   return section('how', 'How it works', flow) +
     section('planners', 'Planners', `<div class="sets">${cards}</div>
-      <p class="note">“Medium” doesn’t mean the same thing for Claude and GPT. I matched the levels by how much each model thinks on the same public tests (<a href="https://artificialanalysis.ai" target="_blank" rel="noopener">Artificial Analysis ↗</a>).</p>`) +
+      <p class="note">* Average per task on the same public tests (<a href="https://artificialanalysis.ai" target="_blank" rel="noopener">Artificial Analysis ↗</a>). “Medium” means different amounts of thinking for Claude and GPT, so I matched Astra to Opus and Luna to Haiku by tokens.</p>`) +
     section('settings', 'Settings', spec);
 }
 // Connector lines between the flow chart's boxes, drawn from where the boxes really are.
@@ -69,17 +87,29 @@ function wireFlow() {
 // ------------------------------------------------------------------ Test runs
 function tile(id, title) {
   const r = run(id);
-  return `<a class="card tile${r.score ? ' top' : ''}" href="#/run/${id}"><div class="thumb"><img src="media/runs/${id}.jpg" alt="Last picture of ${name(r)}" width="640" height="480" loading="lazy">
-      <span class="hint" aria-hidden="true">Video, stats and&nbsp;charts&nbsp;→</span><span class="playmark" aria-hidden="true"></span></div>
-    <div class="meta"><b>${title}</b><span class="score"><b>${r.score}</b>/100</span></div></a>`;
+  return `<a class="card tile ${color(r)}" href="#/run/${id}" data-clip="media/runs/${id}.mp4"><div class="thumb"><div class="zoom"><img src="media/runs/${id}.jpg" alt="Last picture of ${name(r)}" width="640" height="480" loading="lazy"></div>
+      <span class="playmark" aria-hidden="true"></span><span class="hint" aria-hidden="true">Video, stats and charts →</span></div>
+    <div class="meta"><b>${title}</b><span class="score${r.score ? ' top' : ''}"><b>${r.score}</b>/100</span></div></a>`;
 }
 function pageRuns() {
   const row = (suffix) => PLANNERS.map((p) => tile(p + suffix, short(run(p)))).join('');
-  return `<div class="runs">
-    <div class="runs-solo"><h2>No planner</h2>${tile('robot', 'Robot model')}</div>
-    <div class="runs-main"><h2>Planner alone</h2><div class="tiles">${row('')}</div>
-      <h2>Planner + robot model</h2><div class="tiles">${row('-robot')}</div></div></div>
-    <p class="note">Each picture is the end of a run. Click one to watch it.</p>`;
+  const all = `<a class="card tile c-ink" href="#/all"><div class="thumb wall"><img src="media/overview.jpg" alt="" width="1280" height="720" loading="lazy"><span class="playmark" aria-hidden="true"></span><span class="hint" aria-hidden="true">Watch all 11 at once →</span></div>
+    <div class="meta"><b>All 11 runs</b></div></a>`;
+  return `<div class="runs"><h2 class="solo">${square('c-orange')}No planner</h2><h2>${square('c-blue')}Planner alone</h2>
+      <div class="solo">${tile('robot', 'Robot model')}</div>${row('')}
+      <h2 class="solo low">Side by side</h2><h2 class="low">${square('c-both')}Planner + robot model</h2>
+      <div class="solo last">${all}</div>${row('-robot')}</div>
+    <p class="note">Each picture is the end of a run.</p>`;
+}
+// Pointing at a picture plays its run, sped up.
+function wireRuns() {
+  if (!matchMedia('(hover: hover) and (prefers-reduced-motion: no-preference)').matches) return;
+  document.querySelectorAll('[data-clip]').forEach((t) => {
+    let v = null;
+    t.onmouseenter = () => { v = document.createElement('video'); v.muted = true; v.loop = true; v.playsInline = true; v.src = t.dataset.clip; v.defaultPlaybackRate = v.playbackRate = 8;
+      const mine = v; mine.onplaying = () => mine.classList.add('on'); t.querySelector('.zoom').append(mine); mine.play().catch(() => {}); };
+    t.onmouseleave = () => { if (v) { v.pause(); v.removeAttribute('src'); v.load(); v.remove(); v = null; } };
+  });
 }
 
 // ------------------------------------------------------------------ Results
@@ -92,12 +122,16 @@ function pageResults() {
     return `<a class="bar-row wide" href="#/run/${p}-robot" title="${short(r)}: the robot model made ${r.robot_steps} of ${r.steps} steps"><span class="name">${short(r)}</span><span class="track split"><i class="c-orange" style="width:${100 * f}%"></i><i class="c-blue" style="width:${100 * (1 - f)}%"></i></span><span class="rate">${pc}%</span></a>`; }).join('');
   const inSlot = (r) => r.score / 25;
   const claims = S.runs.filter((r) => r.claimed).sort((a, b) => ORDER.indexOf(a.id) - ORDER.indexOf(b.id));
-  const claimRows = claims.map((r) => `<a class="crow" href="#/run/${r.id}"><b>${name(r)}</b><span>4 of 4</span><span>${inSlot(r)} of 4</span><span class="arrow">→</span></a>`).join('');
+  const cell = (r) => `<a class="cell" href="#/run/${r.id}" title="${name(r)}: ${r.score} out of 100">${slots(r.score / 25, color(r))}<b class="${r.score ? 'top' : ''}">${r.score}</b></a>`;
+  const board = `<div class="board"><span></span><small>${square('c-blue')}Alone</small><small>${square('c-both')}+ robot model</small>
+    ${PLANNERS.map((p) => `<b>${short(run(p))}</b>${cell(run(p))}${cell(run(`${p}-robot`))}`).join('')}
+    <b>No planner</b>${cell(run('robot'))}<small>${square('c-orange')}Robot model alone</small></div>`;
+  const claimRows = claims.map((r) => `<a class="crow" href="#/run/${r.id}"><b>${name(r)}</b><span>${slots(4, 'c-ink')}</span><span>${slots(inSlot(r), color(r))}</span><span class="arrow">→</span></a>`).join('');
   const card = (title, take, body, legend = '') => `<div class="card test"><div class="test-top"><h2>${title}</h2><p>${take}</p></div>${legend ? `<div class="legend">${legend}</div>` : '<div></div>'}<div class="test-body">${body}</div></div>`;
   const key = (c, l) => `<span><i class="${c}"></i>${l}</span>`;
   const both = key('c-blue', 'Planner alone') + key('c-both', 'Planner + robot model') + key('c-orange', 'Robot model alone');
   return `<div class="tests">
-    ${card('Score out of 100', 'Astra got three tools into their slots in both runs. Every other run scored 0.', pair('score', 100) + solo('score', 100), both)}
+    ${card('Score out of 100', 'Each filled square is a tool in its own slot. Only Astra got any, with three in both runs.', board)}
     ${card(`Movement steps used out of ${S.step_limit}`, 'Astra needed about half the steps. Opus and Luna used almost all of them.', pair('steps', S.step_limit) + solo('steps', S.step_limit), both)}
     ${card('Steps made by the robot model', 'Only in the planner + robot model runs. Astra never used it.', share, key('c-orange', 'Robot model') + key('c-blue', 'Planner'))}
     ${card('When the planner said it was finished', `It happened in ${claims.length} of the ${planned().length} runs with a planner. RoboDojo disagreed each time.`,
@@ -111,7 +145,7 @@ function pageReflection() {
   const rows = (cols, list, cls) => `<div class="card grid-table ${cls}"><div class="gt th">${cols.map((c) => `<span>${c}</span>`).join('')}</div>${list.map((r) => `<div class="gt">${r.map((c, i) => `<span data-l="${cols[i]}"${i ? '' : ' class="k"'}>${c}</span>`).join('')}</div>`).join('')}</div>`;
   return section('limits', 'Limitations', rows(['Limitation', 'Why it matters', 'Evidence', 'What would address it'], LIMITATIONS, 'four')) +
     section('mistakes', 'Main mistakes caught', `<div class="card">${MISTAKES.map(([t, why, fix]) => `<details class="m"><summary>${t}<i aria-hidden="true"></i></summary><div class="m-body"><div><small>Why it mattered</small>${why}</div><div><small>Fix</small>${fix}</div></div></details>`).join('')}</div>`) +
-    section('next', 'Next steps', rows(['Step', 'Plan'], NEXT, 'two'));
+    section('next', 'Next steps', `<div class="next">${NEXT.map(([t, plan]) => `<div class="card"><h3>${t}</h3><p>${plan}</p></div>`).join('')}</div>`);
 }
 
 // ------------------------------------------------------------------ One run
@@ -135,8 +169,8 @@ async function load(id) {
 function pageRun(id, d) {
   const r = run(id), i = ORDER.indexOf(id), prev = ORDER[i - 1], next = ORDER[i + 1];
   const arrow = (to, l, right) => (to ? `<a class="btn" href="#/run/${to}" aria-label="${l}: ${name(run(to))}">${right ? `${l} →` : `← ${l}`}</a>` : `<span class="btn off">${right ? `${l} →` : `← ${l}`}</span>`);
-  const picker = ORDER.map((k) => `<a href="#/run/${k}" class="${run(k).score ? 'hit' : ''}${k === id ? ' on' : ''}" title="${name(run(k))}: ${run(k).score}" aria-label="${name(run(k))}"${k === id ? ' aria-current="page"' : ''}></a>`).join('');
-  const top = `<div class="ep-top"><div class="head"><a class="back" href="#/runs">← All test runs</a><h1>${name(r)}</h1><span class="sub">${WHAT_HAPPENED[id]}.</span></div>
+  const picker = ORDER.map((k) => `<a href="#/run/${k}" class="${color(run(k))}${k === id ? ' on' : ''}" title="${name(run(k))}: ${run(k).score}" aria-label="${name(run(k))}"${k === id ? ' aria-current="page"' : ''}></a>`).join('');
+  const top = `<div class="ep-top"><div class="head"><a class="back" href="#/runs">← All test runs</a><h1>${square(color(r))}${name(r)}</h1><span class="sub">${WHAT_HAPPENED[id]}.</span></div>
     <div class="ep-nav"><div class="picker"><span class="small">All 11 runs</span><div class="cells">${picker}</div></div>${arrow(prev, 'Previous')}${arrow(next, 'Next', true)}</div></div>`;
   const total = d ? d.times[d.times.length - 1] : 36;
   const metric = (label, value, avg, max, unit = '') => { const top_ = max || Math.max(value, avg) * 1.25 || 1;
@@ -156,7 +190,7 @@ function pageRun(id, d) {
     : `<aside class="card side"><div class="side-head">Instruction it was given</div><p class="quote">“Place each tool into its matching position in the toolbox, then reset the robot arm.”</p><p class="side-note">WALL-OSS doesn’t explain what it’s doing. It goes straight from pictures to movements.</p></aside>`;
   const arms = (what) => [{ key: `left_${what}`, name: 'Left', cls: 'c-ink', values: d[`left_${what}_cm`] }, { key: `right_${what}`, name: 'Right', cls: 'c-right', values: d[`right_${what}_cm`] }];
   const charts = d ? `<div class="charts">${chart('height', 'Hand height above the table', 'cm', arms('height'), d.times, total)}${chart('open', 'Gripper opening', 'cm', arms('open'), d.times, total)}</div>` : '';
-  return `${top}<div class="ep">${stats}${player}${log}</div>${charts}`;
+  return `<div class="stage">${top}<div class="ep">${stats}${player}${log}</div></div>${charts}`;
 }
 function wireRun(d) {
   const vid = document.getElementById('vid'), seek = document.getElementById('seek'), play = document.getElementById('play');
@@ -199,9 +233,9 @@ function wireRun(d) {
 async function render() {
   const [page = '', arg] = location.hash.replace(/^#\/?/, '').split('/');
   if (stop) { stop(); stop = null; }
-  const app = document.getElementById('app'), on = page === 'run' ? 'runs' : page;
+  const app = document.getElementById('app'), on = page === 'run' || page === 'all' ? 'runs' : page;
   document.getElementById('nav').innerHTML = NAV.map(([k, l]) => `<a href="#/${k}"${k === on ? ' class="on" aria-current="page"' : ''}>${l}</a>`).join('') + `<a class="out" href="${REPO}" target="_blank" rel="noopener">Code ↗</a>`;
-  const pages = { '': pageHome, setup: pageSetup, runs: pageRuns, results: pageResults, reflection: pageReflection };
+  const pages = { '': pageHome, setup: pageSetup, runs: pageRuns, all: pageAll, results: pageResults, reflection: pageReflection };
   try {
     if (page === 'run' && run(arg)) {
       const d = await load(arg);
@@ -211,6 +245,7 @@ async function render() {
     } else if (pages[page]) {
       app.innerHTML = pages[page](); document.title = TITLE;
       if (page === 'setup') wireFlow();
+      if (page === 'runs') wireRuns();
     } else app.innerHTML = `<h1>Page not found</h1>${go('#/', 'Back to the demo')}`;
   } catch (err) { app.innerHTML = '<h1>This page didn’t load</h1><p class="note">Reload to try again.</p>'; console.error(err); }
   scrollTo(0, 0);
