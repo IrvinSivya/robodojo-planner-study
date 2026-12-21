@@ -1,0 +1,222 @@
+// Results site for the pilot. Pages are hash routes: #/, #/setup, #/runs, #/results, #/reflection, #/run/<id>.
+// Numbers come from data/site.json and data/runs/<id>.json (made by scripts/build_site_data.py), words from content.js.
+'use strict';
+
+let S = null;
+const details = {};   // run id -> per-step data
+let stop = null;      // cleans up the run page's listeners when leaving it
+
+const NAV = [['', 'Demo'], ['setup', 'Setup'], ['runs', 'Test runs'], ['results', 'Results'], ['reflection', 'Reflection']];
+const PLANNERS = ['astra', 'luna', 'opus', 'sonnet', 'haiku'];
+const ORDER = ['robot', ...PLANNERS.flatMap((p) => [p, `${p}-robot`])];
+const SPEEDS = [1, 2, 4];
+let speed = 2;
+
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const run = (id) => S.runs.find((r) => r.id === id);
+const short = (r) => (r.planner ? r.planner.split(' ').slice(1).join(' ').replace(/^6(\.3)? /, '').replace(/ 5\.5$/, '') : 'Robot model');
+const name = (r) => (r.arm === 'A' ? 'Robot model alone' : r.arm === 'B' ? `${short(r)} alone` : `${short(r)} + robot model`);
+const planned = () => S.runs.filter((r) => r.planner);
+const mean = (key) => planned().reduce((a, r) => a + r[key], 0) / planned().length;
+const go = (href, label) => `<a class="go" href="${href}">${label} →</a>`;
+const section = (id, title, body) => `<section class="part" id="${id}"><h2>${title}</h2>${body}</section>`;
+const clock = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
+
+// ------------------------------------------------------------------ Demo
+function pageHome() {
+  const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  return `<div class="home"><div class="head-row"><h1>${TITLE}</h1>
+      <a class="btn primary" href="#/runs">Watch and analyze test runs →</a></div>
+    <div class="demo"><video controls muted playsinline loop ${still ? '' : 'autoplay'} preload="metadata" poster="media/overview.jpg" src="media/overview.mp4" aria-label="All 11 test runs side by side, then their scores"></video></div></div>`;
+}
+
+// ------------------------------------------------------------------ Setup
+function pageSetup() {
+  const box = (cls, id, title, text) => `<div class="fc-node ${cls}" id="${id}"><b>${title}</b><span>${text}</span></div>`;
+  const flow = `<p class="lead">Every run gets the same task in simulation: put four tools in their matching slots in a toolbox, then move both arms back to where they started.</p>
+    <div class="legend big"><span><i class="k-start"></i>Start</span><span><i class="k-setup"></i>Three setups</span><span><i class="k-run"></i>Run</span><span><i class="k-score"></i>Score</span></div>
+    <div class="fc" id="flow"><svg class="fc-lines" aria-hidden="true"></svg>
+      ${box('start', 'fc-start', 'Same scene', 'A hammer, wrench, tape measure and pliers lie around an open toolbox.')}
+      ${box('setup s1', 'fc-a', 'Robot model alone', 'WALL-OSS turns camera pictures and the instruction straight into arm movements.')}
+      ${box('setup s2', 'fc-b', 'Planner alone', 'Claude or GPT looks at the pictures and moves the arms with simple tools: move, grasp and release.')}
+      ${box('setup s3', 'fc-c', 'Planner + robot model', 'The planner can also tell WALL-OSS what to do, like “pick up the pliers”.')}
+      ${box('run', 'fc-run', 'One run each', `The robot can take up to ${S.step_limit} movement steps. A planner decides by itself when to stop.`)}
+      ${box('points', 'fc-score', 'RoboDojo scores it', '25 points for each tool in its own slot, up to 75. All 100 needs four tools and both arms back at the start.')}
+    </div>`;
+  const cards = PLANNERS.map((p) => { const r = run(p);
+    return `<div class="card set"><a class="set-pic" href="#/run/${p}" aria-label="Watch ${name(r)}"><img src="media/runs/${p}.jpg" alt="" width="640" height="480" loading="lazy"></a>
+      <b>${r.planner}</b><div class="set-row"><span>Thinking level</span><b>${r.level[0].toUpperCase() + r.level.slice(1)}</b></div>
+      <div class="set-foot">${go(`#/run/${p}`, 'Alone')}${go(`#/run/${p}-robot`, 'With robot model')}</div></div>`; }).join('');
+  const spec = `<div class="card spec">${SETTINGS.map(([k, v, href]) => `<div><small>${k}</small><b>${href ? `<a href="${href}" target="_blank" rel="noopener">${v} ↗</a>` : v}</b></div>`).join('')}</div>`;
+  return section('how', 'How it works', flow) +
+    section('planners', 'Planners', `<div class="sets">${cards}</div>
+      <p class="note">“Medium” doesn’t mean the same thing for Claude and GPT. I matched the levels by how much each model thinks on the same public tests (<a href="https://artificialanalysis.ai" target="_blank" rel="noopener">Artificial Analysis ↗</a>).</p>`) +
+    section('settings', 'Settings', spec);
+}
+// Connector lines between the flow chart's boxes, drawn from where the boxes really are.
+function wireFlow() {
+  const fc = document.getElementById('flow');
+  if (!fc) return;
+  const svg = fc.querySelector('svg'), base = fc.getBoundingClientRect();
+  const at = (id) => { const b = document.getElementById(id).getBoundingClientRect();
+    return { l: b.left - base.left, r: b.right - base.left, y: b.top - base.top + b.height / 2 }; };
+  const line = (from, to, bend) => `<path d="M${from.r} ${from.y}H${bend}V${to.y}H${to.l - 7}" />`;
+  const tip = (to) => `<polygon points="${to.l - 8},${to.y - 4} ${to.l - 1},${to.y} ${to.l - 8},${to.y + 4}" />`;
+  const s = at('fc-start'), r = at('fc-run'), e = at('fc-score'), mids = ['fc-a', 'fc-b', 'fc-c'].map(at);
+  svg.innerHTML = mids.map((m) => line(s, m, (s.r + m.l) / 2) + tip(m) + line(m, r, (m.r + r.l) / 2)).join('') + tip(r) + line(r, e, (r.r + e.l) / 2) + tip(e);
+}
+
+// ------------------------------------------------------------------ Test runs
+function tile(id, title) {
+  const r = run(id);
+  return `<a class="card tile${r.score ? ' top' : ''}" href="#/run/${id}"><div class="thumb"><img src="media/runs/${id}.jpg" alt="Last picture of ${name(r)}" width="640" height="480" loading="lazy">
+      <span class="hint" aria-hidden="true">Video, stats and&nbsp;charts&nbsp;→</span><span class="playmark" aria-hidden="true"></span></div>
+    <div class="meta"><b>${title}</b><span class="score"><b>${r.score}</b>/100</span></div></a>`;
+}
+function pageRuns() {
+  const row = (suffix) => PLANNERS.map((p) => tile(p + suffix, short(run(p)))).join('');
+  return `<div class="runs">
+    <div class="runs-solo"><h2>No planner</h2>${tile('robot', 'Robot model')}</div>
+    <div class="runs-main"><h2>Planner alone</h2><div class="tiles">${row('')}</div>
+      <h2>Planner + robot model</h2><div class="tiles">${row('-robot')}</div></div></div>
+    <p class="note">Each picture is the end of a run. Click one to watch it.</p>`;
+}
+
+// ------------------------------------------------------------------ Results
+const bar = (label, value, max, text, cls, href) => `<a class="bar-row" href="${href}" title="${label}: ${text}"><span class="name">${label}</span><span class="track"><i class="${cls}" style="width:${(100 * value / max).toFixed(1)}%"></i></span><span class="rate">${text}</span></a>`;
+function pageResults() {
+  const pair = (key, max) => PLANNERS.map((p) => { const a = run(p), c = run(`${p}-robot`);
+    return `<div class="pair"><b>${short(a)}</b><div>${bar('Alone', a[key], max, a[key], 'c-blue', `#/run/${p}`)}${bar('+ robot model', c[key], max, c[key], 'c-both', `#/run/${p}-robot`)}</div></div>`; }).join('');
+  const solo = (key, max) => `<div class="pair"><b>No planner</b><div>${bar('Robot model', run('robot')[key], max, run('robot')[key], 'c-orange', '#/run/robot')}</div></div>`;
+  const share = PLANNERS.map((p) => { const r = run(`${p}-robot`), f = r.robot_steps / r.steps, pc = Math.round(100 * f);
+    return `<a class="bar-row wide" href="#/run/${p}-robot" title="${short(r)}: the robot model made ${r.robot_steps} of ${r.steps} steps"><span class="name">${short(r)}</span><span class="track split"><i class="c-orange" style="width:${100 * f}%"></i><i class="c-blue" style="width:${100 * (1 - f)}%"></i></span><span class="rate">${pc}%</span></a>`; }).join('');
+  const inSlot = (r) => r.score / 25;
+  const claims = S.runs.filter((r) => r.claimed).sort((a, b) => ORDER.indexOf(a.id) - ORDER.indexOf(b.id));
+  const claimRows = claims.map((r) => `<a class="crow" href="#/run/${r.id}"><b>${name(r)}</b><span>4 of 4</span><span>${inSlot(r)} of 4</span><span class="arrow">→</span></a>`).join('');
+  const card = (title, take, body, legend = '') => `<div class="card test"><div class="test-top"><h2>${title}</h2><p>${take}</p></div>${legend ? `<div class="legend">${legend}</div>` : '<div></div>'}<div class="test-body">${body}</div></div>`;
+  const key = (c, l) => `<span><i class="${c}"></i>${l}</span>`;
+  const both = key('c-blue', 'Planner alone') + key('c-both', 'Planner + robot model') + key('c-orange', 'Robot model alone');
+  return `<div class="tests">
+    ${card('Score out of 100', 'Astra got three tools into their slots in both runs. Every other run scored 0.', pair('score', 100) + solo('score', 100), both)}
+    ${card(`Movement steps used out of ${S.step_limit}`, 'Astra needed about half the steps. Opus and Luna used almost all of them.', pair('steps', S.step_limit) + solo('steps', S.step_limit), both)}
+    ${card('Steps made by the robot model', 'Only in the planner + robot model runs. Astra never used it.', share, key('c-orange', 'Robot model') + key('c-blue', 'Planner'))}
+    ${card('When the planner said it was finished', `It happened in ${claims.length} of the ${planned().length} runs with a planner. RoboDojo disagreed each time.`,
+      `<div class="crow th"><span>Run</span><span>Planner said</span><span>RoboDojo counted</span><span></span></div>${claimRows}`)}
+    </div>
+    <div class="head-row"><p class="note">A score of 0 means no tool sat in its own slot. In most of those runs, several tools were still in the box.</p>${go('#/reflection', 'What these results can’t show')}</div>`;
+}
+
+// ------------------------------------------------------------------ Reflection
+function pageReflection() {
+  const rows = (cols, list, cls) => `<div class="card grid-table ${cls}"><div class="gt th">${cols.map((c) => `<span>${c}</span>`).join('')}</div>${list.map((r) => `<div class="gt">${r.map((c, i) => `<span data-l="${cols[i]}"${i ? '' : ' class="k"'}>${c}</span>`).join('')}</div>`).join('')}</div>`;
+  return section('limits', 'Limitations', rows(['Limitation', 'Why it matters', 'Evidence', 'What would address it'], LIMITATIONS, 'four')) +
+    section('mistakes', 'Main mistakes caught', `<div class="card">${MISTAKES.map(([t, why, fix]) => `<details class="m"><summary>${t}<i aria-hidden="true"></i></summary><div class="m-body"><div><small>Why it mattered</small>${why}</div><div><small>Fix</small>${fix}</div></div></details>`).join('')}</div>`) +
+    section('next', 'Next steps', rows(['Step', 'Plan'], NEXT, 'two'));
+}
+
+// ------------------------------------------------------------------ One run
+const niceMax = (x) => [5, 10, 20, 30, 40, 60, 80, 100].find((m) => m >= x) || Math.ceil(x);
+function chart(id, title, unit, lines, times, total) {
+  const W = 600, H = 120, hi = niceMax(Math.max(...lines.flatMap((l) => l.values)));
+  const y = (v) => 5 + (1 - Math.max(v, 0) / hi) * (H - 10), x = (t) => (t / total) * W;
+  const path = (v) => v.map((q, i) => `${x(times[i]).toFixed(1)},${y(q).toFixed(1)}`).join(' ');
+  const every = [15, 30, 60].find((s) => total / s <= 6) || 60;
+  const ticks = Array.from({ length: Math.floor(total / every) + 1 }, (_, i) => i * every).filter((t) => t / total < 0.97);
+  return `<div class="card chart" data-chart="${id}"><div class="chart-top"><b>${title}</b><div class="legend">${lines.map((l) => `<span><i class="${l.cls}"></i>${l.name} <b data-now="${l.key}"></b></span>`).join('')}</div></div>
+    <div class="chart-body"><div class="y-ticks">${[hi, hi / 2, 0].map((v) => `<span style="top:${(y(v) / H) * 100}%">${v}${v === hi ? ` ${unit}` : ''}</span>`).join('')}</div>
+    <div class="plot"><svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" role="img" aria-label="${title} over the run">${[hi, hi / 2, 0].map((v) => `<line x1="0" x2="${W}" y1="${y(v)}" y2="${y(v)}" class="grid"/>`).join('')}
+      ${lines.map((l) => `<polyline class="${l.cls}" points="${path(l.values)}"/>`).join('')}<line class="cursor" x1="0" x2="0" y1="0" y2="${H}"/></svg>
+      <div class="x-ticks">${ticks.map((t) => `<span style="left:${(t / total) * 100}%">${clock(t)}</span>`).join('')}</div></div></div></div>`;
+}
+async function load(id) {
+  if (id !== 'robot' && !details[id]) details[id] = await fetch(`data/runs/${id}.json`).then((r) => { if (!r.ok) throw new Error(r.status); return r.json(); });
+  return details[id];
+}
+function pageRun(id, d) {
+  const r = run(id), i = ORDER.indexOf(id), prev = ORDER[i - 1], next = ORDER[i + 1];
+  const arrow = (to, l, right) => (to ? `<a class="btn" href="#/run/${to}" aria-label="${l}: ${name(run(to))}">${right ? `${l} →` : `← ${l}`}</a>` : `<span class="btn off">${right ? `${l} →` : `← ${l}`}</span>`);
+  const picker = ORDER.map((k) => `<a href="#/run/${k}" class="${run(k).score ? 'hit' : ''}${k === id ? ' on' : ''}" title="${name(run(k))}: ${run(k).score}" aria-label="${name(run(k))}"${k === id ? ' aria-current="page"' : ''}></a>`).join('');
+  const top = `<div class="ep-top"><div class="head"><a class="back" href="#/runs">← All test runs</a><h1>${name(r)}</h1><span class="sub">${WHAT_HAPPENED[id]}.</span></div>
+    <div class="ep-nav"><div class="picker"><span class="small">All 11 runs</span><div class="cells">${picker}</div></div>${arrow(prev, 'Previous')}${arrow(next, 'Next', true)}</div></div>`;
+  const total = d ? d.times[d.times.length - 1] : 36;
+  const metric = (label, value, avg, max, unit = '') => { const top_ = max || Math.max(value, avg) * 1.25 || 1;
+    return `<div class="met"><div class="met-top"><span>${label}</span><b>${value}${unit}</b></div><div class="met-bar"><i style="width:${100 * value / top_}%"></i>${avg === null ? '' : `<u style="left:${100 * avg / top_}%"></u>`}</div>${avg === null ? '' : `<small>Planner average ${avg < 10 && unit ? avg.toFixed(1) : Math.round(avg)}${unit}</small>`}</div>`; };
+  const stats = `<aside class="card side"><div class="side-head">This run</div><div class="mets">
+      ${metric('Score', r.score, null, 100)}${metric('Movement steps', r.steps, d ? mean('steps') : null, S.step_limit)}
+      ${d ? metric('Planner time', r.minutes, mean('minutes'), 0, ' min') + metric('Distance hands moved', r.hand_path_m, mean('hand_path_m'), 0, ' m') + (r.arm === 'C' ? metric('Requests to robot model', r.robot_calls, null, 20) : metric('Grasps by the planner', r.grasps, null, 15)) : ''}</div>
+      ${d ? '' : '<p class="side-note">RoboDojo ran this one without a planner. It saves the videos and the score, but no arm positions, so there are no charts.</p>'}</aside>`;
+  const seg = d ? d.segments.map((s) => { const a = d.times[s.from], b = d.times[s.to]; return `<i class="${s.who === 'robot' ? 'c-orange' : 'c-blue'}" style="left:${100 * a / total}%;width:${100 * (b - a) / total}%"></i>`; }).join('') : '<i class="c-orange" style="left:0;width:100%"></i>';
+  const who = d ? `<span><i class="c-blue"></i>Planner moving the arms</span>${r.arm === 'C' ? '<span><i class="c-orange"></i>Robot model moving the arms</span>' : ''}` : '<span><i class="c-orange"></i>Robot model moving the arms</span>';
+  const player = `<div class="card player"><div class="screen"><video id="vid" playsinline preload="metadata" poster="media/start.jpg" src="media/runs/${id}.mp4" aria-label="Head camera and both wrist cameras"></video></div>
+    <div class="tl"><button class="play" id="play" aria-label="Play">▶</button><div class="track"><div class="segs">${seg}</div><span class="ph" id="ph"></span><input id="seek" type="range" min="0" max="1000" value="0" aria-label="Position in the video"></div><span class="time num" id="time"></span></div>
+    <div class="tl-foot"><div class="legend">${who}</div><div class="speeds" role="group" aria-label="Playback speed">${SPEEDS.map((s) => `<button class="btn${s === speed ? ' on' : ''}" data-speed="${s}">${s}x</button>`).join('')}</div></div></div>`;
+  const LABEL = { said: 'Planner', robot: 'Asked the robot model', grasp: 'Grasp', release: 'Release' };
+  const log = d ? `<aside class="card side log"><div class="side-head">What the planner said and did<small>Click a line to jump there</small></div><div class="log-list" id="log" tabindex="0">
+      ${d.notes.map((n, k) => `<button class="note-row ${n.kind}" data-t="${d.times[n.step]}" data-k="${k}"><small><span>${LABEL[n.kind]}</span><span>${clock(d.times[n.step])}</span></small>${esc(n.kind === 'robot' ? `“${n.text}”` : n.text)}</button>`).join('')}</div></aside>`
+    : `<aside class="card side"><div class="side-head">Instruction it was given</div><p class="quote">“Place each tool into its matching position in the toolbox, then reset the robot arm.”</p><p class="side-note">WALL-OSS doesn’t explain what it’s doing. It goes straight from pictures to movements.</p></aside>`;
+  const arms = (what) => [{ key: `left_${what}`, name: 'Left', cls: 'c-ink', values: d[`left_${what}_cm`] }, { key: `right_${what}`, name: 'Right', cls: 'c-right', values: d[`right_${what}_cm`] }];
+  const charts = d ? `<div class="charts">${chart('height', 'Hand height above the table', 'cm', arms('height'), d.times, total)}${chart('open', 'Gripper opening', 'cm', arms('open'), d.times, total)}</div>` : '';
+  return `${top}<div class="ep">${stats}${player}${log}</div>${charts}`;
+}
+function wireRun(d) {
+  const vid = document.getElementById('vid'), seek = document.getElementById('seek'), play = document.getElementById('play');
+  const ph = document.getElementById('ph'), time = document.getElementById('time'), log = document.getElementById('log');
+  const rows = log ? [...log.querySelectorAll('.note-row')] : [];
+  let frame = 0, current = -1;
+  const length = () => vid.duration || (d ? d.times[d.times.length - 1] : 36);
+  const stepAt = (t) => { let a = 0, b = d.times.length - 1; while (a < b) { const m = (a + b + 1) >> 1; if (d.times[m] <= t + 0.02) a = m; else b = m - 1; } return a; };
+  const draw = () => {
+    const t = vid.currentTime, f = Math.min(1, t / length());
+    ph.style.left = `${100 * f}%`; if (document.activeElement !== seek || !vid.paused) seek.value = 1000 * f;
+    time.textContent = `${clock(t)} / ${clock(length())}`;
+    if (!d) return;
+    const step = stepAt(t);
+    document.querySelectorAll('.cursor').forEach((c) => { c.setAttribute('x1', 600 * f); c.setAttribute('x2', 600 * f); });
+    document.querySelectorAll('[data-now]').forEach((el) => { el.textContent = `${d[`${el.dataset.now}_cm`][step].toFixed(1)} cm`; });
+    let k = -1; rows.forEach((row, n) => { if (Number(row.dataset.t) <= t + 0.05) k = n; });
+    if (k !== current) { current = k; rows.forEach((row, n) => row.classList.toggle('on', n === k));
+      if (k >= 0) log.scrollTo({ top: rows[k].offsetTop - log.offsetTop - 40, behavior: 'smooth' }); }
+  };
+  const loop = () => { draw(); frame = vid.paused ? 0 : requestAnimationFrame(loop); };
+  const toggle = () => (vid.paused ? vid.play() : vid.pause());
+  const label = () => { play.textContent = vid.paused ? '▶' : '❚❚'; play.setAttribute('aria-label', vid.paused ? 'Play' : 'Pause'); };
+  vid.playbackRate = speed; vid.defaultPlaybackRate = speed;
+  vid.onplay = () => { label(); cancelAnimationFrame(frame); loop(); };
+  vid.onpause = label; vid.onseeked = draw; vid.onloadedmetadata = draw; vid.onclick = toggle; play.onclick = toggle;
+  seek.oninput = () => { vid.currentTime = (seek.value / 1000) * length(); };
+  rows.forEach((row) => { row.onclick = () => { vid.currentTime = Number(row.dataset.t) + 0.05; }; });
+  document.querySelectorAll('[data-speed]').forEach((b) => { b.onclick = () => { speed = Number(b.dataset.speed); vid.playbackRate = speed;
+    document.querySelectorAll('[data-speed]').forEach((x) => x.classList.toggle('on', x === b)); }; });
+  const plots = [...document.querySelectorAll('.plot')];
+  plots.forEach((p) => { p.onclick = (e) => { const b = p.getBoundingClientRect(); vid.currentTime = ((e.clientX - b.left) / b.width) * length(); }; });
+  const keys = (e) => { if (e.key === ' ' && e.target === document.body) { e.preventDefault(); toggle(); } };
+  document.addEventListener('keydown', keys);
+  stop = () => { cancelAnimationFrame(frame); vid.pause(); document.removeEventListener('keydown', keys); };
+  draw();
+}
+
+// ------------------------------------------------------------------ router
+async function render() {
+  const [page = '', arg] = location.hash.replace(/^#\/?/, '').split('/');
+  if (stop) { stop(); stop = null; }
+  const app = document.getElementById('app'), on = page === 'run' ? 'runs' : page;
+  document.getElementById('nav').innerHTML = NAV.map(([k, l]) => `<a href="#/${k}"${k === on ? ' class="on" aria-current="page"' : ''}>${l}</a>`).join('') + `<a class="out" href="${REPO}" target="_blank" rel="noopener">Code ↗</a>`;
+  const pages = { '': pageHome, setup: pageSetup, runs: pageRuns, results: pageResults, reflection: pageReflection };
+  try {
+    if (page === 'run' && run(arg)) {
+      const d = await load(arg);
+      if (location.hash !== `#/run/${arg}`) return;   // the visitor already moved on
+      app.innerHTML = pageRun(arg, d); wireRun(d);
+      document.title = `${name(run(arg))} | ${TITLE}`;
+    } else if (pages[page]) {
+      app.innerHTML = pages[page](); document.title = TITLE;
+      if (page === 'setup') wireFlow();
+    } else app.innerHTML = `<h1>Page not found</h1>${go('#/', 'Back to the demo')}`;
+  } catch (err) { app.innerHTML = '<h1>This page didn’t load</h1><p class="note">Reload to try again.</p>'; console.error(err); }
+  scrollTo(0, 0);
+}
+addEventListener('hashchange', render);
+addEventListener('resize', wireFlow);
+document.fonts?.ready.then(wireFlow);
+fetch('data/site.json').then((r) => r.json()).then((s) => { S = s; render(); })
+  .catch((err) => { document.getElementById('app').innerHTML = '<h1>The results didn’t load</h1><p class="note">Reload to try again.</p>'; console.error(err); });

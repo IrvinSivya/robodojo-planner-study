@@ -1,0 +1,46 @@
+"""The results site: its data is complete and the words that repeat a result agree with it."""
+
+import json
+import re
+from pathlib import Path
+
+import pytest
+
+SITE = Path(__file__).resolve().parents[1] / "site"
+WORDS = (SITE / "content.js").read_text()
+RUNS = {r["id"]: r for r in json.loads((SITE / "data" / "site.json").read_text())["runs"]}
+PLANNED = [r for r in RUNS.values() if r["planner"]]
+
+
+def test_every_run_has_one_sentence():
+    block = WORDS.split("const WHAT_HAPPENED = {")[1].split("};")[0]
+    assert sorted(re.findall(r"^  '([\w-]+)':", block, re.M)) == sorted(RUNS)
+
+
+def test_results_repeated_in_the_words():
+    assert len(RUNS) == 11 and len(PLANNED) == 10
+    assert RUNS["astra"]["score"] == RUNS["astra-robot"]["score"] == 75
+    assert all(r["score"] == 0 for k, r in RUNS.items() if not k.startswith("astra"))
+    assert not any(r["success"] for r in RUNS.values())
+    assert sorted(r["id"] for r in PLANNED if r["claimed"]) == [
+        "astra",
+        "astra-robot",
+        "luna-robot",
+    ]
+    used = {r["id"] for r in PLANNED if r["robot_calls"]}
+    assert used == {"luna-robot", "opus-robot", "sonnet-robot", "haiku-robot"}
+
+
+@pytest.mark.parametrize("run", PLANNED, ids=lambda r: r["id"])
+def test_run_detail_matches_its_row(run):
+    detail = json.loads((SITE / "data" / "runs" / f"{run['id']}.json").read_text())
+    times = detail["times"]
+    assert len(times) == run["steps"] + 1 and times == sorted(times)
+    for arm in ("left", "right"):
+        assert len(detail[f"{arm}_height_cm"]) == len(detail[f"{arm}_open_cm"]) == len(times)
+    segments = detail["segments"]
+    assert segments[0]["from"] == 0 and segments[-1]["to"] == run["steps"]
+    assert all(a["to"] == b["from"] for a, b in zip(segments, segments[1:], strict=False))
+    robot = sum(s["to"] - s["from"] for s in segments if s["who"] == "robot")
+    assert robot == run["robot_steps"]
+    assert all(0 <= n["step"] <= run["steps"] for n in detail["notes"])

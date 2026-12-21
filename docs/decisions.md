@@ -1326,3 +1326,20 @@ Every entry above has a recorded reason (2026-12-10). Still to decide or measure
 - **Guard:** `scripts/run_study.py` refuses sealed fill_egg_holder runs until that line is true.
 - **Implemented:** analysis plan A17; `configs/start_check.yaml`, `scripts/start_check.py`,
   `scripts/seal_layouts.py`, `scripts/run_study.py`, `src/planner_study/layouts.py`; tests.
+
+### D73. A results site for the pilot (2026-12-21, asked for by Irvin)
+- **Decision:** a static site in `site/` (plain HTML, CSS and JavaScript, no build step) shows all
+  11 pilot runs: the video, the score and steps, hand heights and gripper openings over time, and
+  what the planner said and did. `scripts/build_site_data.py` makes its data from the saved run
+  files, so no result is typed in by hand.
+- **What it may claim:** each condition ran once on one task and one layout, with thinking levels
+  only roughly matched (D70). The site shows what happened and says this on its Reflection page. It
+  does not say that one model or one arm is better.
+- **Which attempt is shown:** the four GPT episodes that never started (D67) and the C-P2 episode
+  cut off by a usage limit (D68) are not results. The site shows their reruns and describes both
+  problems under "Main mistakes caught".
+- **Video and charts in sync:** the videos have several frames per movement step. Each step's saved
+  head-camera picture is matched to the closest video frame, in order. Arm A's run has no saved
+  robot states, so its page has no charts.
+- **Not in git:** the videos and pictures (`site/media/`, about 70 MB).
+- **Implemented:** `site/`, `scripts/build_site_data.py`, `tests/test_site.py`, `README.md`.

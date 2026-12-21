@@ -3,7 +3,10 @@
 Does a general AI planner help a strong open robot model on long tasks? And can the planner's
 successful episodes be used to train that robot model?
 
-Status: **design stage. No runs yet.** Every number in this repo will be a local result, not an
+Status: **pilot done, main study not started.** The pilot ran each of the 11 conditions once on one
+toolbox task (`store_tools_in_toolbox`, not one of the study's tasks). GPT-6.3 Astra scored 75 of
+100 in both of its runs and every other run scored 0. One try each is too few to compare models or
+arms. `site/` shows every run with its video. Every number in this repo is a local result, not an
 official RoboDojo leaderboard entry.
 
 ## Question
@@ -51,7 +54,8 @@ a local study only.
 configs/   run configs (conditions, tasks, sealed layouts)
 docs/      analysis plan, decisions, integration notes, day-1 checklist
 results/   per-episode results (committed), summary tables
-scripts/   study runner, analysis, setup checks
+scripts/   study runner, analysis, setup checks, data for the results site
+site/      results site for the pilot (plain HTML, CSS and JavaScript; its videos are not in git)
 src/       planner_study package (layout selection, recorder, stats)
 tests/     unit tests (no simulator needed)
 ```

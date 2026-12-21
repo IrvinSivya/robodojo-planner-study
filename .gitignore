@@ -57,6 +57,8 @@ checkpoints/
 weights/
 datasets/
 data/
+!site/data/
+!site/data/runs/
 
 # OS / editors
 .DS_Store
@@ -67,3 +69,6 @@ data/
 third_party/
 # Machine paths for the GPU machine (copy of configs/machine.example.yaml).
 configs/machine.local.yaml
+# The results site's videos and pictures (scripts/build_site_data.py makes them) and Vercel's link
+site/media/
+.vercel
