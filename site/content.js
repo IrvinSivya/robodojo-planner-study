@@ -1,5 +1,5 @@
 // The words on the site. Results come from data/site.json (tests/test_site.py checks the ones repeated here);
-// the other numbers have their source in docs/decisions.md (D67 to D70).
+// the other numbers have their source in docs/decisions.md (D68 to D72).
 'use strict';
 
 const TITLE = 'Can Claude and GPT help a robot pack a toolbox?';
@@ -55,15 +55,15 @@ const LIMITATIONS = [
 ];
 
 const MISTAKES = [
-  ['Four GPT runs that never started were saved with a score of 0',
-    'They would have looked like GPT tried the task and failed.',
-    'A login setting meant for Claude was also sent to GPT. I fixed it and ran them again. A run now stops with an error if the planner never answers.'],
-  ['A usage limit cut a run short and it was saved as a finished run',
-    'Astra with the robot model would have been listed at 50. The full run scored 75.',
-    'The code now spots the limit, pauses, and starts that run again from the beginning.'],
-  ['Claude and GPT were thinking at different default levels',
-    'GPT was set to max and Claude to medium, and I hadn’t chosen either one.',
-    'I picked the closest match for each model from public test data, and every run now records the level it used.'],
+  ['The same starting layout could work for one setup and fail for another',
+    'RoboDojo rejects a layout if the objects shift before the run starts. One egg holder layout for the full study passed with 10 scenes loaded at once, which is how the robot model runs. It failed with one scene, which is how the planners run. Every planner would have scored 0 on it without moving.',
+    'I test the egg holder layouts both ways before any scored run and replace the ones that fail either way.'],
+  ['A run cut off by a usage limit looked like the planner had given up',
+    'The saved files showed a normal stop and a score of 50 for Astra with the robot model. The full rerun scored 75.',
+    'The code now looks in the planner’s own logs for a usage limit and starts that run again from the beginning.'],
+  ['The same thinking level means very different amounts of thinking',
+    'On the same public tests at medium, Opus uses about 24,600 thinking tokens per task and Astra uses about 1,300. Matching the levels by name would have been unfair to Astra.',
+    'I matched the models by thinking tokens instead. That puts Astra at max next to Opus at medium.'],
 ];
 
 const NEXT = [

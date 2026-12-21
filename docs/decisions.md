@@ -1336,8 +1336,8 @@ Every entry above has a recorded reason (2026-12-10). Still to decide or measure
   only roughly matched (D70). The site shows what happened and says this on its Reflection page. It
   does not say that one model or one arm is better.
 - **Which attempt is shown:** the four GPT episodes that never started (D67) and the C-P2 episode
-  cut off by a usage limit (D68) are not results. The site shows their reruns and describes both
-  problems under "Main mistakes caught".
+  cut off by a usage limit (D68) are not results. The site shows their reruns. Its "Main mistakes
+  caught" covers D68, D70 and D72; D67 was a wrong setting and is only recorded here.
 - **Video and charts in sync:** the videos have several frames per movement step. Each step's saved
   head-camera picture is matched to the closest video frame, in order. Arm A's run has no saved
   robot states, so its page has no charts.

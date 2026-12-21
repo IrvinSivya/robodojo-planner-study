@@ -7,6 +7,7 @@ For each of the 11 pilot runs this writes, under site/:
   media/runs/<id>.mp4   the head camera with both wrist cameras beside it
   media/runs/<id>.jpg   the last head-camera frame
   media/start.jpg       the first video frame, which is the same scene in every run
+  media/start-wide.jpg  the same moment from the head camera, cropped to 16:9
   media/overview.mp4    all 11 head cameras side by side, each run sped up to the same length
 
 Everything is read from the saved run files; only the names in RUNS are typed in. The videos and
@@ -255,6 +256,12 @@ def font(size):
     return ImageFont.load_default(size)
 
 
+def still(video, out, *filters):
+    """The first frame of a video."""
+    chain = ("-vf", ",".join(filters)) if filters else ()
+    sh("ffmpeg", "-y", "-v", "error", "-i", video, *chain, "-frames:v", "1", "-q:v", "3", out)
+
+
 def overview(heads, rows, out, seconds=36, hold=5):
     """A 4 x 3 grid of all runs at 1280 x 720: names during the runs, then the scores."""
     names, scores = (Image.new("RGBA", (1280, 720)) for _ in range(2))
@@ -412,18 +419,11 @@ def main():
         built = list(pool.map(lambda key: build(key, args), RUNS))
     rows = [row for row, _ in built]
     if not args.no_video:
-        sh(
-            "ffmpeg",
-            "-y",
-            "-v",
-            "error",
-            "-i",
-            SITE / "media" / "runs" / "astra.mp4",
-            "-frames:v",
-            "1",
-            "-q:v",
-            "4",
-            SITE / "media" / "start.jpg",
+        still(SITE / "media" / "runs" / "astra.mp4", SITE / "media" / "start.jpg")
+        still(
+            built[1][1],
+            SITE / "media" / "start-wide.jpg",
+            "scale=1280:-2:flags=lanczos,crop=1280:720:0:110",
         )
         overview([head for _, head in built], rows, SITE / "media" / "overview.mp4")
     if not args.only_video:
