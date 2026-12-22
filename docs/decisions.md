@@ -1390,6 +1390,8 @@ Every entry above has a recorded reason (2026-12-10). Still to decide or measure
   every chart has the same seven columns: black is the planner alone, grey is with the robot model
   available. Evidence and fixes on the Reflection page open with a click. A run page shows its stats
   as a small table.
+- **Full model names everywhere** (asked for by Irvin): "GPT-6.3 Astra", not "Astra", because there are
+  several Astra models. The same goes for the other planners, in the text, charts and videos.
 - **Nothing measured was changed.** The Thinking tokens chart shows "None" for the robot model alone,
   which has no planner.
 - **Implemented:** `site/style.css`, `site/app.js`, `scripts/build_site_data.py` (labels of the

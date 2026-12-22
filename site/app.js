@@ -14,7 +14,7 @@ let speed = 2;
 
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const run = (id) => S.runs.find((r) => r.id === id);
-const short = (r) => (r.planner ? r.planner.split(' ').slice(1).join(' ').replace(/^6(\.3)? /, '').replace(/^(Sonnet|Haiku) 5\.5$/, '$1') : 'Robot model');
+const short = (r) => (r.planner ? r.planner.replace('Claude ', '') : 'Robot model');
 const name = (r) => (r.arm === 'A' ? 'Robot model alone' : r.arm === 'B' ? `${short(r)} alone` : `${short(r)} + robot model`);
 const planned = () => S.runs.filter((r) => r.planner);
 const mean = (key) => planned().reduce((a, r) => a + r[key], 0) / planned().length;
@@ -65,7 +65,7 @@ function pageSetup() {
   const spec = `<div class="spec">${SETTINGS.map(([k, v, href]) => `<div><small>${k}</small><b>${href ? `<a href="${href}" target="_blank" rel="noopener">${v} ↗</a>` : v}</b></div>`).join('')}</div>`;
   return section('how', 'How it works', flow) +
     section('planners', 'Planners', `<div class="sets" style="--n:${PLANNERS.length}">${cards}</div>
-      <p class="note">* Average thinking tokens per task on the same public tests (<a href="https://artificialanalysis.ai" target="_blank" rel="noopener">Artificial Analysis ↗</a>). “Medium” means different amounts of thinking for Claude and GPT, so I matched Astra to Opus 5.5 and Luna to Haiku by tokens.</p>`) +
+      <p class="note">* Average thinking tokens per task on the same public tests (<a href="https://artificialanalysis.ai" target="_blank" rel="noopener">Artificial Analysis ↗</a>). “Medium” means different amounts of thinking for Claude and GPT, so I matched GPT-6.3 Astra to Opus 5.5 and GPT-6 Luna to Haiku 5.5 by tokens.</p>`) +
     section('settings', 'Settings', spec);
 }
 // Connector lines between the flow chart's boxes, drawn from where the boxes really are.
@@ -127,11 +127,11 @@ function pageResults() {
   const part = (title, take, body, legend = '') => `<section class="part test"><div class="test-top"><div><h2>${title}</h2><p>${take}</p></div>${legend}</div>${body}</section>`;
   const claims = S.runs.filter((r) => r.claimed).sort((a, b) => ORDER.indexOf(a.id) - ORDER.indexOf(b.id));
   const claimRows = claims.map((r) => `<a class="crow" href="#/run/${r.id}"><b>${name(r)}</b><span>4 of 4</span><span>${count(r)} of 4</span><span class="arrow">→</span></a>`).join('');
-  return part('Tools placed', 'Only Astra and Opus 5.6 got any of the four tools counted.', pairs(tools, tools(alone, 'c-line'), 'low') +
+  return part('Tools placed', 'Only GPT-6.3 Astra and Opus 5.6 got any of the four tools counted.', pairs(tools, tools(alone, 'c-line'), 'low') +
       '<p class="note">3+ means at least three. RoboDojo’s result looks the same if all four counted but its final check failed. In most runs with 0, several tools were in the box but not in their own slots.</p>', two) +
-    part('Movement steps', `Each run could use up to ${S.step_limit}. Astra needed about half.`, pairs(steps, steps(alone, 'c-line')), two) +
+    part('Movement steps', `Each run could use up to ${S.step_limit}. GPT-6.3 Astra needed about half.`, pairs(steps, steps(alone, 'c-line')), two) +
     part('Thinking tokens', 'Thinking more didn’t mean placing more tools. Claude and GPT count tokens differently, so comparing the two companies is rough.', pairs(tokens, '<em>None</em>'), two) +
-    part('Steps made by the robot model', 'Astra and Opus 5.6 could ask it for help, but never did.', `<div class="vbars">${PLANNERS.map((p) => group(short(run(p)), share(run(`${p}-robot`), 'c-grey'))).join('')}${group('Robot model alone', column(alone, '100%', bar('c-line', 1, true), 'it made every step'))}</div>`) +
+    part('Steps made by the robot model', 'GPT-6.3 Astra and Opus 5.6 could ask it for help, but never did.', `<div class="vbars">${PLANNERS.map((p) => group(short(run(p)), share(run(`${p}-robot`), 'c-grey'))).join('')}${group('Robot model alone', column(alone, '100%', bar('c-line', 1, true), 'it made every step'))}</div>`) +
     part('When the planner said it was finished', `It happened in ${claims.length} of the ${planned().length} runs with a planner. RoboDojo didn’t pass any of them.`,
       `<div class="claims"><div class="crow th"><span>Run</span><span>Planner said</span><span>RoboDojo counted</span><span></span></div>${claimRows}</div>`) +
     go('#/reflection', 'What these results can’t show');

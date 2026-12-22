@@ -7,7 +7,7 @@ Status: **pilot done, main study not started.** The pilot ran each of the 11 con
 toolbox task (`store_tools_in_toolbox`, not one of the study's tasks), plus Claude Opus 5.6 alone
 and with the robot model. GPT-6.3 Astra placed at least three of the four tools in both of its runs. Opus 5.6
 placed at least three alone and two with the robot model available. RoboDojo counted none in the
-other runs, and no run was a full success. Neither Astra nor
+other runs, and no run was a full success. Neither GPT-6.3 Astra nor
 Opus 5.6 ever used the robot model. One try each is too few to compare models or arms. `site/` shows every run with its video. Every number in this repo is a local result, not an
 official RoboDojo leaderboard entry.
 

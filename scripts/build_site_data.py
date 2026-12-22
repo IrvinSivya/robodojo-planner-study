@@ -316,7 +316,7 @@ def overview(heads, rows, out, seconds=36, hold=5):
     names, scores = (Image.new("RGBA", (1280, 720)) for _ in range(2))
     for i, row in enumerate(rows):
         x, y = i % columns * wide, i // columns * high
-        who = "Robot model alone" if row["arm"] == "A" else row["planner"].split(" ", 1)[1]
+        who = "Robot model alone" if row["arm"] == "A" else row["planner"].removeprefix("Claude ")
         label = who + (" + robot model" if row["arm"] == "C" else "")
         for layer in (names, scores):
             draw = ImageDraw.Draw(layer)

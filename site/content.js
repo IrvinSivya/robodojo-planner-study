@@ -14,10 +14,10 @@ const THINKING = { astra: 26500, luna: 35400, opus56: 11700, opus: 24600, sonnet
 // One line per run: what the last picture and the planner's final message show.
 const WHAT_HAPPENED = {
   'robot': 'All four tools ended up in the box, piled on top of each other',
-  'astra': 'At least three of the four tools counted. Astra said all four were in place',
-  'astra-robot': 'At least three of the four tools counted. Astra never used the robot model',
+  'astra': 'At least three of the four tools counted. GPT-6.3 Astra said all four were in place',
+  'astra-robot': 'At least three of the four tools counted. GPT-6.3 Astra never used the robot model',
   'luna': 'Only the tape measure made it into the box',
-  'luna-robot': 'All four tools are in the box, but none in its own slot. Luna said it was done',
+  'luna-robot': 'All four tools are in the box, but none in its own slot. GPT-6 Luna said it was done',
   'opus56': 'At least three of the four tools counted. Opus 5.6 said all four were in place',
   'opus56-robot': 'Two of the four tools counted. Opus 5.6 never used the robot model and ran out of steps',
   'opus': 'All four tools ended up in the box, but none in its own slot',
@@ -48,11 +48,11 @@ const LIMITATIONS = [
     'Move to RoboDojo’s 8 long-horizon tasks, which take many steps to finish.'],
   ['The robot model’s effect is still unclear',
     'Whether a planner and a robot model work better together is the main question.',
-    'Astra and Opus 5.6 never used the robot model. The other four planners did, and got no tools counted with it or without it.',
+    'GPT-6.3 Astra and Opus 5.6 never used the robot model. The other four planners did, and got no tools counted with it or without it.',
     'Test tasks the robot model can already solve some of the time.'],
   ['Thinking levels are only roughly matched',
     'Part of a gap could come from how long a model thinks, not how good it is.',
-    'On the same public tests, Astra at max uses about 26,500 thinking tokens per task, Opus 5.5 at medium about 24,600 and Opus 5.6 at medium about 11,700. Each company counts tokens its own way.',
+    'On the same public tests, GPT-6.3 Astra at max uses about 26,500 thinking tokens per task, Opus 5.5 at medium about 24,600 and Opus 5.6 at medium about 11,700. Each company counts tokens its own way.',
     'Run the same planner at several levels and compare.'],
 ];
 
@@ -61,11 +61,11 @@ const MISTAKES = [
     'RoboDojo rejects a layout if the objects shift before the run starts. One egg holder layout for the full study passed with 10 scenes loaded at once, which is how the robot model runs. It failed with one scene, which is how the planners run. Every planner would have scored 0 on it without moving.',
     'I test the egg holder layouts both ways before any scored run and replace the ones that fail either way.'],
   ['A run cut off by a usage limit looked like the planner had given up',
-    'The saved files showed a normal stop with two tools placed for Astra with the robot model. The full rerun placed at least three.',
+    'The saved files showed a normal stop with two tools placed for GPT-6.3 Astra with the robot model. The full rerun placed at least three.',
     'The code now looks in the planner’s own logs for a usage limit and starts that run again from the beginning.'],
   ['The same thinking level means very different amounts of thinking',
-    'On the same public tests at medium, Opus 5.5 uses about 24,600 thinking tokens per task and Astra uses about 1,300. Matching the levels by name would have been unfair to Astra.',
-    'I matched the models by thinking tokens instead. That puts Astra at max next to Opus 5.5 at medium.'],
+    'On the same public tests at medium, Opus 5.5 uses about 24,600 thinking tokens per task and GPT-6.3 Astra uses about 1,300. Matching the levels by name would have been unfair to it.',
+    'I matched the models by thinking tokens instead. That puts GPT-6.3 Astra at max next to Opus 5.5 at medium.'],
 ];
 
 const NEXT = [
