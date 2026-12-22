@@ -321,26 +321,26 @@ def overview(heads, rows, out, seconds=36, hold=5):
         for layer in (names, scores):
             draw = ImageDraw.Draw(layer)
             width = draw.textlength(label, font=font(15))
-            draw.rectangle((x, y, x + width + 16, y + 25), fill=(16, 24, 40, 215))
+            draw.rectangle((x, y, x + width + 16, y + 25), fill=(0, 0, 0, 215))
             draw.text((x + 8, y + 5), label, font=font(15), fill="white")
         draw = ImageDraw.Draw(scores)
-        fill = (36, 87, 197, 235) if row["score"] else (16, 24, 40, 215)
+        fill, ink = ("white", "black") if row["score"] else ((0, 0, 0, 215), "white")
         right, bottom = x + wide, y + high
         draw.rectangle((right - 74, bottom - 44, right, bottom), fill=fill)
         middle = (right - 37, bottom - 22)
         placed = "3+/4" if row["score"] == 75 else f"{row['score'] // 25}/4"  # 75: D75
-        draw.text(middle, placed, font=font(26), fill="white", anchor="mm")
+        draw.text(middle, placed, font=font(26), fill=ink, anchor="mm")
     left, top = len(rows) % columns * wide, len(rows) // columns * high
     for layer, text in (
         (names, "Each run is sped up\nto the same length."),
         (scores, "Tools placed out of 4.\n3+ means at least three."),
     ):
         draw = ImageDraw.Draw(layer)
-        draw.rectangle((left, top, 1280, 720), fill=(16, 24, 40, 255))
+        draw.rectangle((left, top, 1280, 720), fill=(0, 0, 0, 255))
         title = f"{len(rows)} runs, one task"
         draw.multiline_text((left + 24, top + 60), title, font=font(26), fill="white")
         place = (left + 24, top + 104)
-        draw.multiline_text(place, text, font=font(17), fill=(199, 213, 242), spacing=6)
+        draw.multiline_text(place, text, font=font(17), fill=(200, 200, 200), spacing=6)
     inputs, chains = [], []
     for i, head in enumerate(heads):
         length = float(
@@ -355,7 +355,7 @@ def overview(heads, rows, out, seconds=36, hold=5):
     grid = "|".join(f"{i % columns * wide}_{i // columns * high}" for i in range(n))
     chains.append(
         "".join(f"[c{i}]" for i in range(n))
-        + f"xstack=inputs={n}:layout={grid}:fill=0x101828,pad=1280:720[g]"
+        + f"xstack=inputs={n}:layout={grid}:fill=0x000000,pad=1280:720[g]"
     )
     chains.append(f"[g][{n}:v]overlay=enable='lt(t,{seconds})'[n]")
     chains.append(f"[n][{n + 1}:v]overlay=enable='gte(t,{seconds})',format=yuv420p[v]")

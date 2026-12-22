@@ -1382,3 +1382,15 @@ Every entry above has a recorded reason (2026-12-10). Still to decide or measure
   without that success, RoboDojo reports 75 for a count of four. The saved run files do not say which
   one happened, so a 75 is shown as 3+, "at least three". 0 and 50 have one meaning: none and two.
 - **Implemented:** `site/app.js`, `site/content.js`, `scripts/build_site_data.py`, `README.md`.
+
+### D76. The site is black and white, with fewer things on each page (2026-12-22, asked for by Irvin)
+- **Decision:** black, white and greys only. The still pictures are grey until you point at them; the
+  videos keep their colour, because colour helps to tell the tools apart.
+- **Less on each page:** no boxes around sections. Results shows one full-width chart at a time, and
+  every chart has the same seven columns: black is the planner alone, grey is with the robot model
+  available. Evidence and fixes on the Reflection page open with a click. A run page shows its stats
+  as a small table.
+- **Nothing measured was changed.** The Thinking tokens chart shows "None" for the robot model alone,
+  which has no planner.
+- **Implemented:** `site/style.css`, `site/app.js`, `scripts/build_site_data.py` (labels of the
+  side-by-side video).

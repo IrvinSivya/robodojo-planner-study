@@ -23,7 +23,6 @@ const section = (id, title, body) => `<section class="part" id="${id}"><h2>${tit
 // Tools RoboDojo counted (25 points each). 75 can also mean all four counted but its final check failed (D75), so it shows as 3+.
 const placed = (r) => r.score / 25;
 const count = (r) => (r.score === 75 ? '3+' : `${placed(r)}`);
-const slots = (n, cls, label = n) => `<span class="slots ${cls}" role="img" aria-label="${label} of 4 tools">${[0, 1, 2, 3].map((k) => `<i${k < n ? ' class="in"' : label === '3+' ? ' class="maybe"' : ''}></i>`).join('')}</span>`;
 const ICON = {
   arm: '<path d="M4 28h12M10 28l3-15 10-3v6M19 16h8M20 16v6M26 16v6"/><path class="fill" d="M10 10h6v6h-6zM20.5 7.5h5v5h-5z"/>',
   chat: '<path d="M4 5h24v17H15l-6 6v-6H4z"/><path class="fill" d="M9 12h3v3H9zM14.5 12h3v3h-3zM20 12h3v3h-3z"/>',
@@ -52,22 +51,21 @@ function pageSetup() {
   const box = (cls, id, title, text, top = '') => `<div class="fc-node ${cls}" id="${id}">${top}<div><b>${title}</b><span>${text}</span></div></div>`;
   const flow = `<p class="lead">Every run gets the same task in simulation: put four tools in their matching slots in a toolbox, then move both arms back to where they started.</p>
     <div class="fc" id="flow"><svg class="fc-lines" aria-hidden="true"></svg>
-      ${box('start', 'fc-start', 'Same scene', 'A hammer, wrench, tape measure and pliers lie around an open toolbox.', '<div class="scene" role="img" aria-label="The toolbox and the four tools at the start"></div>')}
-      ${box('setup s1', 'fc-a', 'Robot model alone', 'WALL-OSS turns camera pictures and the instruction straight into arm movements.', `<div class="icons">${icon('arm')}</div>`)}
-      ${box('setup s2', 'fc-b', 'Planner alone', 'Claude or GPT looks at the pictures and moves the arms with simple tools: move, grasp and release.', `<div class="icons">${icon('chat')}</div>`)}
-      ${box('setup s3', 'fc-c', 'Planner + robot model', 'The planner can also tell WALL-OSS what to do, like “pick up the pliers”.', `<div class="icons">${icon('chat')}${icon('arm')}</div>`)}
-      ${box('run', 'fc-run', 'One run each', `The robot can take up to ${S.step_limit} movement steps. A planner decides by itself when to stop.`)}
-      ${box('points', 'fc-score', 'RoboDojo counts the tools', 'A tool counts when it’s in its own slot, below the rim of the box. Full success needs all four at the right angle and both arms back at the start.')}
-    </div>`;
-  const most = Math.max(...Object.values(THINKING));
+      ${box('start', 'fc-start', 'Same scene', 'Four tools around an open toolbox.', '<div class="scene" role="img" aria-label="The toolbox and the four tools at the start"></div>')}
+      ${box('setup s1', 'fc-a', 'Robot model alone', 'WALL-OSS turns camera pictures straight into arm movements.', `<div class="icons">${icon('arm')}</div>`)}
+      ${box('setup s2', 'fc-b', 'Planner alone', 'Claude or GPT moves the arms with simple tools, like grasp and release.', `<div class="icons">${icon('chat')}</div>`)}
+      ${box('setup s3', 'fc-c', 'Planner + robot model', 'The planner can also ask WALL-OSS to do a step.', `<div class="icons">${icon('chat')}${icon('arm')}</div>`)}
+      ${box('run', 'fc-run', 'One run each', `Up to ${S.step_limit} movement steps.`)}
+      ${box('points', 'fc-score', 'RoboDojo counts the tools', 'A tool counts when it’s in its own slot.')}
+    </div>
+    <p class="note">Full success needs all four tools in their slots at the right angle, with both arms back at the start.</p>`;
   const cards = PLANNERS.map((p) => { const r = run(p), [maker, ...rest] = r.planner.split(/[ -]/), model = r.planner.startsWith('GPT') ? r.planner : rest.join(' ');
-    return `<div class="card set"><small>${maker === 'GPT' ? 'OpenAI' : 'Anthropic'}</small><h3>${model}</h3>
-      <div class="level"><span>Thinking level</span><b>${r.level[0].toUpperCase() + r.level.slice(1)}</b></div>
-      <div class="level"><span>Thinking tokens*</span><b>${THINKING[p].toLocaleString('en-US')}</b></div><div class="meter"><i style="width:${100 * THINKING[p] / most}%"></i></div></div>`; }).join('');
-  const spec = `<div class="card spec">${SETTINGS.map(([k, v, href]) => `<div><small>${k}</small><b>${href ? `<a href="${href}" target="_blank" rel="noopener">${v} ↗</a>` : v}</b></div>`).join('')}</div>`;
+    return `<div class="set"><small>${maker === 'GPT' ? 'OpenAI' : 'Anthropic'}</small><h3>${model}</h3>
+      <p>${r.level[0].toUpperCase() + r.level.slice(1)} thinking<br>${THINKING[p].toLocaleString('en-US')} tokens*</p></div>`; }).join('');
+  const spec = `<div class="spec">${SETTINGS.map(([k, v, href]) => `<div><small>${k}</small><b>${href ? `<a href="${href}" target="_blank" rel="noopener">${v} ↗</a>` : v}</b></div>`).join('')}</div>`;
   return section('how', 'How it works', flow) +
     section('planners', 'Planners', `<div class="sets" style="--n:${PLANNERS.length}">${cards}</div>
-      <p class="note">* Average per task on the same public tests (<a href="https://artificialanalysis.ai" target="_blank" rel="noopener">Artificial Analysis ↗</a>). “Medium” means different amounts of thinking for Claude and GPT, so I matched Astra to Opus 5.5 and Luna to Haiku by tokens.</p>`) +
+      <p class="note">* Average thinking tokens per task on the same public tests (<a href="https://artificialanalysis.ai" target="_blank" rel="noopener">Artificial Analysis ↗</a>). “Medium” means different amounts of thinking for Claude and GPT, so I matched Astra to Opus 5.5 and Luna to Haiku by tokens.</p>`) +
     section('settings', 'Settings', spec);
 }
 // Connector lines between the flow chart's boxes, drawn from where the boxes really are.
@@ -86,13 +84,13 @@ function wireFlow() {
 // ------------------------------------------------------------------ Test runs
 function tile(id, title) {
   const r = run(id);
-  return `<a class="card tile" href="#/run/${id}" data-clip="media/runs/${id}.mp4"><div class="thumb"><div class="zoom"><img src="media/runs/${id}.jpg" alt="Last picture of ${name(r)}" width="640" height="480" loading="lazy"></div>
-      <span class="playmark" aria-hidden="true"></span><span class="hint" aria-hidden="true">Video, stats and charts →</span></div>
-    <div class="meta"><b>${title}</b><span class="score${r.score ? ' top' : ''}"><b>${count(r)}</b>/4</span></div></a>`;
+  return `<a class="tile" href="#/run/${id}" data-clip="media/runs/${id}.mp4"><div class="thumb"><div class="zoom"><img src="media/runs/${id}.jpg" alt="Last picture of ${name(r)}" width="640" height="480" loading="lazy"></div>
+      <span class="playmark" aria-hidden="true"></span><span class="hint" aria-hidden="true">See this run →</span></div>
+    <div class="meta"><b>${title}</b><span class="score${r.score ? ' top' : ''}">${count(r)} of 4</span></div></a>`;
 }
 function pageRuns() {
   const row = (suffix) => PLANNERS.map((p) => tile(p + suffix, short(run(p)))).join('');
-  const all = `<a class="card tile" href="#/all"><div class="thumb wall"><img src="media/overview.jpg" alt="" width="1280" height="720" loading="lazy"><span class="playmark" aria-hidden="true"></span><span class="hint" aria-hidden="true">Watch all ${S.runs.length} at once →</span></div>
+  const all = `<a class="tile" href="#/all"><div class="thumb wall"><img src="media/overview.jpg" alt="" width="1280" height="720" loading="lazy"><span class="playmark" aria-hidden="true"></span><span class="hint" aria-hidden="true">Watch them all →</span></div>
     <div class="meta"><b>All ${S.runs.length} runs</b></div></a>`;
   return `<div class="runs" style="--n:${PLANNERS.length + 1}"><h2>Planner alone</h2><h2 class="solo">No planner</h2>
       ${row('')}<div class="solo">${tile('robot', 'Robot model')}</div>
@@ -112,42 +110,39 @@ function wireRuns() {
 }
 
 // ------------------------------------------------------------------ Results
-// One upright bar. With a track the bar fills part of a full-height column; without one the column is as tall as the value.
-const column = (r, text, parts, track, title) => `<a class="vb" href="#/run/${r.id}" title="${name(r)}: ${title}"><b>${text}</b><span class="${track ? 'track' : ''}">${parts.map(([cls, f]) => `<i class="${cls}" style="height:calc(var(--h) * ${f.toFixed(4)})"></i>`).join('')}</span></a>`;
+// Every chart has the same seven columns, so a planner is always in the same place. Black is the planner alone, grey is with the robot model
+// available, and an outline is the robot model alone.
+const column = (r, text, bar, title) => `<a class="vb" href="#/run/${r.id}" title="${name(r)}: ${title}"><b>${text}</b>${bar}</a>`;
+const bar = (cls, f, track) => `<span class="${track ? 'track' : ''}"><i class="${cls}" style="height:calc(var(--h) * ${f.toFixed(4)})"></i></span>`;
+const stack = (cls, r) => `<span class="stack">${[3, 2, 1, 0].map((k) => `<i class="${k < placed(r) ? cls : count(r) === '3+' ? 'maybe' : ''}"></i>`).join('')}</span>`;
 const group = (label, bars) => `<div class="vg"><div>${bars}</div><b>${label}</b></div>`;
 function pageResults() {
-  const steps = (r, cls) => column(r, r.steps, [[cls, r.steps / S.step_limit]], true, `${r.steps} of ${S.step_limit} steps`);
-  const most = Math.max(...planned().map((r) => r.thinking_tokens));
-  const tokens = (r, cls) => column(r, `${Math.round(r.thinking_tokens / 1000)}k`, [[cls, r.thinking_tokens / most]], false, `${r.thinking_tokens.toLocaleString('en-US')} thinking tokens`);
-  const share = (r) => { const f = r.robot_steps / r.steps; return column(r, `${Math.round(100 * f)}%`, [['c-blue', 1 - f], ['c-light', f]], true, `the robot model made ${r.robot_steps} of ${r.steps} steps`); };
-  const pairs = (draw) => PLANNERS.map((p) => group(short(run(p)), draw(run(p), 'c-blue') + draw(run(`${p}-robot`), 'c-light'))).join('');
-  const chart = (body) => `<div class="vbars">${body}</div>`;
+  const alone = run('robot'), most = Math.max(...planned().map((r) => r.thinking_tokens));
+  const tools = (r, cls) => column(r, count(r), stack(cls, r), `${count(r)} of 4 tools`);
+  const steps = (r, cls) => column(r, r.steps, bar(cls, r.steps / S.step_limit, true), `${r.steps} of ${S.step_limit} steps`);
+  const tokens = (r, cls) => column(r, `${Math.round(r.thinking_tokens / 1000)}k`, bar(cls, r.thinking_tokens / most), `${r.thinking_tokens.toLocaleString('en-US')} thinking tokens`);
+  const share = (r, cls) => column(r, `${Math.round(100 * r.robot_steps / r.steps)}%`, bar(cls, r.robot_steps / r.steps, true), `the robot model made ${r.robot_steps} of ${r.steps} steps`);
+  const pairs = (draw, last, cls = '') => `<div class="vbars ${cls}">${PLANNERS.map((p) => group(short(run(p)), draw(run(p), 'c-ink') + draw(run(`${p}-robot`), 'c-grey'))).join('')}${group('Robot model alone', last)}</div>`;
+  const two = '<div class="legend"><span><i class="c-ink"></i>Planner alone</span><span><i class="c-grey"></i>Planner + robot model</span></div>';
+  const part = (title, take, body, legend = '') => `<section class="part test"><div class="test-top"><div><h2>${title}</h2><p>${take}</p></div>${legend}</div>${body}</section>`;
   const claims = S.runs.filter((r) => r.claimed).sort((a, b) => ORDER.indexOf(a.id) - ORDER.indexOf(b.id));
-  const cell = (r) => `<a class="cell" href="#/run/${r.id}" title="${name(r)}: ${count(r)} of 4 tools">${slots(placed(r), 'c-blue', count(r))}<b class="${r.score ? 'top' : ''}">${count(r)}</b></a>`;
-  const board = `<div class="board"><span></span><small>Alone</small><small>+ robot model</small>
-    ${PLANNERS.map((p) => `<b>${short(run(p))}</b>${cell(run(p))}${cell(run(`${p}-robot`))}`).join('')}
-    <b>No planner</b>${cell(run('robot'))}<small>Robot model alone</small></div>`;
-  const claimRows = claims.map((r) => `<a class="crow" href="#/run/${r.id}"><b>${name(r)}</b><span>${slots(4, 'c-ink')}</span><span>${slots(placed(r), 'c-blue', count(r))}</span><span class="arrow">→</span></a>`).join('');
-  const card = (title, take, body, legend = '') => `<div class="card test${legend ? ' full' : ''}"><div class="test-top"><h2>${title}</h2><p>${take}</p></div>${legend ? `<div class="legend">${legend}</div>` : ''}<div class="test-body">${body}</div></div>`;
-  const key = (c, l) => `<span><i class="${c}"></i>${l}</span>`;
-  const two = key('c-blue', 'Planner alone') + key('c-light', 'Planner + robot model');
-  return `<div class="tests">
-    ${card('Tools placed out of 4', 'Each filled square is a tool RoboDojo counted in its own slot. Only Astra and Opus 5.6 got any.', board)}
-    ${card('When the planner said it was finished', `It happened in ${claims.length} of the ${planned().length} runs with a planner. RoboDojo didn’t pass any of them.`,
-      `<div class="crow th"><span>Run</span><span>Planner said</span><span>RoboDojo counted</span><span></span></div>${claimRows}`)}
-    ${card(`Movement steps used out of ${S.step_limit}`, 'Astra needed about half the steps. Opus 5.6 used fewer steps alone than with the robot model available.', chart(pairs(steps) + group('No planner', steps(run('robot'), 'c-ink'))), two + key('c-ink', 'Robot model alone'))}
-    ${card('Thinking tokens used', 'Thinking more didn’t mean placing more tools. Claude and GPT count tokens differently, so comparing the two companies is rough.', chart(pairs(tokens)), two)}
-    ${card('Steps made by the robot model', 'Only in the planner + robot model runs. Astra and Opus 5.6 never used it.', chart(PLANNERS.map((p) => group(short(run(p)), share(run(`${p}-robot`)))).join('')), key('c-light', 'Robot model') + key('c-blue', 'Planner'))}
-    </div>
-    <div class="head-row"><p class="note">3+ means at least three. RoboDojo’s result looks the same if all four counted but its final check failed. In most runs with 0, several tools were in the box but not in their own slots.</p>${go('#/reflection', 'What these results can’t show')}</div>`;
+  const claimRows = claims.map((r) => `<a class="crow" href="#/run/${r.id}"><b>${name(r)}</b><span>4 of 4</span><span>${count(r)} of 4</span><span class="arrow">→</span></a>`).join('');
+  return part('Tools placed', 'Only Astra and Opus 5.6 got any of the four tools counted.', pairs(tools, tools(alone, 'c-line'), 'low') +
+      '<p class="note">3+ means at least three. RoboDojo’s result looks the same if all four counted but its final check failed. In most runs with 0, several tools were in the box but not in their own slots.</p>', two) +
+    part('Movement steps', `Each run could use up to ${S.step_limit}. Astra needed about half.`, pairs(steps, steps(alone, 'c-line')), two) +
+    part('Thinking tokens', 'Thinking more didn’t mean placing more tools. Claude and GPT count tokens differently, so comparing the two companies is rough.', pairs(tokens, '<em>None</em>'), two) +
+    part('Steps made by the robot model', 'Astra and Opus 5.6 could ask it for help, but never did.', `<div class="vbars">${PLANNERS.map((p) => group(short(run(p)), share(run(`${p}-robot`), 'c-grey'))).join('')}${group('Robot model alone', column(alone, '100%', bar('c-line', 1, true), 'it made every step'))}</div>`) +
+    part('When the planner said it was finished', `It happened in ${claims.length} of the ${planned().length} runs with a planner. RoboDojo didn’t pass any of them.`,
+      `<div class="claims"><div class="crow th"><span>Run</span><span>Planner said</span><span>RoboDojo counted</span><span></span></div>${claimRows}</div>`) +
+    go('#/reflection', 'What these results can’t show');
 }
 
 // ------------------------------------------------------------------ Reflection
 function pageReflection() {
-  const rows = (cols, list, cls) => `<div class="card grid-table ${cls}"><div class="gt th">${cols.map((c) => `<span>${c}</span>`).join('')}</div>${list.map((r) => `<div class="gt">${r.map((c, i) => `<span data-l="${cols[i]}"${i ? '' : ' class="k"'}>${c}</span>`).join('')}</div>`).join('')}</div>`;
-  return section('limits', 'Limitations', rows(['Limitation', 'Why it matters', 'Evidence', 'What would address it'], LIMITATIONS, 'four')) +
-    section('mistakes', 'Main mistakes caught', `<div class="card">${MISTAKES.map(([t, why, fix]) => `<details class="m"><summary>${t}<i aria-hidden="true"></i></summary><div class="m-body"><div><small>Why it mattered</small>${why}</div><div><small>Fix</small>${fix}</div></div></details>`).join('')}</div>`) +
-    section('next', 'Next steps', `<div class="next">${NEXT.map(([t, plan]) => `<div class="card"><h3>${t}</h3><p>${plan}</p></div>`).join('')}</div>`);
+  const list = (rows) => `<div class="list">${rows.map(([t, sub, parts]) => `<details class="m"><summary><b>${t}</b><span>${sub}</span><i aria-hidden="true"></i></summary><div class="m-body">${parts.map(([l, x]) => `<div><small>${l}</small>${x}</div>`).join('')}</div></details>`).join('')}</div>`;
+  return section('limits', 'Limitations', list(LIMITATIONS.map(([t, why, evidence, fix]) => [t, why, [['Evidence', evidence], ['What would address it', fix]]]))) +
+    section('mistakes', 'Main mistakes caught', list(MISTAKES.map(([t, why, fix]) => [t, '', [['Why it mattered', why], ['Fix', fix]]]))) +
+    section('next', 'Next steps', `<div class="next">${NEXT.map(([t, plan]) => `<div><h3>${t}</h3><p>${plan}</p></div>`).join('')}</div>`);
 }
 
 // ------------------------------------------------------------------ One run
@@ -158,7 +153,7 @@ function chart(id, title, unit, lines, times, total) {
   const path = (v) => v.map((q, i) => `${x(times[i]).toFixed(1)},${y(q).toFixed(1)}`).join(' ');
   const every = [15, 30, 60].find((s) => total / s <= 6) || 60;
   const ticks = Array.from({ length: Math.floor(total / every) + 1 }, (_, i) => i * every).filter((t) => t / total < 0.97);
-  return `<div class="card chart" data-chart="${id}"><div class="chart-top"><b>${title}</b><div class="legend">${lines.map((l) => `<span><i class="${l.cls}"></i>${l.name} <b data-now="${l.key}"></b></span>`).join('')}</div></div>
+  return `<div class="chart" data-chart="${id}"><div class="chart-top"><b>${title}</b><div class="legend">${lines.map((l) => `<span><i class="${l.cls}"></i>${l.name} <b data-now="${l.key}"></b></span>`).join('')}</div></div>
     <div class="chart-body"><div class="y-ticks">${[hi, hi / 2, 0].map((v) => `<span style="top:${(y(v) / H) * 100}%">${v}${v === hi ? ` ${unit}` : ''}</span>`).join('')}</div>
     <div class="plot"><svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" role="img" aria-label="${title} over the run">${[hi, hi / 2, 0].map((v) => `<line x1="0" x2="${W}" y1="${y(v)}" y2="${y(v)}" class="grid"/>`).join('')}
       ${lines.map((l) => `<polyline class="${l.cls}" points="${path(l.values)}"/>`).join('')}<line class="cursor" x1="0" x2="0" y1="0" y2="${H}"/></svg>
@@ -171,28 +166,25 @@ async function load(id) {
 function pageRun(id, d) {
   const r = run(id), i = ORDER.indexOf(id), prev = ORDER[i - 1], next = ORDER[i + 1];
   const arrow = (to, l, right) => (to ? `<a class="btn" href="#/run/${to}" aria-label="${l}: ${name(run(to))}">${right ? `${l} →` : `← ${l}`}</a>` : `<span class="btn off">${right ? `${l} →` : `← ${l}`}</span>`);
-  const picker = ORDER.map((k) => `<a href="#/run/${k}" class="${k === id ? 'on' : ''}" title="${name(run(k))}: ${count(run(k))} of 4 tools" aria-label="${name(run(k))}"${k === id ? ' aria-current="page"' : ''}></a>`).join('');
   const top = `<div class="ep-top"><div class="head"><a class="back" href="#/runs">← All test runs</a><h1>${name(r)}</h1><span class="sub">${WHAT_HAPPENED[id]}.</span></div>
-    <div class="ep-nav"><div class="picker"><span class="small">All ${S.runs.length} runs</span><div class="cells">${picker}</div></div>${arrow(prev, 'Previous')}${arrow(next, 'Next', true)}</div></div>`;
+    <div class="ep-nav">${arrow(prev, 'Previous')}${arrow(next, 'Next', true)}</div></div>`;
   const total = d ? d.times[d.times.length - 1] : 36;
-  const metric = (label, value, avg, max, unit = '') => { const top_ = max || Math.max(value, avg) * 1.25 || 1;
-    return `<div class="met"><div class="met-top"><span>${label}</span><b>${value}${unit}</b></div><div class="met-bar"><i style="width:${100 * value / top_}%"></i>${avg === null ? '' : `<u style="left:${100 * avg / top_}%"></u>`}</div>${avg === null ? '' : `<small>Planner average ${avg < 10 && unit ? avg.toFixed(1) : Math.round(avg)}${unit}</small>`}</div>`; };
-  const stats = `<aside class="card side"><div class="side-head">This run</div><div class="mets">
-      ${metric('Tools placed', placed(r), null, 4, r.score === 75 ? '+ of 4' : ' of 4')}${metric('Movement steps', r.steps, d ? mean('steps') : null, S.step_limit)}
-      ${d ? metric('Planner time', r.minutes, mean('minutes'), 0, ' min') + metric('Distance hands moved', r.hand_path_m, mean('hand_path_m'), 0, ' m') + (r.arm === 'C' ? metric('Requests to robot model', r.robot_calls, null, 20) : metric('Grasps by the planner', r.grasps, null, 15)) : ''}</div>
-      ${d ? '' : '<p class="side-note">RoboDojo ran this one without a planner. It saves the videos and the result, but no arm positions, so there are no charts.</p>'}</aside>`;
-  const seg = d ? d.segments.map((s) => { const a = d.times[s.from], b = d.times[s.to]; return `<i class="${s.who === 'robot' ? 'c-light' : 'c-blue'}" style="left:${100 * a / total}%;width:${100 * (b - a) / total}%"></i>`; }).join('') : '<i class="c-light" style="left:0;width:100%"></i>';
-  const who = d ? `<span><i class="c-blue"></i>Planner moving the arms</span>${r.arm === 'C' ? '<span><i class="c-light"></i>Robot model moving the arms</span>' : ''}` : '<span><i class="c-light"></i>Robot model moving the arms</span>';
-  const player = `<div class="card player"><div class="screen"><video id="vid" playsinline preload="metadata" poster="media/start.jpg" src="media/runs/${id}.mp4" aria-label="Head camera and both wrist cameras"></video></div>
+  const row = (label, value, avg = '') => `<tr><th scope="row">${label}</th><td>${value}</td>${d ? `<td>${avg}</td>` : ''}</tr>`;
+  const stats = `<table class="stats"><thead><tr><th scope="col">This run</th><td></td>${d ? '<td>Planner average</td>' : ''}</tr></thead><tbody>
+      ${row('Tools placed', `${count(r)} of 4`)}${row('Movement steps', r.steps, d ? Math.round(mean('steps')) : '')}
+      ${d ? row('Planner time', `${r.minutes} min`, `${Math.round(mean('minutes'))} min`) + row('Distance hands moved', `${r.hand_path_m.toFixed(1)} m`, `${mean('hand_path_m').toFixed(1)} m`) + (r.arm === 'C' ? row('Requests to robot model', r.robot_calls) : row('Grasps by the planner', r.grasps)) : ''}</tbody></table>`;
+  const seg = d ? d.segments.map((s) => { const a = d.times[s.from], b = d.times[s.to]; return `<i class="${s.who === 'robot' ? 'c-grey' : 'c-ink'}" style="left:${100 * a / total}%;width:${100 * (b - a) / total}%"></i>`; }).join('') : '<i class="c-grey" style="left:0;width:100%"></i>';
+  const who = d ? `<span><i class="c-ink"></i>Planner moving the arms</span>${r.arm === 'C' ? '<span><i class="c-grey"></i>Robot model moving the arms</span>' : ''}` : '<span><i class="c-grey"></i>Robot model moving the arms</span>';
+  const player = `<div class="player"><div class="screen"><video id="vid" playsinline preload="metadata" poster="media/start.jpg" src="media/runs/${id}.mp4" aria-label="Head camera and both wrist cameras"></video></div>
     <div class="tl"><button class="play" id="play" aria-label="Play">▶</button><div class="track"><div class="segs">${seg}</div><span class="ph" id="ph"></span><input id="seek" type="range" min="0" max="1000" value="0" aria-label="Position in the video"></div><span class="time num" id="time"></span></div>
     <div class="tl-foot"><div class="legend">${who}</div><div class="speeds" role="group" aria-label="Playback speed">${SPEEDS.map((s) => `<button class="btn${s === speed ? ' on' : ''}" data-speed="${s}">${s}x</button>`).join('')}</div></div></div>`;
   const LABEL = { said: 'Planner', robot: 'Asked the robot model', grasp: 'Grasp', release: 'Release' };
-  const log = d ? `<aside class="card side log"><div class="side-head">What the planner said and did<small>Click a line to jump there</small></div><div class="log-list" id="log" tabindex="0">
-      ${d.notes.map((n, k) => `<button class="note-row ${n.kind}" data-t="${d.times[n.step]}" data-k="${k}"><small><span>${LABEL[n.kind]}</span><span>${clock(d.times[n.step])}</span></small>${esc(n.kind === 'robot' ? `“${n.text}”` : n.text)}</button>`).join('')}</div></aside>`
-    : `<aside class="card side"><div class="side-head">Instruction it was given</div><p class="quote">“Place each tool into its matching position in the toolbox, then reset the robot arm.”</p><p class="side-note">WALL-OSS doesn’t explain what it’s doing. It goes straight from pictures to movements.</p></aside>`;
-  const arms = (what) => [{ key: `left_${what}`, name: 'Left', cls: 'c-ink', values: d[`left_${what}_cm`] }, { key: `right_${what}`, name: 'Right', cls: 'c-blue', values: d[`right_${what}_cm`] }];
+  const log = d ? `<div class="log"><div class="side-head">What the planner said and did</div><div class="log-list" id="log" tabindex="0">
+      ${d.notes.map((n, k) => `<button class="note-row ${n.kind}" data-t="${d.times[n.step]}" data-k="${k}"><small><span>${LABEL[n.kind]}</span><span>${clock(d.times[n.step])}</span></small>${esc(n.kind === 'robot' ? `“${n.text}”` : n.text)}</button>`).join('')}</div></div>`
+    : `<div class="log"><div class="side-head">Instruction it was given</div><p class="quote">“Place each tool into its matching position in the toolbox, then reset the robot arm.”</p><p class="side-note">WALL-OSS doesn’t explain what it’s doing. It goes straight from pictures to movements. RoboDojo saves no arm positions for this run, so there are no charts.</p></div>`;
+  const arms = (what) => [{ key: `left_${what}`, name: 'Left', cls: 'c-grey', values: d[`left_${what}_cm`] }, { key: `right_${what}`, name: 'Right', cls: 'c-ink', values: d[`right_${what}_cm`] }];
   const charts = d ? `<div class="charts">${chart('height', 'Hand height above the table', 'cm', arms('height'), d.times, total)}${chart('open', 'Gripper opening', 'cm', arms('open'), d.times, total)}</div>` : '';
-  return `<div class="stage">${top}<div class="ep">${stats}${player}${log}</div></div>${charts}`;
+  return `${top}<div class="ep">${player}<aside class="side">${stats}${log}</aside></div>${charts}`;
 }
 function wireRun(d) {
   const vid = document.getElementById('vid'), seek = document.getElementById('seek'), play = document.getElementById('play');
