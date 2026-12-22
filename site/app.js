@@ -7,14 +7,14 @@ const details = {};   // run id -> per-step data
 let stop = null;      // cleans up the run page's listeners when leaving it
 
 const NAV = [['', 'Demo'], ['setup', 'Setup'], ['runs', 'Test runs'], ['results', 'Results'], ['reflection', 'Reflection']];
-const PLANNERS = ['astra', 'luna', 'opus', 'sonnet', 'haiku'];
+const PLANNERS = ['astra', 'luna', 'opus56', 'opus', 'sonnet', 'haiku'];
 const ORDER = ['robot', ...PLANNERS.flatMap((p) => [p, `${p}-robot`])];
 const SPEEDS = [1, 2, 4];
 let speed = 2;
 
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const run = (id) => S.runs.find((r) => r.id === id);
-const short = (r) => (r.planner ? r.planner.split(' ').slice(1).join(' ').replace(/^6(\.3)? /, '').replace(/ 5\.5$/, '') : 'Robot model');
+const short = (r) => (r.planner ? r.planner.split(' ').slice(1).join(' ').replace(/^6(\.3)? /, '').replace(/^(Sonnet|Haiku) 5\.5$/, '$1') : 'Robot model');
 const name = (r) => (r.arm === 'A' ? 'Robot model alone' : r.arm === 'B' ? `${short(r)} alone` : `${short(r)} + robot model`);
 const planned = () => S.runs.filter((r) => r.planner);
 const mean = (key) => planned().reduce((a, r) => a + r[key], 0) / planned().length;
@@ -40,8 +40,8 @@ function pageHome() {
 }
 function pageAll() {
   const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
-  return `<div class="home"><div class="head"><a class="back" href="#/runs">← All test runs</a><h1>All 11 runs side by side</h1></div>
-    <div class="demo"><video controls muted playsinline loop ${still ? '' : 'autoplay'} preload="metadata" poster="media/overview.jpg" src="media/overview.mp4" aria-label="All 11 test runs side by side, then their scores"></video></div></div>`;
+  return `<div class="home"><div class="head"><a class="back" href="#/runs">← All test runs</a><h1>All ${S.runs.length} runs side by side</h1></div>
+    <div class="demo"><video controls muted playsinline loop ${still ? '' : 'autoplay'} preload="metadata" poster="media/overview.jpg" src="media/overview.mp4" aria-label="All ${S.runs.length} test runs side by side, then their scores"></video></div></div>`;
 }
 
 // ------------------------------------------------------------------ Setup
@@ -63,8 +63,8 @@ function pageSetup() {
       <div class="level"><span>Thinking tokens*</span><b>${THINKING[p].toLocaleString('en-US')}</b></div><div class="meter"><i style="width:${100 * THINKING[p] / most}%"></i></div></div>`; }).join('');
   const spec = `<div class="card spec">${SETTINGS.map(([k, v, href]) => `<div><small>${k}</small><b>${href ? `<a href="${href}" target="_blank" rel="noopener">${v} ↗</a>` : v}</b></div>`).join('')}</div>`;
   return section('how', 'How it works', flow) +
-    section('planners', 'Planners', `<div class="sets">${cards}</div>
-      <p class="note">* Average per task on the same public tests (<a href="https://artificialanalysis.ai" target="_blank" rel="noopener">Artificial Analysis ↗</a>). “Medium” means different amounts of thinking for Claude and GPT, so I matched Astra to Opus and Luna to Haiku by tokens.</p>`) +
+    section('planners', 'Planners', `<div class="sets" style="--n:${PLANNERS.length}">${cards}</div>
+      <p class="note">* Average per task on the same public tests (<a href="https://artificialanalysis.ai" target="_blank" rel="noopener">Artificial Analysis ↗</a>). “Medium” means different amounts of thinking for Claude and GPT, so I matched Astra to Opus 5.5 and Luna to Haiku by tokens.</p>`) +
     section('settings', 'Settings', spec);
 }
 // Connector lines between the flow chart's boxes, drawn from where the boxes really are.
@@ -89,9 +89,9 @@ function tile(id, title) {
 }
 function pageRuns() {
   const row = (suffix) => PLANNERS.map((p) => tile(p + suffix, short(run(p)))).join('');
-  const all = `<a class="card tile" href="#/all"><div class="thumb wall"><img src="media/overview.jpg" alt="" width="1280" height="720" loading="lazy"><span class="playmark" aria-hidden="true"></span><span class="hint" aria-hidden="true">Watch all 11 at once →</span></div>
-    <div class="meta"><b>All 11 runs</b></div></a>`;
-  return `<div class="runs"><h2 class="solo">No planner</h2><h2>Planner alone</h2>
+  const all = `<a class="card tile" href="#/all"><div class="thumb wall"><img src="media/overview.jpg" alt="" width="1280" height="720" loading="lazy"><span class="playmark" aria-hidden="true"></span><span class="hint" aria-hidden="true">Watch all ${S.runs.length} at once →</span></div>
+    <div class="meta"><b>All ${S.runs.length} runs</b></div></a>`;
+  return `<div class="runs" style="--n:${PLANNERS.length + 1}"><h2 class="solo">No planner</h2><h2>Planner alone</h2>
       <div class="solo">${tile('robot', 'Robot model')}</div>${row('')}
       <h2 class="solo low">Side by side</h2><h2 class="low">Planner + robot model</h2>
       <div class="solo last">${all}</div>${row('-robot')}</div>
@@ -127,9 +127,9 @@ function pageResults() {
   const key = (c, l) => `<span><i class="${c}"></i>${l}</span>`;
   const both = key('c-blue', 'Planner alone') + key('c-light', 'Planner + robot model') + key('c-ink', 'Robot model alone');
   return `<div class="tests">
-    ${card('Score out of 100', 'Each filled square is a tool in its own slot. Only Astra got any, with three in both runs.', board)}
-    ${card(`Movement steps used out of ${S.step_limit}`, 'Astra needed about half the steps. Opus and Luna used almost all of them.', pair('steps', S.step_limit) + solo('steps', S.step_limit), both)}
-    ${card('Steps made by the robot model', 'Only in the planner + robot model runs. Astra never used it.', share, key('c-light', 'Robot model') + key('c-blue', 'Planner'))}
+    ${card('Score out of 100', 'Each filled square is a tool in its own slot. Only Astra and Opus 5.6 got any.', board)}
+    ${card(`Movement steps used out of ${S.step_limit}`, 'Astra needed about half the steps. Opus 5.6 used fewer steps alone than with the robot model available.', pair('steps', S.step_limit) + solo('steps', S.step_limit), both)}
+    ${card('Steps made by the robot model', 'Only in the planner + robot model runs. Astra and Opus 5.6 never used it.', share, key('c-light', 'Robot model') + key('c-blue', 'Planner'))}
     ${card('When the planner said it was finished', `It happened in ${claims.length} of the ${planned().length} runs with a planner. RoboDojo disagreed each time.`,
       `<div class="crow th"><span>Run</span><span>Planner said</span><span>RoboDojo counted</span><span></span></div>${claimRows}`)}
     </div>
@@ -167,7 +167,7 @@ function pageRun(id, d) {
   const arrow = (to, l, right) => (to ? `<a class="btn" href="#/run/${to}" aria-label="${l}: ${name(run(to))}">${right ? `${l} →` : `← ${l}`}</a>` : `<span class="btn off">${right ? `${l} →` : `← ${l}`}</span>`);
   const picker = ORDER.map((k) => `<a href="#/run/${k}" class="${k === id ? 'on' : ''}" title="${name(run(k))}: ${run(k).score}" aria-label="${name(run(k))}"${k === id ? ' aria-current="page"' : ''}></a>`).join('');
   const top = `<div class="ep-top"><div class="head"><a class="back" href="#/runs">← All test runs</a><h1>${name(r)}</h1><span class="sub">${WHAT_HAPPENED[id]}.</span></div>
-    <div class="ep-nav"><div class="picker"><span class="small">All 11 runs</span><div class="cells">${picker}</div></div>${arrow(prev, 'Previous')}${arrow(next, 'Next', true)}</div></div>`;
+    <div class="ep-nav"><div class="picker"><span class="small">All ${S.runs.length} runs</span><div class="cells">${picker}</div></div>${arrow(prev, 'Previous')}${arrow(next, 'Next', true)}</div></div>`;
   const total = d ? d.times[d.times.length - 1] : 36;
   const metric = (label, value, avg, max, unit = '') => { const top_ = max || Math.max(value, avg) * 1.25 || 1;
     return `<div class="met"><div class="met-top"><span>${label}</span><b>${value}${unit}</b></div><div class="met-bar"><i style="width:${100 * value / top_}%"></i>${avg === null ? '' : `<u style="left:${100 * avg / top_}%"></u>`}</div>${avg === null ? '' : `<small>Planner average ${avg < 10 && unit ? avg.toFixed(1) : Math.round(avg)}${unit}</small>`}</div>`; };

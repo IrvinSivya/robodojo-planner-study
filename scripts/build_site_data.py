@@ -1,6 +1,6 @@
 """Build the results site's data and videos from the pilot's run folders.
 
-For each of the 11 pilot runs this writes, under site/:
+For each of the 13 pilot runs this writes, under site/:
   data/site.json        one row per run (score, steps, minutes, ...)
   data/runs/<id>.json   per step: hand heights and gripper openings; who moved the robot; what the
                         planner said
@@ -8,7 +8,7 @@ For each of the 11 pilot runs this writes, under site/:
   media/runs/<id>.jpg   the last head-camera frame
   media/start.jpg       the first video frame, which is the same scene in every run
   media/start-wide.jpg  the same moment from the head camera, cropped to 16:9
-  media/overview.mp4    all 11 head cameras side by side, each run sped up to the same length
+  media/overview.mp4    all 13 head cameras side by side, each run sped up to the same length
 
 Everything is read from the saved run files; only the names in RUNS are typed in. The videos and
 pictures are not in git.
@@ -42,6 +42,8 @@ RUNS = {
     "astra-robot": ("C-P2", "pilot-gpt2-2026-12-20", "GPT-6.3 Astra", "max"),
     "luna": ("B-P5", "pilot-gpt2-2026-12-20", "GPT-6 Luna", "extra high"),
     "luna-robot": ("C-P5", "pilot-gpt2-2026-12-20", "GPT-6 Luna", "extra high"),
+    "opus56": ("B-P6", "pilot-opus56-2026-12-21", "Claude Opus 5.6", "medium"),
+    "opus56-robot": ("C-P6", "pilot-opus56-2026-12-21", "Claude Opus 5.6", "medium"),
     "opus": ("B-P3", "pilot-2026-12-19", "Claude Opus 5.5", "medium"),
     "opus-robot": ("C-P3", "pilot-2026-12-19", "Claude Opus 5.5", "medium"),
     "sonnet": ("B-P1", "pilot-2026-12-19", "Claude Sonnet 5.5", "medium"),
@@ -70,6 +72,8 @@ def snapshots(run):
             continue
         snap = json.loads(path.read_text())
         if snap.get("artifact_type") != "environment_snapshot":
+            continue
+        if "head" not in snap["cameras"]:  # an extra wrist-only look at the same step
             continue
         step = snap["state_version"]
         if step not in out or snap["captured_at"] > out[step]["captured_at"]:
@@ -128,7 +132,17 @@ def step_times(run, snaps, video):
 
 
 def clean(text):
-    """A planner message as plain text."""
+    """A planner message as plain text; a table becomes "first cell: other cells" per row."""
+    edge = r"[ \t]*"
+    text = re.sub(
+        rf"^{edge}\|.*\|{edge}\n{edge}\|[-:| ]+\|{edge}$", "", text, flags=re.M
+    )  # its header
+    text = re.sub(
+        rf"^{edge}\|(.+)\|{edge}$",
+        lambda row: ": ".join(cell.strip() for cell in row[1].split("|")),
+        text,
+        flags=re.M,
+    )
     text = re.sub(r"[*`#]+", "", text)
     return re.sub(r"\s+", " ", text).strip()
 
@@ -263,10 +277,14 @@ def still(video, out, *filters):
 
 
 def overview(heads, rows, out, seconds=36, hold=5):
-    """A 4 x 3 grid of all runs at 1280 x 720: names during the runs, then the scores."""
+    """All runs in rows of 5 at 1280 x 720: names during the runs, then the scores.
+
+    The text fills the end of the last row, so this fits 11 to 14 runs.
+    """
+    columns, wide, high = 5, 256, 240
     names, scores = (Image.new("RGBA", (1280, 720)) for _ in range(2))
     for i, row in enumerate(rows):
-        x, y = i % 4 * 320, i // 4 * 240
+        x, y = i % columns * wide, i // columns * high
         who = "Robot model alone" if row["arm"] == "A" else row["planner"].split(" ", 1)[1]
         label = who + (" + robot model" if row["arm"] == "C" else "")
         for layer in (names, scores):
@@ -276,16 +294,21 @@ def overview(heads, rows, out, seconds=36, hold=5):
             draw.text((x + 8, y + 5), label, font=font(15), fill="white")
         draw = ImageDraw.Draw(scores)
         fill = (36, 87, 197, 235) if row["score"] else (16, 24, 40, 215)
-        draw.rectangle((x + 254, y + 196, x + 320, y + 240), fill=fill)
-        draw.text((x + 287, y + 218), str(row["score"]), font=font(28), fill="white", anchor="mm")
+        right, bottom = x + wide, y + high
+        draw.rectangle((right - 66, bottom - 44, right, bottom), fill=fill)
+        middle = (right - 33, bottom - 22)
+        draw.text(middle, str(row["score"]), font=font(28), fill="white", anchor="mm")
+    left, top = len(rows) % columns * wide, len(rows) // columns * high
     for layer, text in (
         (names, "Each run is sped up\nto the same length."),
         (scores, "Scores out of 100"),
     ):
         draw = ImageDraw.Draw(layer)
-        draw.rectangle((960, 480, 1280, 720), fill=(16, 24, 40, 255))
-        draw.multiline_text((984, 540), "11 runs, one task", font=font(26), fill="white")
-        draw.multiline_text((984, 584), text, font=font(17), fill=(199, 213, 242), spacing=6)
+        draw.rectangle((left, top, 1280, 720), fill=(16, 24, 40, 255))
+        title = f"{len(rows)} runs, one task"
+        draw.multiline_text((left + 24, top + 60), title, font=font(26), fill="white")
+        place = (left + 24, top + 104)
+        draw.multiline_text(place, text, font=font(17), fill=(199, 213, 242), spacing=6)
     inputs, chains = [], []
     for i, head in enumerate(heads):
         length = float(
@@ -293,14 +316,17 @@ def overview(heads, rows, out, seconds=36, hold=5):
         )
         inputs += ["-i", head]
         chains.append(
-            f"[{i}:v]setpts=PTS*{seconds / length:.6f},fps=25,scale=320:240,"
+            f"[{i}:v]setpts=PTS*{seconds / length:.6f},fps=25,scale=320:240,crop={wide}:{high},"
             f"tpad=stop_mode=clone:stop_duration={hold + 1}[c{i}]"
         )
-    chains.append(f"color=c=0x101828:s=320x240:r=25:d={seconds + hold + 1}[c11]")
-    grid = "|".join(f"{i % 4 * 320}_{i // 4 * 240}" for i in range(12))
-    chains.append("".join(f"[c{i}]" for i in range(12)) + f"xstack=inputs=12:layout={grid}[g]")
-    chains.append(f"[g][11:v]overlay=enable='lt(t,{seconds})'[n]")
-    chains.append(f"[n][12:v]overlay=enable='gte(t,{seconds})',format=yuv420p[v]")
+    n = len(heads)
+    grid = "|".join(f"{i % columns * wide}_{i // columns * high}" for i in range(n))
+    chains.append(
+        "".join(f"[c{i}]" for i in range(n))
+        + f"xstack=inputs={n}:layout={grid}:fill=0x101828,pad=1280:720[g]"
+    )
+    chains.append(f"[g][{n}:v]overlay=enable='lt(t,{seconds})'[n]")
+    chains.append(f"[n][{n + 1}:v]overlay=enable='gte(t,{seconds})',format=yuv420p[v]")
     layers = []
     for name, layer in (("names", names), ("scores", scores)):
         layers.append(out.with_name(f"{name}.png"))

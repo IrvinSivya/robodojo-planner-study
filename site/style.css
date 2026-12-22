@@ -76,7 +76,7 @@ main { max-width: var(--maxw); margin: 0 auto; padding: 28px var(--gutter) 48px;
 .icons { width: 58px; padding-left: 18px; display: flex; flex-direction: column; align-items: center; gap: 6px; }
 .icon { width: 34px; height: 34px; fill: none; stroke: var(--ink); stroke-width: 1.8; } .icon .fill { fill: var(--ink); stroke: none; }
 .fc-node.run { grid-column: 3; grid-row: 1 / 4; } .fc-node.points { grid-column: 4; grid-row: 1 / 4; }
-.sets { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 14px; }
+.sets { display: grid; grid-template-columns: repeat(var(--n), minmax(0, 1fr)); gap: 14px; }
 .set { padding: 18px 20px 20px; display: flex; flex-direction: column; } .set > small { font-size: 12px; color: var(--faint); } .set h3 { margin-bottom: 12px; font-size: 20px; }
 .level { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 8px; font-size: 13px; color: var(--muted); padding: 8px 0; border-top: 1px solid var(--line2); }
 .level b { color: var(--ink); font-weight: 600; font-variant-numeric: tabular-nums; }
@@ -85,8 +85,8 @@ main { max-width: var(--maxw); margin: 0 auto; padding: 28px var(--gutter) 48px;
 .spec div { background: #FFF; padding: 16px 20px; display: flex; flex-direction: column; gap: 3px; }
 .spec small { font-size: 12px; color: var(--faint); } .spec b { font-weight: 600; overflow-wrap: anywhere; } .spec a { text-decoration: none; } .spec a:hover { text-decoration: underline; }
 
-/* Test runs: one grid, so all twelve pictures are the same size */
-.runs { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 12px; }
+/* Test runs: one grid, so all the pictures are the same size */
+.runs { display: grid; grid-template-columns: repeat(var(--n), minmax(0, 1fr)); gap: 12px; }
 .runs h2 { font-size: 17px; display: flex; align-items: center; gap: 8px; grid-column: 2 / -1; } .runs h2.low { margin-top: 10px; }
 .runs .solo { grid-column: 1; }
 .tile { text-decoration: none; color: var(--ink); display: flex; flex-direction: column; transition: transform .15s, box-shadow .15s; }
@@ -181,11 +181,12 @@ main { max-width: var(--maxw); margin: 0 auto; padding: 28px var(--gutter) 48px;
 .x-ticks { position: relative; height: 18px; margin-top: 3px; } .x-ticks span { position: absolute; transform: translateX(-50%); font-size: 11px; color: var(--faint); } .x-ticks span:first-child { transform: none; }
 
 @media (max-width: 1100px) {
+  .runs { grid-template-columns: repeat(3, minmax(0, 1fr)); } .runs h2, .runs h2.solo { grid-column: 1 / -1; } .runs div.solo { grid-column: auto; } .runs .solo { order: -1; } .runs h2.solo.low { display: none; }
+  .runs h2:not(.solo) { margin-top: 12px; } .sets { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .ep { grid-template-columns: minmax(0, 1fr) minmax(250px, 34%); } .player { grid-column: 1 / -1; order: -1; --vw: 100%; } .log-list { min-height: 300px; }
 }
 @media (max-width: 900px) {
-  .runs { grid-template-columns: repeat(2, minmax(0, 1fr)); } .runs h2, .runs h2.solo { grid-column: 1 / -1; } .runs div.solo { grid-column: auto; } .runs .solo { order: -1; } .runs h2.solo.low { display: none; }
-  .runs h2:not(.solo) { margin-top: 12px; } .next { grid-template-columns: 1fr; gap: 12px; } .next .card::before { display: none; }
+  .runs { grid-template-columns: repeat(2, minmax(0, 1fr)); } .next { grid-template-columns: 1fr; gap: 12px; } .next .card::before { display: none; }
   .sets { grid-template-columns: repeat(2, minmax(0, 1fr)); } .tests, .charts { grid-template-columns: minmax(0, 1fr); }
   .fc { grid-template-columns: 1fr; grid-template-rows: none; gap: 10px; } .fc-node { grid-column: 1 !important; grid-row: auto !important; } .fc-lines { display: none; } .scene { aspect-ratio: 2 / 1; }
   .four .gt { grid-template-columns: 1fr; row-gap: 10px; } .gt.th { display: none; } .gt:nth-child(2) { border-top: 0; }
@@ -195,7 +196,7 @@ main { max-width: var(--maxw); margin: 0 auto; padding: 28px var(--gutter) 48px;
 @media (max-width: 640px) {
   main { padding-top: 20px; } h1 { font-size: 27px; } .nav-in { gap: 0; padding: 0 6px; } .nav a { padding-inline: 7px; font-size: 13px; }
   .spec { grid-template-columns: 1fr 1fr; } .gt, .m summary { padding-inline: 16px; } .m-body { padding-inline: 16px; } .test { padding: 16px; }
-  .ep { grid-template-columns: minmax(0, 1fr); } .ep-nav { flex-wrap: wrap; } .picker { width: 100%; } .cells a { width: 24px; height: 24px; } .pair { grid-template-columns: 62px minmax(0, 1fr); } .board { grid-template-columns: 62px 1fr 1fr; gap: 4px 8px; } .cell { gap: 7px; } .cell .slots i { width: 16px; height: 16px; } .cell .slots { gap: 3px; } .pair .bar-row { gap: 8px; } .pair .bar-row .name { width: 84px; }
+  .ep { grid-template-columns: minmax(0, 1fr); } .ep-nav { flex-wrap: wrap; } .picker { width: 100%; } .cells a { flex: 1; max-width: 24px; height: 24px; } .pair { grid-template-columns: 62px minmax(0, 1fr); } .board { grid-template-columns: 62px 1fr 1fr; gap: 4px 8px; } .cell { gap: 7px; } .cell .slots i { width: 16px; height: 16px; } .cell .slots { gap: 3px; } .pair .bar-row { gap: 8px; } .pair .bar-row .name { width: 84px; }
 }
 @media (max-width: 430px) { .sets { grid-template-columns: 1fr; } }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; scroll-behavior: auto !important; } }

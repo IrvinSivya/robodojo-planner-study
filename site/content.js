@@ -8,8 +8,8 @@ const REPO = 'https://github.com/IrvinSivya/robodojo-planner-study';
 // The demo video, a walkthrough of this site. Paste its Loom share link here.
 const WALKTHROUGH = '';
 
-// Average thinking tokens per task on public tests, at the level each planner ran at (docs/decisions.md D70).
-const THINKING = { astra: 26500, luna: 35400, opus: 24600, sonnet: 18400, haiku: 43000 };
+// Average thinking tokens per task on public tests, at the level each planner ran at (docs/decisions.md D70, D74).
+const THINKING = { astra: 26500, luna: 35400, opus56: 11700, opus: 24600, sonnet: 18400, haiku: 43000 };
 
 // One line per run: what the last picture and the planner's final message show.
 const WHAT_HAPPENED = {
@@ -18,6 +18,8 @@ const WHAT_HAPPENED = {
   'astra-robot': 'Three of the four tools counted. Astra never used the robot model',
   'luna': 'Only the tape measure made it into the box',
   'luna-robot': 'All four tools are in the box, but none in its own slot. Luna said it was done',
+  'opus56': 'Three of the four tools counted. Opus 5.6 said all four were in place',
+  'opus56-robot': 'Two of the four tools counted. Opus 5.6 never used the robot model and ran out of steps',
   'opus': 'All four tools ended up in the box, but none in its own slot',
   'opus-robot': 'Three tools are in the box. The wrench hangs over the edge',
   'sonnet': 'The tape measure and pliers are in the box. The hammer and wrench are not',
@@ -46,11 +48,11 @@ const LIMITATIONS = [
     'Move to RoboDojo’s 8 long-horizon tasks, which take many steps to finish.'],
   ['The robot model’s effect is still unclear',
     'Whether a planner and a robot model work better together is the main question.',
-    'Astra never used the robot model. The other four planners did, and scored 0 with it and without it.',
+    'Astra and Opus 5.6 never used the robot model. The other four planners did, and scored 0 with it and without it.',
     'Test tasks the robot model can already solve some of the time.'],
   ['Thinking levels are only roughly matched',
     'Part of a score gap could come from how long a model thinks, not how good it is.',
-    'On the same public tests, Astra at max uses about 26,500 thinking tokens per task and Opus at medium about 24,600. Each company counts tokens its own way.',
+    'On the same public tests, Astra at max uses about 26,500 thinking tokens per task, Opus 5.5 at medium about 24,600 and Opus 5.6 at medium about 11,700. Each company counts tokens its own way.',
     'Run the same planner at several levels and compare.'],
 ];
 
@@ -62,8 +64,8 @@ const MISTAKES = [
     'The saved files showed a normal stop and a score of 50 for Astra with the robot model. The full rerun scored 75.',
     'The code now looks in the planner’s own logs for a usage limit and starts that run again from the beginning.'],
   ['The same thinking level means very different amounts of thinking',
-    'On the same public tests at medium, Opus uses about 24,600 thinking tokens per task and Astra uses about 1,300. Matching the levels by name would have been unfair to Astra.',
-    'I matched the models by thinking tokens instead. That puts Astra at max next to Opus at medium.'],
+    'On the same public tests at medium, Opus 5.5 uses about 24,600 thinking tokens per task and Astra uses about 1,300. Matching the levels by name would have been unfair to Astra.',
+    'I matched the models by thinking tokens instead. That puts Astra at max next to Opus 5.5 at medium.'],
 ];
 
 const NEXT = [

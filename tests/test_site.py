@@ -18,14 +18,15 @@ def test_every_run_has_one_sentence():
 
 
 def test_results_repeated_in_the_words():
-    assert len(RUNS) == 11 and len(PLANNED) == 10
-    assert RUNS["astra"]["score"] == RUNS["astra-robot"]["score"] == 75
-    assert all(r["score"] == 0 for k, r in RUNS.items() if not k.startswith("astra"))
+    assert len(RUNS) == 13 and len(PLANNED) == 12
+    scored = {k: r["score"] for k, r in RUNS.items() if r["score"]}
+    assert scored == {"astra": 75, "astra-robot": 75, "opus56": 75, "opus56-robot": 50}
     assert not any(r["success"] for r in RUNS.values())
     assert sorted(r["id"] for r in PLANNED if r["claimed"]) == [
         "astra",
         "astra-robot",
         "luna-robot",
+        "opus56",
     ]
     used = {r["id"] for r in PLANNED if r["robot_calls"]}
     assert used == {"luna-robot", "opus-robot", "sonnet-robot", "haiku-robot"}

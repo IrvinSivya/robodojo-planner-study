@@ -1329,7 +1329,7 @@ Every entry above has a recorded reason (2026-12-10). Still to decide or measure
 
 ### D73. A results site for the pilot (2026-12-21, asked for by Irvin)
 - **Decision:** a static site in `site/` (plain HTML, CSS and JavaScript, no build step) shows all
-  11 pilot runs: the video, the score and steps, hand heights and gripper openings over time, and
+  13 pilot runs (11, plus the two in D74): the video, the score and steps, hand heights and gripper openings over time, and
   what the planner said and did. `scripts/build_site_data.py` makes its data from the saved run
   files, so no result is typed in by hand.
 - **What it may claim:** each condition ran once on one task and one layout, with thinking levels
@@ -1342,7 +1342,7 @@ Every entry above has a recorded reason (2026-12-10). Still to decide or measure
   head-camera picture is matched to the closest video frame, in order. Arm A's run has no saved
   robot states, so its page has no charts.
 - **Demo page:** holds Irvin's recorded walkthrough of the site (`WALKTHROUGH` in `site/content.js`).
-  Until it is recorded, the page says it is coming. The video of all 11 runs is under Test runs.
+  Until it is recorded, the page says it is coming. The video of all 13 runs is under Test runs.
 - **Not in git:** the videos and pictures (`site/media/`, about 70 MB).
 - **Implemented:** `site/`, `scripts/build_site_data.py`, `tests/test_site.py`, `README.md`.
 
@@ -1358,4 +1358,12 @@ Every entry above has a recorded reason (2026-12-10). Still to decide or measure
   does not show whether Opus 5.6 is better than Opus 5.5.
 - **Checked first:** the model answers on the Claude plan login through the harness
   (`scripts/check_claude_plan_login.py --live`, 2026-12-21).
-- **Implemented:** `configs/pilot_opus_5_6.yaml`, `tests/test_run_study.py`.
+- **Results (run folder `pilot-opus56-2026-12-21`):** both episodes are valid and ran at `medium`.
+  B-P6: score 75, 625 steps, 27 agent minutes; it said all four tools were in place and RoboDojo
+  counted three. C-P6: score 50, all 900 steps, 102 agent minutes, no claim that it was done. The
+  robot model was loaded, connected and offered in C-P6, but the planner made no request to it and
+  gave no reason. So C-P6 says nothing about the robot model's effect.
+- **Same level, not the same amount of thinking:** on the public tests used in D70, Opus 5.6 at
+  medium uses about 11,700 thinking tokens per task and Opus 5.5 at medium about 24,600
+  (Artificial Analysis, read 2026-12-21). The site shows both numbers.
+- **Implemented:** `configs/pilot_opus_5_6.yaml`, `tests/test_run_study.py`; shown on the site (D73).
