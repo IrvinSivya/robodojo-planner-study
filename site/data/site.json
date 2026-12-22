@@ -24,7 +24,8 @@
    "grasps": 5,
    "robot_calls": 0,
    "robot_steps": 0,
-   "hand_path_m": 5.09
+   "hand_path_m": 5.09,
+   "arms_back": true
   },
   {
    "id": "astra-robot",
@@ -40,7 +41,8 @@
    "grasps": 4,
    "robot_calls": 0,
    "robot_steps": 0,
-   "hand_path_m": 4.64
+   "hand_path_m": 4.64,
+   "arms_back": true
   },
   {
    "id": "luna",
@@ -56,7 +58,8 @@
    "grasps": 8,
    "robot_calls": 0,
    "robot_steps": 0,
-   "hand_path_m": 5.67
+   "hand_path_m": 5.67,
+   "arms_back": true
   },
   {
    "id": "luna-robot",
@@ -72,7 +75,8 @@
    "grasps": 0,
    "robot_calls": 18,
    "robot_steps": 811,
-   "hand_path_m": 6.92
+   "hand_path_m": 6.92,
+   "arms_back": true
   },
   {
    "id": "opus56",
@@ -88,7 +92,8 @@
    "grasps": 5,
    "robot_calls": 0,
    "robot_steps": 0,
-   "hand_path_m": 6.52
+   "hand_path_m": 6.52,
+   "arms_back": true
   },
   {
    "id": "opus56-robot",
@@ -104,7 +109,8 @@
    "grasps": 11,
    "robot_calls": 0,
    "robot_steps": 0,
-   "hand_path_m": 9.43
+   "hand_path_m": 9.43,
+   "arms_back": true
   },
   {
    "id": "opus",
@@ -120,7 +126,8 @@
    "grasps": 10,
    "robot_calls": 0,
    "robot_steps": 0,
-   "hand_path_m": 8.19
+   "hand_path_m": 8.19,
+   "arms_back": false
   },
   {
    "id": "opus-robot",
@@ -136,7 +143,8 @@
    "grasps": 0,
    "robot_calls": 10,
    "robot_steps": 662,
-   "hand_path_m": 9.26
+   "hand_path_m": 9.26,
+   "arms_back": true
   },
   {
    "id": "sonnet",
@@ -152,7 +160,8 @@
    "grasps": 13,
    "robot_calls": 0,
    "robot_steps": 0,
-   "hand_path_m": 6.56
+   "hand_path_m": 6.56,
+   "arms_back": true
   },
   {
    "id": "sonnet-robot",
@@ -168,7 +177,8 @@
    "grasps": 0,
    "robot_calls": 6,
    "robot_steps": 640,
-   "hand_path_m": 6.06
+   "hand_path_m": 6.06,
+   "arms_back": true
   },
   {
    "id": "haiku",
@@ -184,7 +194,8 @@
    "grasps": 7,
    "robot_calls": 0,
    "robot_steps": 0,
-   "hand_path_m": 8.99
+   "hand_path_m": 8.99,
+   "arms_back": true
   },
   {
    "id": "haiku-robot",
@@ -200,7 +211,8 @@
    "grasps": 14,
    "robot_calls": 6,
    "robot_steps": 98,
-   "hand_path_m": 3.97
+   "hand_path_m": 3.97,
+   "arms_back": false
   }
  ]
 }

@@ -11,21 +11,21 @@ const WALKTHROUGH = '';
 // Average thinking tokens per task on public tests, at the level each planner ran at (docs/decisions.md D70, D74).
 const THINKING = { astra: 26500, luna: 35400, opus56: 11700, opus: 24600, sonnet: 18400, haiku: 43000 };
 
-// One line per run: what the last picture and the planner's final message show.
-const WHAT_HAPPENED = {
-  'robot': 'All four tools ended up in the box, piled on top of each other',
-  'astra': 'At least three of the four tools counted. GPT-6.3 Astra said all four were in place',
-  'astra-robot': 'At least three of the four tools counted. GPT-6.3 Astra never used the robot model',
-  'luna': 'Only the tape measure made it into the box',
-  'luna-robot': 'All four tools are in the box, but none in its own slot. GPT-6 Luna said it was done',
-  'opus56': 'At least three of the four tools counted. Opus 5.6 said all four were in place',
-  'opus56-robot': 'Two of the four tools counted. Opus 5.6 never used the robot model and ran out of steps',
-  'opus': 'All four tools ended up in the box, but none in its own slot',
-  'opus-robot': 'Three tools are in the box. The wrench hangs over the edge',
-  'sonnet': 'The tape measure and pliers are in the box. The hammer and wrench are not',
-  'sonnet-robot': 'All four tools are in the box, but some lie on top of others',
-  'haiku': 'Three tools are in the box. The hammer stayed on the table',
-  'haiku-robot': 'Only the tape measure made it into the box',
+// Why RoboDojo didn't pass each run, from its rules, the saved arm positions and the last picture (docs/decisions.md D77).
+const WHY = {
+  'robot': 'The tools are piled on top of each other, not in their own slots',
+  'astra': 'At least one tool wasn’t placed exactly enough. The planner said all four were in',
+  'astra-robot': 'At least one tool wasn’t placed exactly enough. The planner said all four were in',
+  'luna': 'The tape measure is in the wrong place, and the other three tools are still on the table',
+  'luna-robot': 'All four tools are in the box, but none sits properly in its own slot. The planner said they all did',
+  'opus56': 'At least one tool wasn’t placed exactly enough. The planner said all four were in',
+  'opus56-robot': 'Only two tools counted. The tape measure was still tilted when the run reached the step limit',
+  'opus': 'All four tools are in the box, but none sits properly in its own slot. The left arm wasn’t back at the start',
+  'opus-robot': 'The wrench hangs over the edge, and none of the other three sits properly in its own slot',
+  'sonnet': 'The hammer and wrench aren’t in the box, and the other two don’t sit properly in their own slots',
+  'sonnet-robot': 'The wrench and tape measure lie on top of other tools, and none sits properly in its own slot',
+  'haiku': 'The hammer is still on the table, and none of the other three sits properly in its own slot',
+  'haiku-robot': 'Only the tape measure is in the box, in the wrong place. Neither arm was back at the start',
 };
 
 const SETTINGS = [

@@ -36,6 +36,9 @@ FPS = 25
 STEP_LIMIT = 900
 TABLE_Z = 0.765  # height of the arms' base on the table in the simulator's world frame, in metres
 
+# From the arm's last link to the point between the fingers, in metres (x5_grasp_site.urdf).
+GRASP_X = 0.149335
+
 # id: (condition in episodes.jsonl, run folder, planner, thinking level)
 RUNS = {
     "robot": ("A", "pilot-2026-12-19", None, None),
@@ -202,6 +205,25 @@ def series(snaps):
         ]
     path = sum(float(np.linalg.norm(np.diff(pos[a], axis=0), axis=1).sum()) for a in arms)
     return out, round(path, 2)
+
+
+def arms_back(snaps):
+    """Whether both arms ended within RoboDojo's limits of where they started.
+
+    all_robot_back_to_origin() at 1c17559 allows 15 cm on each axis and 20 degrees, measured at
+    the arm's last link. The saved position is the point between the fingers, GRASP_X further on.
+    """
+    for arm in ("left", "right"):
+        poses = [s["state"]["arms"][arm]["control_pose"] for s in (snaps[0], snaps[-1])]
+        points = []
+        for pose in poses:
+            w, x, y, z = pose["quaternion"]
+            forward = np.array([1 - 2 * (y * y + z * z), 2 * (x * y + z * w), 2 * (x * z - y * w)])
+            points.append(np.array(pose["position"]) - GRASP_X * forward)
+        turn = min(1.0, abs(float(np.dot(*(p["quaternion"] for p in poses)))))
+        if np.abs(points[1] - points[0]).max() > 0.15 or np.degrees(2 * np.arccos(turn)) > 20:
+            return False
+    return True
 
 
 def thinking_tokens(run, row, sessions):
@@ -448,6 +470,7 @@ def build(key, args):
             snaps = snapshots(run)
             assert len(snaps) == outcome["steps"] + 1, key
             values, out["hand_path_m"] = series(snaps)
+            out["arms_back"] = arms_back(snaps)
             detail = {
                 "times": step_times(run, snaps, found["head"]),
                 "segments": segments,

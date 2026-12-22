@@ -12,8 +12,8 @@ RUNS = {r["id"]: r for r in json.loads((SITE / "data" / "site.json").read_text()
 PLANNED = [r for r in RUNS.values() if r["planner"]]
 
 
-def test_every_run_has_one_sentence():
-    block = WORDS.split("const WHAT_HAPPENED = {")[1].split("};")[0]
+def test_every_run_has_a_reason():
+    block = WORDS.split("const WHY = {")[1].split("};")[0]
     assert sorted(re.findall(r"^  '([\w-]+)':", block, re.M)) == sorted(RUNS)
 
 
@@ -28,6 +28,7 @@ def test_results_repeated_in_the_words():
         "luna-robot",
         "opus56",
     ]
+    assert {r["id"] for r in PLANNED if not r["arms_back"]} == {"opus", "haiku-robot"}
     used = {r["id"] for r in PLANNED if r["robot_calls"]}
     assert used == {"luna-robot", "opus-robot", "sonnet-robot", "haiku-robot"}
 

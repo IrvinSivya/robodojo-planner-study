@@ -110,7 +110,7 @@ function wireRuns() {
 }
 
 // ------------------------------------------------------------------ Results
-// Every chart has the same seven columns, so a planner is always in the same place. Black is the planner alone, grey is with the robot model
+// Every chart has the same seven columns, so a planner is always in the same place. Black is the planner alone, teal is with the robot model
 // available, and an outline is the robot model alone.
 const column = (r, text, bar, title) => `<a class="vb" href="#/run/${r.id}" title="${name(r)}: ${title}"><b>${text}</b>${bar}</a>`;
 const bar = (cls, f, track) => `<span class="${track ? 'track' : ''}"><i class="${cls}" style="height:calc(var(--h) * ${f.toFixed(4)})"></i></span>`;
@@ -122,18 +122,19 @@ function pageResults() {
   const steps = (r, cls) => column(r, r.steps, bar(cls, r.steps / S.step_limit, true), `${r.steps} of ${S.step_limit} steps`);
   const tokens = (r, cls) => column(r, `${Math.round(r.thinking_tokens / 1000)}k`, bar(cls, r.thinking_tokens / most), `${r.thinking_tokens.toLocaleString('en-US')} thinking tokens`);
   const share = (r, cls) => column(r, `${Math.round(100 * r.robot_steps / r.steps)}%`, bar(cls, r.robot_steps / r.steps, true), `the robot model made ${r.robot_steps} of ${r.steps} steps`);
-  const pairs = (draw, last, cls = '') => `<div class="vbars ${cls}">${PLANNERS.map((p) => group(short(run(p)), draw(run(p), 'c-ink') + draw(run(`${p}-robot`), 'c-grey'))).join('')}${group('Robot model alone', last)}</div>`;
-  const two = '<div class="legend"><span><i class="c-ink"></i>Planner alone</span><span><i class="c-grey"></i>Planner + robot model</span></div>';
+  const pairs = (draw, last, cls = '') => `<div class="vbars ${cls}">${PLANNERS.map((p) => group(short(run(p)), draw(run(p), 'c-ink') + draw(run(`${p}-robot`), 'c-robot'))).join('')}${group('Robot model alone', last)}</div>`;
+  const two = '<div class="legend"><span><i class="c-ink"></i>Planner alone</span><span><i class="c-robot"></i>Planner + robot model</span></div>';
   const part = (title, take, body, legend = '') => `<section class="part test"><div class="test-top"><div><h2>${title}</h2><p>${take}</p></div>${legend}</div>${body}</section>`;
-  const claims = S.runs.filter((r) => r.claimed).sort((a, b) => ORDER.indexOf(a.id) - ORDER.indexOf(b.id));
-  const claimRows = claims.map((r) => `<a class="crow" href="#/run/${r.id}"><b>${name(r)}</b><span>4 of 4</span><span>${count(r)} of 4</span><span class="arrow">→</span></a>`).join('');
+  const whyRows = ORDER.map((id) => { const r = run(id);
+    return `<a class="crow" href="#/run/${id}"><b>${name(r)}</b><span>${count(r)} of 4</span><span>${r.planner ? (r.arms_back ? 'Yes' : 'No') : 'Not saved'}</span><span>${WHY[id]}.</span><span class="arrow">→</span></a>`; }).join('');
   return part('Tools placed', 'Only GPT-6.3 Astra and Opus 5.6 got any of the four tools counted.', pairs(tools, tools(alone, 'c-line'), 'low') +
       '<p class="note">3+ means at least three. RoboDojo’s result looks the same if all four counted but its final check failed. In most runs with 0, several tools were in the box but not in their own slots.</p>', two) +
     part('Movement steps', `Each run could use up to ${S.step_limit}. GPT-6.3 Astra needed about half.`, pairs(steps, steps(alone, 'c-line')), two) +
     part('Thinking tokens', 'Thinking more didn’t mean placing more tools. Claude and GPT count tokens differently, so comparing the two companies is rough.', pairs(tokens, '<em>None</em>'), two) +
-    part('Steps made by the robot model', 'GPT-6.3 Astra and Opus 5.6 could ask it for help, but never did.', `<div class="vbars">${PLANNERS.map((p) => group(short(run(p)), share(run(`${p}-robot`), 'c-grey'))).join('')}${group('Robot model alone', column(alone, '100%', bar('c-line', 1, true), 'it made every step'))}</div>`) +
-    part('When the planner said it was finished', `It happened in ${claims.length} of the ${planned().length} runs with a planner. RoboDojo didn’t pass any of them.`,
-      `<div class="claims"><div class="crow th"><span>Run</span><span>Planner said</span><span>RoboDojo counted</span><span></span></div>${claimRows}</div>`) +
+    part('Steps made by the robot model', 'GPT-6.3 Astra and Opus 5.6 could ask it for help, but never did.', `<div class="vbars">${PLANNERS.map((p) => group(short(run(p)), share(run(`${p}-robot`), 'c-robot'))).join('')}${group('Robot model alone', column(alone, '100%', bar('c-line', 1, true), 'it made every step'))}</div>`) +
+    part('Why no run passed', 'To pass, all four tools have to be in their own slots at the same time, with both arms back at the start.',
+      `<div class="why"><div class="crow th"><span>Run</span><span>Tools placed</span><span>Arms back</span><span>What went wrong</span><span></span></div>${whyRows}</div>
+      <p class="note">RoboDojo only saves a score and pass or fail, so I worked out the reasons from its rules, the saved arm positions and the last picture of each run. Each tool has to be within 5 cm of its slot, turned less than 10° from it, and below the rim of the box. Each arm has to be within 15 cm and 20° of its start. In the 3+ runs both arms were back, so at least one tool missed a limit. RoboDojo doesn’t save which one.</p>`) +
     go('#/reflection', 'What these results can’t show');
 }
 
@@ -166,15 +167,15 @@ async function load(id) {
 function pageRun(id, d) {
   const r = run(id), i = ORDER.indexOf(id), prev = ORDER[i - 1], next = ORDER[i + 1];
   const arrow = (to, l, right) => (to ? `<a class="btn" href="#/run/${to}" aria-label="${l}: ${name(run(to))}">${right ? `${l} →` : `← ${l}`}</a>` : `<span class="btn off">${right ? `${l} →` : `← ${l}`}</span>`);
-  const top = `<div class="ep-top"><div class="head"><a class="back" href="#/runs">← All test runs</a><h1>${name(r)}</h1><span class="sub">${WHAT_HAPPENED[id]}.</span></div>
+  const top = `<div class="ep-top"><div class="head"><a class="back" href="#/runs">← All test runs</a><h1>${name(r)}</h1><span class="sub">Why it didn’t pass: ${WHY[id][0].toLowerCase()}${WHY[id].slice(1)}.</span></div>
     <div class="ep-nav">${arrow(prev, 'Previous')}${arrow(next, 'Next', true)}</div></div>`;
   const total = d ? d.times[d.times.length - 1] : 36;
   const row = (label, value, avg = '') => `<tr><th scope="row">${label}</th><td>${value}</td>${d ? `<td>${avg}</td>` : ''}</tr>`;
   const stats = `<table class="stats"><thead><tr><th scope="col">This run</th><td></td>${d ? '<td>Planner average</td>' : ''}</tr></thead><tbody>
       ${row('Tools placed', `${count(r)} of 4`)}${row('Movement steps', r.steps, d ? Math.round(mean('steps')) : '')}
-      ${d ? row('Planner time', `${r.minutes} min`, `${Math.round(mean('minutes'))} min`) + row('Distance hands moved', `${r.hand_path_m.toFixed(1)} m`, `${mean('hand_path_m').toFixed(1)} m`) + (r.arm === 'C' ? row('Requests to robot model', r.robot_calls) : row('Grasps by the planner', r.grasps)) : ''}</tbody></table>`;
-  const seg = d ? d.segments.map((s) => { const a = d.times[s.from], b = d.times[s.to]; return `<i class="${s.who === 'robot' ? 'c-grey' : 'c-ink'}" style="left:${100 * a / total}%;width:${100 * (b - a) / total}%"></i>`; }).join('') : '<i class="c-grey" style="left:0;width:100%"></i>';
-  const who = d ? `<span><i class="c-ink"></i>Planner moving the arms</span>${r.arm === 'C' ? '<span><i class="c-grey"></i>Robot model moving the arms</span>' : ''}` : '<span><i class="c-grey"></i>Robot model moving the arms</span>';
+      ${d ? row('Both arms back', r.arms_back ? 'Yes' : 'No') + row('Planner time', `${r.minutes} min`, `${Math.round(mean('minutes'))} min`) + row('Distance hands moved', `${r.hand_path_m.toFixed(1)} m`, `${mean('hand_path_m').toFixed(1)} m`) + (r.arm === 'C' ? row('Requests to robot model', r.robot_calls) : row('Grasps by the planner', r.grasps)) : ''}</tbody></table>`;
+  const seg = d ? d.segments.map((s) => { const a = d.times[s.from], b = d.times[s.to]; return `<i class="${s.who === 'robot' ? 'c-robot' : 'c-ink'}" style="left:${100 * a / total}%;width:${100 * (b - a) / total}%"></i>`; }).join('') : '<i class="c-robot" style="left:0;width:100%"></i>';
+  const who = d ? `<span><i class="c-ink"></i>Planner moving the arms</span>${r.arm === 'C' ? '<span><i class="c-robot"></i>Robot model moving the arms</span>' : ''}` : '<span><i class="c-robot"></i>Robot model moving the arms</span>';
   const player = `<div class="player"><div class="screen"><video id="vid" playsinline preload="metadata" poster="media/start.jpg" src="media/runs/${id}.mp4" aria-label="Head camera and both wrist cameras"></video></div>
     <div class="tl"><button class="play" id="play" aria-label="Play">▶</button><div class="track"><div class="segs">${seg}</div><span class="ph" id="ph"></span><input id="seek" type="range" min="0" max="1000" value="0" aria-label="Position in the video"></div><span class="time num" id="time"></span></div>
     <div class="tl-foot"><div class="legend">${who}</div><div class="speeds" role="group" aria-label="Playback speed">${SPEEDS.map((s) => `<button class="btn${s === speed ? ' on' : ''}" data-speed="${s}">${s}x</button>`).join('')}</div></div></div>`;
