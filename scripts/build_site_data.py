@@ -277,7 +277,7 @@ def still(video, out, *filters):
 
 
 def overview(heads, rows, out, seconds=36, hold=5):
-    """All runs in rows of 5 at 1280 x 720: names during the runs, then the scores.
+    """All runs in rows of 5 at 1280 x 720: names during the runs, then the tools placed.
 
     The text fills the end of the last row, so this fits 11 to 14 runs.
     """
@@ -295,13 +295,14 @@ def overview(heads, rows, out, seconds=36, hold=5):
         draw = ImageDraw.Draw(scores)
         fill = (36, 87, 197, 235) if row["score"] else (16, 24, 40, 215)
         right, bottom = x + wide, y + high
-        draw.rectangle((right - 66, bottom - 44, right, bottom), fill=fill)
-        middle = (right - 33, bottom - 22)
-        draw.text(middle, str(row["score"]), font=font(28), fill="white", anchor="mm")
+        draw.rectangle((right - 74, bottom - 44, right, bottom), fill=fill)
+        middle = (right - 37, bottom - 22)
+        placed = "3+/4" if row["score"] == 75 else f"{row['score'] // 25}/4"  # 75: D75
+        draw.text(middle, placed, font=font(26), fill="white", anchor="mm")
     left, top = len(rows) % columns * wide, len(rows) // columns * high
     for layer, text in (
         (names, "Each run is sped up\nto the same length."),
-        (scores, "Scores out of 100"),
+        (scores, "Tools placed out of 4.\n3+ means at least three."),
     ):
         draw = ImageDraw.Draw(layer)
         draw.rectangle((left, top, 1280, 720), fill=(16, 24, 40, 255))

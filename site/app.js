@@ -20,7 +20,10 @@ const planned = () => S.runs.filter((r) => r.planner);
 const mean = (key) => planned().reduce((a, r) => a + r[key], 0) / planned().length;
 const go = (href, label) => `<a class="go" href="${href}">${label} →</a>`;
 const section = (id, title, body) => `<section class="part" id="${id}"><h2>${title}</h2>${body}</section>`;
-const slots = (n, cls) => `<span class="slots ${cls}" role="img" aria-label="${n} of 4 tools">${[0, 1, 2, 3].map((k) => `<i${k < n ? ' class="in"' : ''}></i>`).join('')}</span>`;
+// Tools RoboDojo counted (25 points each). 75 can also mean all four counted but its final check failed (D75), so it shows as 3+.
+const placed = (r) => r.score / 25;
+const count = (r) => (r.score === 75 ? '3+' : `${placed(r)}`);
+const slots = (n, cls, label = n) => `<span class="slots ${cls}" role="img" aria-label="${label} of 4 tools">${[0, 1, 2, 3].map((k) => `<i${k < n ? ' class="in"' : label === '3+' ? ' class="maybe"' : ''}></i>`).join('')}</span>`;
 const ICON = {
   arm: '<path d="M4 28h12M10 28l3-15 10-3v6M19 16h8M20 16v6M26 16v6"/><path class="fill" d="M10 10h6v6h-6zM20.5 7.5h5v5h-5z"/>',
   chat: '<path d="M4 5h24v17H15l-6 6v-6H4z"/><path class="fill" d="M9 12h3v3H9zM14.5 12h3v3h-3zM20 12h3v3h-3z"/>',
@@ -41,7 +44,7 @@ function pageHome() {
 function pageAll() {
   const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
   return `<div class="home"><div class="head"><a class="back" href="#/runs">← All test runs</a><h1>All ${S.runs.length} runs side by side</h1></div>
-    <div class="demo"><video controls muted playsinline loop ${still ? '' : 'autoplay'} preload="metadata" poster="media/overview.jpg" src="media/overview.mp4" aria-label="All ${S.runs.length} test runs side by side, then their scores"></video></div></div>`;
+    <div class="demo"><video controls muted playsinline loop ${still ? '' : 'autoplay'} preload="metadata" poster="media/overview.jpg" src="media/overview.mp4" aria-label="All ${S.runs.length} test runs side by side, then the tools placed in each"></video></div></div>`;
 }
 
 // ------------------------------------------------------------------ Setup
@@ -54,7 +57,7 @@ function pageSetup() {
       ${box('setup s2', 'fc-b', 'Planner alone', 'Claude or GPT looks at the pictures and moves the arms with simple tools: move, grasp and release.', `<div class="icons">${icon('chat')}</div>`)}
       ${box('setup s3', 'fc-c', 'Planner + robot model', 'The planner can also tell WALL-OSS what to do, like “pick up the pliers”.', `<div class="icons">${icon('chat')}${icon('arm')}</div>`)}
       ${box('run', 'fc-run', 'One run each', `The robot can take up to ${S.step_limit} movement steps. A planner decides by itself when to stop.`)}
-      ${box('points', 'fc-score', 'RoboDojo scores it', '25 points for each tool in its own slot, up to 75. All 100 needs four tools and both arms back at the start.')}
+      ${box('points', 'fc-score', 'RoboDojo counts the tools', 'A tool counts when it’s in its own slot, below the rim of the box. Full success needs all four at the right angle and both arms back at the start.')}
     </div>`;
   const most = Math.max(...Object.values(THINKING));
   const cards = PLANNERS.map((p) => { const r = run(p), [maker, ...rest] = r.planner.split(/[ -]/), model = r.planner.startsWith('GPT') ? r.planner : rest.join(' ');
@@ -85,7 +88,7 @@ function tile(id, title) {
   const r = run(id);
   return `<a class="card tile" href="#/run/${id}" data-clip="media/runs/${id}.mp4"><div class="thumb"><div class="zoom"><img src="media/runs/${id}.jpg" alt="Last picture of ${name(r)}" width="640" height="480" loading="lazy"></div>
       <span class="playmark" aria-hidden="true"></span><span class="hint" aria-hidden="true">Video, stats and charts →</span></div>
-    <div class="meta"><b>${title}</b><span class="score${r.score ? ' top' : ''}"><b>${r.score}</b>/100</span></div></a>`;
+    <div class="meta"><b>${title}</b><span class="score${r.score ? ' top' : ''}"><b>${count(r)}</b>/4</span></div></a>`;
 }
 function pageRuns() {
   const row = (suffix) => PLANNERS.map((p) => tile(p + suffix, short(run(p)))).join('');
@@ -95,7 +98,7 @@ function pageRuns() {
       <div class="solo">${tile('robot', 'Robot model')}</div>${row('')}
       <h2 class="solo low">Side by side</h2><h2 class="low">Planner + robot model</h2>
       <div class="solo last">${all}</div>${row('-robot')}</div>
-    <p class="note">Each picture is the end of a run.</p>`;
+    <p class="note">Each picture is the end of a run. The number is how many of the four tools RoboDojo counted as placed. 3+ means at least three.</p>`;
 }
 // Pointing at a picture plays its run, sped up.
 function wireRuns() {
@@ -116,24 +119,23 @@ function pageResults() {
   const solo = (key, max) => `<div class="pair"><b>No planner</b><div>${bar('Robot model', run('robot')[key], max, run('robot')[key], 'c-ink', '#/run/robot')}</div></div>`;
   const share = PLANNERS.map((p) => { const r = run(`${p}-robot`), f = r.robot_steps / r.steps, pc = Math.round(100 * f);
     return `<a class="bar-row wide" href="#/run/${p}-robot" title="${short(r)}: the robot model made ${r.robot_steps} of ${r.steps} steps"><span class="name">${short(r)}</span><span class="track split"><i class="c-light" style="width:${100 * f}%"></i><i class="c-blue" style="width:${100 * (1 - f)}%"></i></span><span class="rate">${pc}%</span></a>`; }).join('');
-  const inSlot = (r) => r.score / 25;
   const claims = S.runs.filter((r) => r.claimed).sort((a, b) => ORDER.indexOf(a.id) - ORDER.indexOf(b.id));
-  const cell = (r) => `<a class="cell" href="#/run/${r.id}" title="${name(r)}: ${r.score} out of 100">${slots(r.score / 25, 'c-blue')}<b class="${r.score ? 'top' : ''}">${r.score}</b></a>`;
+  const cell = (r) => `<a class="cell" href="#/run/${r.id}" title="${name(r)}: ${count(r)} of 4 tools">${slots(placed(r), 'c-blue', count(r))}<b class="${r.score ? 'top' : ''}">${count(r)}</b></a>`;
   const board = `<div class="board"><span></span><small>Alone</small><small>+ robot model</small>
     ${PLANNERS.map((p) => `<b>${short(run(p))}</b>${cell(run(p))}${cell(run(`${p}-robot`))}`).join('')}
     <b>No planner</b>${cell(run('robot'))}<small>Robot model alone</small></div>`;
-  const claimRows = claims.map((r) => `<a class="crow" href="#/run/${r.id}"><b>${name(r)}</b><span>${slots(4, 'c-ink')}</span><span>${slots(inSlot(r), 'c-blue')}</span><span class="arrow">→</span></a>`).join('');
+  const claimRows = claims.map((r) => `<a class="crow" href="#/run/${r.id}"><b>${name(r)}</b><span>${slots(4, 'c-ink')}</span><span>${slots(placed(r), 'c-blue', count(r))}</span><span class="arrow">→</span></a>`).join('');
   const card = (title, take, body, legend = '') => `<div class="card test"><div class="test-top"><h2>${title}</h2><p>${take}</p></div>${legend ? `<div class="legend">${legend}</div>` : '<div></div>'}<div class="test-body">${body}</div></div>`;
   const key = (c, l) => `<span><i class="${c}"></i>${l}</span>`;
   const both = key('c-blue', 'Planner alone') + key('c-light', 'Planner + robot model') + key('c-ink', 'Robot model alone');
   return `<div class="tests">
-    ${card('Score out of 100', 'Each filled square is a tool in its own slot. Only Astra and Opus 5.6 got any.', board)}
+    ${card('Tools placed out of 4', 'Each filled square is a tool RoboDojo counted in its own slot. Only Astra and Opus 5.6 got any.', board)}
     ${card(`Movement steps used out of ${S.step_limit}`, 'Astra needed about half the steps. Opus 5.6 used fewer steps alone than with the robot model available.', pair('steps', S.step_limit) + solo('steps', S.step_limit), both)}
     ${card('Steps made by the robot model', 'Only in the planner + robot model runs. Astra and Opus 5.6 never used it.', share, key('c-light', 'Robot model') + key('c-blue', 'Planner'))}
-    ${card('When the planner said it was finished', `It happened in ${claims.length} of the ${planned().length} runs with a planner. RoboDojo disagreed each time.`,
+    ${card('When the planner said it was finished', `It happened in ${claims.length} of the ${planned().length} runs with a planner. RoboDojo didn’t pass any of them.`,
       `<div class="crow th"><span>Run</span><span>Planner said</span><span>RoboDojo counted</span><span></span></div>${claimRows}`)}
     </div>
-    <div class="head-row"><p class="note">A score of 0 means no tool sat in its own slot. In most of those runs, several tools were still in the box.</p>${go('#/reflection', 'What these results can’t show')}</div>`;
+    <div class="head-row"><p class="note">3+ means at least three. RoboDojo’s result looks the same if all four counted but its final check failed. In most runs with 0, several tools were in the box but not in their own slots.</p>${go('#/reflection', 'What these results can’t show')}</div>`;
 }
 
 // ------------------------------------------------------------------ Reflection
@@ -165,16 +167,16 @@ async function load(id) {
 function pageRun(id, d) {
   const r = run(id), i = ORDER.indexOf(id), prev = ORDER[i - 1], next = ORDER[i + 1];
   const arrow = (to, l, right) => (to ? `<a class="btn" href="#/run/${to}" aria-label="${l}: ${name(run(to))}">${right ? `${l} →` : `← ${l}`}</a>` : `<span class="btn off">${right ? `${l} →` : `← ${l}`}</span>`);
-  const picker = ORDER.map((k) => `<a href="#/run/${k}" class="${k === id ? 'on' : ''}" title="${name(run(k))}: ${run(k).score}" aria-label="${name(run(k))}"${k === id ? ' aria-current="page"' : ''}></a>`).join('');
+  const picker = ORDER.map((k) => `<a href="#/run/${k}" class="${k === id ? 'on' : ''}" title="${name(run(k))}: ${count(run(k))} of 4 tools" aria-label="${name(run(k))}"${k === id ? ' aria-current="page"' : ''}></a>`).join('');
   const top = `<div class="ep-top"><div class="head"><a class="back" href="#/runs">← All test runs</a><h1>${name(r)}</h1><span class="sub">${WHAT_HAPPENED[id]}.</span></div>
     <div class="ep-nav"><div class="picker"><span class="small">All ${S.runs.length} runs</span><div class="cells">${picker}</div></div>${arrow(prev, 'Previous')}${arrow(next, 'Next', true)}</div></div>`;
   const total = d ? d.times[d.times.length - 1] : 36;
   const metric = (label, value, avg, max, unit = '') => { const top_ = max || Math.max(value, avg) * 1.25 || 1;
     return `<div class="met"><div class="met-top"><span>${label}</span><b>${value}${unit}</b></div><div class="met-bar"><i style="width:${100 * value / top_}%"></i>${avg === null ? '' : `<u style="left:${100 * avg / top_}%"></u>`}</div>${avg === null ? '' : `<small>Planner average ${avg < 10 && unit ? avg.toFixed(1) : Math.round(avg)}${unit}</small>`}</div>`; };
   const stats = `<aside class="card side"><div class="side-head">This run</div><div class="mets">
-      ${metric('Score', r.score, null, 100)}${metric('Movement steps', r.steps, d ? mean('steps') : null, S.step_limit)}
+      ${metric('Tools placed', placed(r), null, 4, r.score === 75 ? '+ of 4' : ' of 4')}${metric('Movement steps', r.steps, d ? mean('steps') : null, S.step_limit)}
       ${d ? metric('Planner time', r.minutes, mean('minutes'), 0, ' min') + metric('Distance hands moved', r.hand_path_m, mean('hand_path_m'), 0, ' m') + (r.arm === 'C' ? metric('Requests to robot model', r.robot_calls, null, 20) : metric('Grasps by the planner', r.grasps, null, 15)) : ''}</div>
-      ${d ? '' : '<p class="side-note">RoboDojo ran this one without a planner. It saves the videos and the score, but no arm positions, so there are no charts.</p>'}</aside>`;
+      ${d ? '' : '<p class="side-note">RoboDojo ran this one without a planner. It saves the videos and the result, but no arm positions, so there are no charts.</p>'}</aside>`;
   const seg = d ? d.segments.map((s) => { const a = d.times[s.from], b = d.times[s.to]; return `<i class="${s.who === 'robot' ? 'c-light' : 'c-blue'}" style="left:${100 * a / total}%;width:${100 * (b - a) / total}%"></i>`; }).join('') : '<i class="c-light" style="left:0;width:100%"></i>';
   const who = d ? `<span><i class="c-blue"></i>Planner moving the arms</span>${r.arm === 'C' ? '<span><i class="c-light"></i>Robot model moving the arms</span>' : ''}` : '<span><i class="c-light"></i>Robot model moving the arms</span>';
   const player = `<div class="card player"><div class="screen"><video id="vid" playsinline preload="metadata" poster="media/start.jpg" src="media/runs/${id}.mp4" aria-label="Head camera and both wrist cameras"></video></div>

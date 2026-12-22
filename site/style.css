@@ -103,6 +103,7 @@ main { max-width: var(--maxw); margin: 0 auto; padding: 28px var(--gutter) 48px;
 .playmark::after { content: ''; position: absolute; left: 11px; top: 9px; border-left: 10px solid #FFF; border-block: 6px solid transparent; }
 .meta { min-height: 47px; display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 0 8px; padding: 9px 12px 9px; }
 .meta > b { font: 650 15px/1.5 Archivo, Inter, sans-serif; }
+.slots i.maybe { background: #D3DFF7; }
 .score { font-size: 12px; color: var(--faint); font-variant-numeric: tabular-nums; } .score b { font-size: 19px; font-weight: 600; } .score.top b { color: var(--blue); }
 
 /* Results: the cards in a row share their three rows, so everything lines up */
