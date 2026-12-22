@@ -87,8 +87,8 @@ main { max-width: var(--maxw); margin: 0 auto; padding: 28px var(--gutter) 48px;
 
 /* Test runs: one grid, so all the pictures are the same size */
 .runs { display: grid; grid-template-columns: repeat(var(--n), minmax(0, 1fr)); gap: 12px; }
-.runs h2 { font-size: 17px; display: flex; align-items: center; gap: 8px; grid-column: 2 / -1; } .runs h2.low { margin-top: 10px; }
-.runs .solo { grid-column: 1; }
+.runs h2 { font-size: 17px; display: flex; align-items: center; gap: 8px; grid-column: 1 / -2; } .runs h2.low { margin-top: 10px; }
+.runs .solo { grid-column: -2 / -1; }
 .tile { text-decoration: none; color: var(--ink); display: flex; flex-direction: column; transition: transform .15s, box-shadow .15s; }
 .tile:hover { transform: translateY(-3px); box-shadow: var(--shadow); border-color: #BFC6D1; }
 .thumb { position: relative; aspect-ratio: 1; background: #CBD6D8; overflow: hidden; }
@@ -182,8 +182,8 @@ main { max-width: var(--maxw); margin: 0 auto; padding: 28px var(--gutter) 48px;
 .x-ticks { position: relative; height: 18px; margin-top: 3px; } .x-ticks span { position: absolute; transform: translateX(-50%); font-size: 11px; color: var(--faint); } .x-ticks span:first-child { transform: none; }
 
 @media (max-width: 1100px) {
-  .runs { grid-template-columns: repeat(3, minmax(0, 1fr)); } .runs h2, .runs h2.solo { grid-column: 1 / -1; } .runs div.solo { grid-column: auto; } .runs .solo { order: -1; } .runs h2.solo.low { display: none; }
-  .runs h2:not(.solo) { margin-top: 12px; } .sets { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .runs { grid-template-columns: repeat(3, minmax(0, 1fr)); } .runs h2, .runs h2.solo { grid-column: 1 / -1; } .runs div.solo { grid-column: auto; } .runs .solo { order: 1; } .runs .solo.last { grid-column: -2 / -1; } .runs h2.solo.low { display: none; }
+  .runs h2 { margin-top: 12px; } .sets { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .ep { grid-template-columns: minmax(0, 1fr) minmax(250px, 34%); } .player { grid-column: 1 / -1; order: -1; --vw: 100%; } .log-list { min-height: 300px; }
 }
 @media (max-width: 900px) {

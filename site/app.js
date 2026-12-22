@@ -8,7 +8,7 @@ let stop = null;      // cleans up the run page's listeners when leaving it
 
 const NAV = [['', 'Demo'], ['setup', 'Setup'], ['runs', 'Test runs'], ['results', 'Results'], ['reflection', 'Reflection']];
 const PLANNERS = ['astra', 'luna', 'opus56', 'opus', 'sonnet', 'haiku'];
-const ORDER = ['robot', ...PLANNERS.flatMap((p) => [p, `${p}-robot`])];
+const ORDER = [...PLANNERS.flatMap((p) => [p, `${p}-robot`]), 'robot'];
 const SPEEDS = [1, 2, 4];
 let speed = 2;
 
@@ -94,10 +94,10 @@ function pageRuns() {
   const row = (suffix) => PLANNERS.map((p) => tile(p + suffix, short(run(p)))).join('');
   const all = `<a class="card tile" href="#/all"><div class="thumb wall"><img src="media/overview.jpg" alt="" width="1280" height="720" loading="lazy"><span class="playmark" aria-hidden="true"></span><span class="hint" aria-hidden="true">Watch all ${S.runs.length} at once →</span></div>
     <div class="meta"><b>All ${S.runs.length} runs</b></div></a>`;
-  return `<div class="runs" style="--n:${PLANNERS.length + 1}"><h2 class="solo">No planner</h2><h2>Planner alone</h2>
-      <div class="solo">${tile('robot', 'Robot model')}</div>${row('')}
-      <h2 class="solo low">Side by side</h2><h2 class="low">Planner + robot model</h2>
-      <div class="solo last">${all}</div>${row('-robot')}</div>
+  return `<div class="runs" style="--n:${PLANNERS.length + 1}"><h2>Planner alone</h2><h2 class="solo">No planner</h2>
+      ${row('')}<div class="solo">${tile('robot', 'Robot model')}</div>
+      <h2 class="low">Planner + robot model</h2><h2 class="solo low">Side by side</h2>
+      ${row('-robot')}<div class="solo last">${all}</div></div>
     <p class="note">Each picture is the end of a run. The number is how many of the four tools RoboDojo counted as placed. 3+ means at least three.</p>`;
 }
 // Pointing at a picture plays its run, sped up.
