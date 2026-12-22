@@ -112,28 +112,32 @@ function wireRuns() {
 }
 
 // ------------------------------------------------------------------ Results
-const bar = (label, value, max, text, cls, href) => `<a class="bar-row" href="${href}" title="${label}: ${text}"><span class="name">${label}</span><span class="track"><i class="${cls}" style="width:${(100 * value / max).toFixed(1)}%"></i></span><span class="rate">${text}</span></a>`;
+// One upright bar. With a track the bar fills part of a full-height column; without one the column is as tall as the value.
+const column = (r, text, parts, track, title) => `<a class="vb" href="#/run/${r.id}" title="${name(r)}: ${title}"><b>${text}</b><span class="${track ? 'track' : ''}">${parts.map(([cls, f]) => `<i class="${cls}" style="height:calc(var(--h) * ${f.toFixed(4)})"></i>`).join('')}</span></a>`;
+const group = (label, bars) => `<div class="vg"><div>${bars}</div><b>${label}</b></div>`;
 function pageResults() {
-  const pair = (key, max) => PLANNERS.map((p) => { const a = run(p), c = run(`${p}-robot`);
-    return `<div class="pair"><b>${short(a)}</b><div>${bar('Alone', a[key], max, a[key], 'c-blue', `#/run/${p}`)}${bar('+ robot model', c[key], max, c[key], 'c-light', `#/run/${p}-robot`)}</div></div>`; }).join('');
-  const solo = (key, max) => `<div class="pair"><b>No planner</b><div>${bar('Robot model', run('robot')[key], max, run('robot')[key], 'c-ink', '#/run/robot')}</div></div>`;
-  const share = PLANNERS.map((p) => { const r = run(`${p}-robot`), f = r.robot_steps / r.steps, pc = Math.round(100 * f);
-    return `<a class="bar-row wide" href="#/run/${p}-robot" title="${short(r)}: the robot model made ${r.robot_steps} of ${r.steps} steps"><span class="name">${short(r)}</span><span class="track split"><i class="c-light" style="width:${100 * f}%"></i><i class="c-blue" style="width:${100 * (1 - f)}%"></i></span><span class="rate">${pc}%</span></a>`; }).join('');
+  const steps = (r, cls) => column(r, r.steps, [[cls, r.steps / S.step_limit]], true, `${r.steps} of ${S.step_limit} steps`);
+  const most = Math.max(...planned().map((r) => r.thinking_tokens));
+  const tokens = (r, cls) => column(r, `${Math.round(r.thinking_tokens / 1000)}k`, [[cls, r.thinking_tokens / most]], false, `${r.thinking_tokens.toLocaleString('en-US')} thinking tokens`);
+  const share = (r) => { const f = r.robot_steps / r.steps; return column(r, `${Math.round(100 * f)}%`, [['c-blue', 1 - f], ['c-light', f]], true, `the robot model made ${r.robot_steps} of ${r.steps} steps`); };
+  const pairs = (draw) => PLANNERS.map((p) => group(short(run(p)), draw(run(p), 'c-blue') + draw(run(`${p}-robot`), 'c-light'))).join('');
+  const chart = (body) => `<div class="vbars">${body}</div>`;
   const claims = S.runs.filter((r) => r.claimed).sort((a, b) => ORDER.indexOf(a.id) - ORDER.indexOf(b.id));
   const cell = (r) => `<a class="cell" href="#/run/${r.id}" title="${name(r)}: ${count(r)} of 4 tools">${slots(placed(r), 'c-blue', count(r))}<b class="${r.score ? 'top' : ''}">${count(r)}</b></a>`;
   const board = `<div class="board"><span></span><small>Alone</small><small>+ robot model</small>
     ${PLANNERS.map((p) => `<b>${short(run(p))}</b>${cell(run(p))}${cell(run(`${p}-robot`))}`).join('')}
     <b>No planner</b>${cell(run('robot'))}<small>Robot model alone</small></div>`;
   const claimRows = claims.map((r) => `<a class="crow" href="#/run/${r.id}"><b>${name(r)}</b><span>${slots(4, 'c-ink')}</span><span>${slots(placed(r), 'c-blue', count(r))}</span><span class="arrow">→</span></a>`).join('');
-  const card = (title, take, body, legend = '') => `<div class="card test"><div class="test-top"><h2>${title}</h2><p>${take}</p></div>${legend ? `<div class="legend">${legend}</div>` : '<div></div>'}<div class="test-body">${body}</div></div>`;
+  const card = (title, take, body, legend = '') => `<div class="card test${legend ? ' full' : ''}"><div class="test-top"><h2>${title}</h2><p>${take}</p></div>${legend ? `<div class="legend">${legend}</div>` : ''}<div class="test-body">${body}</div></div>`;
   const key = (c, l) => `<span><i class="${c}"></i>${l}</span>`;
-  const both = key('c-blue', 'Planner alone') + key('c-light', 'Planner + robot model') + key('c-ink', 'Robot model alone');
+  const two = key('c-blue', 'Planner alone') + key('c-light', 'Planner + robot model');
   return `<div class="tests">
     ${card('Tools placed out of 4', 'Each filled square is a tool RoboDojo counted in its own slot. Only Astra and Opus 5.6 got any.', board)}
-    ${card(`Movement steps used out of ${S.step_limit}`, 'Astra needed about half the steps. Opus 5.6 used fewer steps alone than with the robot model available.', pair('steps', S.step_limit) + solo('steps', S.step_limit), both)}
-    ${card('Steps made by the robot model', 'Only in the planner + robot model runs. Astra and Opus 5.6 never used it.', share, key('c-light', 'Robot model') + key('c-blue', 'Planner'))}
     ${card('When the planner said it was finished', `It happened in ${claims.length} of the ${planned().length} runs with a planner. RoboDojo didn’t pass any of them.`,
       `<div class="crow th"><span>Run</span><span>Planner said</span><span>RoboDojo counted</span><span></span></div>${claimRows}`)}
+    ${card(`Movement steps used out of ${S.step_limit}`, 'Astra needed about half the steps. Opus 5.6 used fewer steps alone than with the robot model available.', chart(pairs(steps) + group('No planner', steps(run('robot'), 'c-ink'))), two + key('c-ink', 'Robot model alone'))}
+    ${card('Thinking tokens used', 'Thinking more didn’t mean placing more tools. Claude and GPT count tokens differently, so comparing the two companies is rough.', chart(pairs(tokens)), two)}
+    ${card('Steps made by the robot model', 'Only in the planner + robot model runs. Astra and Opus 5.6 never used it.', chart(PLANNERS.map((p) => group(short(run(p)), share(run(`${p}-robot`)))).join('')), key('c-light', 'Robot model') + key('c-blue', 'Planner'))}
     </div>
     <div class="head-row"><p class="note">3+ means at least three. RoboDojo’s result looks the same if all four counted but its final check failed. In most runs with 0, several tools were in the box but not in their own slots.</p>${go('#/reflection', 'What these results can’t show')}</div>`;
 }

@@ -23,6 +23,7 @@ import json
 import re
 import subprocess
 from concurrent.futures import ThreadPoolExecutor
+from datetime import datetime
 from pathlib import Path
 
 import numpy as np
@@ -201,6 +202,36 @@ def series(snaps):
         ]
     path = sum(float(np.linalg.norm(np.diff(pos[a], axis=0), axis=1).sum()) for a in arms)
     return out, round(path, 2)
+
+
+def thinking_tokens(run, row, sessions):
+    """Thinking tokens the planner used in this run, as its own company counts them."""
+    messages = run / "claude_messages"
+    if messages.exists():  # one folder per request; its last count is the largest
+        total = 0
+        for exchange in messages.iterdir():
+            files = [p for p in exchange.rglob("*") if p.is_file()]
+            found = re.findall(
+                r'"thinking_tokens": ?(\d+)', "".join(p.read_text(errors="ignore") for p in files)
+            )
+            total += max(map(int, found), default=0)
+        return total
+    totals = []  # Codex keeps one session file per run: the one that started during this run
+    for path in sessions.rglob("*.jsonl"):
+        lines = [json.loads(line) for line in path.read_text().splitlines()]
+        meta = next(r["payload"] for r in lines if r["type"] == "session_meta")
+        started = datetime.fromisoformat(meta["timestamp"].replace("Z", "+00:00"))
+        if not (
+            datetime.fromisoformat(row["started"])
+            <= started
+            <= datetime.fromisoformat(row["ended"])
+        ):
+            continue
+        counts = [r["payload"] for r in lines if r.get("payload", {}).get("type") == "token_count"]
+        usage = [c["info"]["total_token_usage"] for c in counts if c.get("info")]
+        totals.append(usage[-1]["reasoning_output_tokens"])
+    assert len(totals) == 1, (run, totals)
+    return totals[0]
 
 
 def encode(head, left, right, out):
@@ -408,6 +439,7 @@ def build(key, args):
             "steps": outcome["steps"],
             "claimed": outcome["stop_reason"] == "completion_claimed",
             "minutes": round(row["agent_minutes"]),
+            "thinking_tokens": thinking_tokens(run, row, args.runs.parent / "codex-sessions"),
             "grasps": kinds.count("grasp"),
             "robot_calls": kinds.count("robot"),
             "robot_steps": sum(g["to"] - g["from"] for g in segments if g["who"] == "robot"),
@@ -435,7 +467,10 @@ def main():
         description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
     )
     parser.add_argument(
-        "--runs", type=Path, required=True, help="folder that holds the pilot run folders"
+        "--runs",
+        type=Path,
+        required=True,
+        help="folder that holds the pilot run folders; codex-sessions sits beside it",
     )
     parser.add_argument("--no-video", action="store_true", help="rebuild only the JSON files")
     parser.add_argument("--only-video", action="store_true", help="keep the JSON, redo the videos")
