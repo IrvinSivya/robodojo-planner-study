@@ -1,6 +1,6 @@
 cff-version: 1.2.0
 message: "If you use this work, please cite it as below."
-title: "Can Claude and GPT help a robot pack a toolbox? A planner study on RoboDojo"
+title: "Can GPT-6.3 Astra and Opus 5.6 help a robot pack a toolbox? A planner study on RoboDojo"
 type: software
 authors:
   - alias: IrvinSivya

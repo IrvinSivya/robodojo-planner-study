@@ -2,7 +2,7 @@
 // repeated here. The other numbers have their source in docs/decisions.md (D58, D70, D74, D77, and D80).
 'use strict';
 
-const TITLE = 'Can Claude and GPT help a robot pack a toolbox?';
+const TITLE = 'Can GPT-6.3 Astra and Opus 5.6 help a robot pack a toolbox?';
 const REPO = 'https://github.com/IrvinSivya/robodojo-planner-study';
 
 // The Overview page's video, a walkthrough of this site. Paste its Loom share link here.

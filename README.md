@@ -1,4 +1,4 @@
-# Can Claude and GPT help a robot pack a toolbox?
+# Can GPT-6.3 Astra and Opus 5.6 help a robot pack a toolbox?
 
 A study of whether an AI planner (Claude or GPT) helps a robot model finish long tasks. Everything
 runs in simulation: [RoboDojo](https://github.com/RoboDojo-Benchmark/RoboDojo), a robot benchmark

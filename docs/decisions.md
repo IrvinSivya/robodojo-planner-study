@@ -1492,8 +1492,10 @@ author gave it, not taken from a source.
 ### D84. A simpler picture for link previews (2026-12-23, asked for by Irvin)
 - **Why:** the picture of all 13 runs was unreadable at the size of a chat message. The new one shows
   one scene and the title, at 1200 x 630.
-- **Implemented:** `site/index.html`; the picture is `site/media/share.jpg`, which is not in git, like
-  the other pictures and videos.
+- **Title:** it now names the two newest planners, GPT-6.3 Astra and Opus 5.6, instead of Claude and
+  GPT, on the site, in the README, and in `CITATION.cff`. All six planners are still on the site.
+- **Implemented:** `site/index.html`, `site/content.js`, `site/style.css`; the picture is
+  `site/media/share-2.jpg`, which is not in git, like the other pictures and videos.
 
 ## Open questions
 
