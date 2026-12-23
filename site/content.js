@@ -14,11 +14,11 @@ const THINKING = { astra: 26500, luna: 35400, opus56: 11700, opus: 24600, sonnet
 // Why RoboDojo didn't pass each run, from its rules, the saved arm positions, and the last picture (docs/decisions.md D77).
 const WHY = {
   'robot': 'The tools are piled on top of each other, not in their own slots',
-  'astra': 'At least one tool wasn’t placed exactly enough. The planner said all four were in',
-  'astra-robot': 'At least one tool wasn’t placed exactly enough. The planner said all four were in',
+  'astra': 'The tools are in the right spots, but the hammer is tilted too far',
+  'astra-robot': 'The tools are in the right spots, but the wrench and hammer are tilted too far',
   'luna': 'The tape measure is in the wrong place, and the other three tools are still on the table',
   'luna-robot': 'All four tools are in the box, but none sits properly in its own slot. The planner said they all did',
-  'opus56': 'At least one tool wasn’t placed exactly enough. The planner said all four were in',
+  'opus56': 'The tools are in the right spots, but the hammer is tilted too far',
   'opus56-robot': 'Only two tools counted. The tape measure was still tilted when the run reached the step limit',
   'opus': 'All four tools are in the box, but none sits properly in its own slot. The left arm wasn’t back at the start',
   'opus-robot': 'The wrench hangs over the edge, and none of the other three sits properly in its own slot',

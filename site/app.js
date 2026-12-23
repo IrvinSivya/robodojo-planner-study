@@ -140,7 +140,7 @@ function pageResults() {
     part('Thinking tokens', pairs(tokens, '<em>None</em>'), two) +
     part('Steps made by the robot model', `<div class="vbars">${PLANNERS.map((p) => group(short(run(p)), share(run(`${p}-robot`), 'c-robot'))).join('')}${group('Robot model alone', column(alone, '100%', bar('c-alone', 1, true), 'it made every step'))}</div>`) +
     part('Why no run passed', `<div class="why"><div class="crow th"><span>Run</span><span>Tools placed</span><span>Arms back</span><span>What went wrong</span><span></span></div>${whyRows}</div>
-      <p class="note">RoboDojo doesn’t save reasons. I worked these out from its rules, the saved arm positions, and the last picture of each run.</p>`) +
+      <p class="note">RoboDojo doesn’t save reasons. I worked these out from its rules, the saved arm positions, and the pictures from each run.</p>`) +
     go('#/reflection', 'What these results can’t show');
 }
 
