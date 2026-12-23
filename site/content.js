@@ -53,7 +53,7 @@ const LIMITATIONS = [
     'Test on tasks the robot model can already solve some of the time.'],
   ['The planners didn’t all think the same amount',
     'Thinking more or less can change how well a planner does, so the comparison isn’t completely fair.',
-    'On public tests, GPT-6.3 Astra at max and Opus 5.5 at medium use about the same number of thinking tokens. In my runs without the robot model, GPT-6.3 Astra used about 5,200 and Opus 5.5 used about 76,900. Claude and GPT also count tokens differently.',
+    'On public tests, GPT-6.3 Astra at max thinking and Opus 5.5 at medium thinking use about the same number of tokens. In my runs without the robot model, GPT-6.3 Astra (max) used about 5,200 and Opus 5.5 (medium) used about 76,900. Claude and GPT also count tokens differently.',
     'Run each planner at several thinking levels and compare the results.'],
 ];
 
