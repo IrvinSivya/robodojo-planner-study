@@ -1486,6 +1486,7 @@ author gave it, not taken from a source.
 
 ### D83. The walkthrough video plays from Loom (2026-12-23, asked for by Irvin)
 - **Why:** it streams in the best quality Loom has, 1112 x 720, and is not compressed a second time.
+- **Name:** the page is now called Overview instead of Demo, also on the map.
 - **Implemented:** `WALKTHROUGH` in `site/content.js`, `site/app.js`, `site/style.css`.
 
 ## Open questions
