@@ -60,5 +60,5 @@ const LIMITATIONS = [
 const NEXT = [
   ['Repeat the toolbox task', 'Run each setup several times to see which gaps hold up.'],
   ['Run the full study', 'Compare the same setups on RoboDojo’s 8 long-horizon tasks, with 10 layouts each.'],
-  ['Start the data flywheel', 'I haven’t run this part yet. Train the robot model on the runs where it and a planner succeed, then test it alone on new layouts. A better robot model should lead to more good runs to train on.'],
+  ['Start the data flywheel', 'I haven’t run this part yet. Train the robot model on the runs where it and a planner succeed, then test it alone on new layouts.'],
 ];
