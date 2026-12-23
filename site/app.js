@@ -12,6 +12,7 @@ const ORDER = [...PLANNERS.flatMap((p) => [p, `${p}-robot`]), 'robot'];
 const LEVELS = ['low', 'medium', 'high', 'extra high', 'max'];
 const SPEEDS = [1, 2, 4];
 let speed = 2;
+const shown = { left: true, right: true };   // which arms the run page's charts draw
 
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const run = (id) => S.runs.find((r) => r.id === id);
@@ -159,10 +160,10 @@ function chart(id, title, unit, lines, times, total) {
   const path = (v) => v.map((q, i) => `${x(times[i]).toFixed(1)},${y(q).toFixed(1)}`).join(' ');
   const every = [15, 30, 60].find((s) => total / s <= 6) || 60;
   const ticks = Array.from({ length: Math.floor(total / every) + 1 }, (_, i) => i * every).filter((t) => t / total < 0.97);
-  return `<div class="card chart" data-chart="${id}"><div class="chart-top"><b>${title}</b><div class="legend">${lines.map((l) => `<span><i class="${l.cls}"></i>${l.name} <b data-now="${l.key}"></b></span>`).join('')}</div></div>
+  return `<div class="card chart" data-chart="${id}"><div class="chart-top"><b>${title}</b><div class="legend">${lines.map((l) => `<button class="arm" data-arm="${l.arm}" title="Show or hide the ${l.arm} arm"><i class="${l.cls}"></i>${l.name} <b data-now="${l.key}"></b></button>`).join('')}</div></div>
     <div class="chart-body"><div class="y-ticks">${[hi, hi / 2, 0].map((v) => `<span style="top:${(y(v) / H) * 100}%">${v}${v === hi ? ` ${unit}` : ''}</span>`).join('')}</div>
     <div class="plot"><svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" role="img" aria-label="${title} over the run">${[hi, hi / 2, 0].map((v) => `<line x1="0" x2="${W}" y1="${y(v)}" y2="${y(v)}" class="grid"/>`).join('')}
-      ${lines.map((l) => `<polyline class="${l.cls}" points="${path(l.values)}"/>`).join('')}<line class="cursor" x1="0" x2="0" y1="0" y2="${H}"/></svg>
+      ${lines.map((l) => `<polyline class="${l.cls}" data-line="${l.arm}" points="${path(l.values)}"/>`).join('')}<line class="cursor" x1="0" x2="0" y1="0" y2="${H}"/></svg>
       <div class="x-ticks">${ticks.map((t) => `<span style="left:${(t / total) * 100}%">${clock(t)}</span>`).join('')}</div></div></div></div>`;
 }
 async function load(id) {
@@ -194,7 +195,7 @@ function pageRun(id, d) {
     <div class="tl-foot"><div class="legend">${who}</div><div class="speeds" role="group" aria-label="Playback speed">${SPEEDS.map((s) => `<button class="btn${s === speed ? ' on' : ''}" data-speed="${s}">${s}x</button>`).join('')}</div></div>
     <div class="tl"><button class="play" id="play" aria-label="Play">▶</button><div class="track"><div class="segs">${seg}</div><span class="rest" id="rest"></span><span class="ph" id="ph"></span><input id="seek" type="range" min="0" max="1000" value="0" aria-label="Position in the video"></div><span class="time num" id="time"></span></div></div>`;
   const LABEL = { said: 'Planner', robot: 'Asked the robot model', grasp: 'Grasp', release: 'Release' };
-  const arms = (what) => [{ key: `left_${what}`, name: 'Left', cls: 'c-grey', values: d[`left_${what}_cm`] }, { key: `right_${what}`, name: 'Right', cls: 'c-ink', values: d[`right_${what}_cm`] }];
+  const arms = (what) => [{ key: `left_${what}`, arm: 'left', name: 'Left', cls: 'c-grey', values: d[`left_${what}_cm`] }, { key: `right_${what}`, arm: 'right', name: 'Right', cls: 'c-ink', values: d[`right_${what}_cm`] }];
   const below = d ? `<div class="charts">${chart('height', 'Hand height', 'cm', arms('height'), d.times, total)}${chart('open', 'Gripper opening', 'cm', arms('open'), d.times, total)}
     <div class="card log"><h2 class="side-head">What the planner said and did</h2><div class="log-list" id="log" tabindex="0">${d.notes.map((n, k) => `<button class="note-row ${n.kind}" data-t="${d.times[n.step]}" data-k="${k}"><small><span>${LABEL[n.kind]}</span><span>${clock(d.times[n.step])}</span></small>${esc(n.kind === 'robot' ? `“${n.text}”` : n.text)}</button>`).join('')}</div></div></div>` : '';
   return `${top}<div class="ep"><aside class="card side"><h2 class="side-head">This run</h2><div class="mets">${stats}</div>${d ? '' : '<p class="side-note">RoboDojo saved no arm positions for this run, so there are no charts.</p>'}</aside>
@@ -214,7 +215,7 @@ function wireRun(d) {
     if (!d) return;
     const step = stepAt(t);
     document.querySelectorAll('.cursor').forEach((c) => { c.setAttribute('x1', 600 * f); c.setAttribute('x2', 600 * f); });
-    document.querySelectorAll('[data-now]').forEach((el) => { el.textContent = `${d[`${el.dataset.now}_cm`][step].toFixed(1)} cm`; });
+    document.querySelectorAll('[data-now]').forEach((el) => { el.textContent = d[`${el.dataset.now}_cm`][step].toFixed(1); });
     let k = -1; rows.forEach((row, n) => { if (Number(row.dataset.t) <= t + 0.05) k = n; });
     if (k !== current) { current = k; rows.forEach((row, n) => row.classList.toggle('on', n === k));
       if (k >= 0) log.scrollTo({ top: rows[k].offsetTop - log.offsetTop - 40, behavior: 'smooth' }); }
@@ -229,6 +230,14 @@ function wireRun(d) {
   rows.forEach((row) => { row.onclick = () => { vid.currentTime = Number(row.dataset.t) + 0.05; }; });
   document.querySelectorAll('[data-speed]').forEach((b) => { b.onclick = () => { speed = Number(b.dataset.speed); vid.playbackRate = speed;
     document.querySelectorAll('[data-speed]').forEach((x) => x.classList.toggle('on', x === b)); }; });
+  // Left and Right switch that arm on or off in both charts. One always stays on, so hiding the last one brings back the other.
+  const showArms = () => {
+    document.querySelectorAll('[data-arm]').forEach((b) => b.setAttribute('aria-pressed', shown[b.dataset.arm]));
+    document.querySelectorAll('[data-line]').forEach((l) => { l.style.display = shown[l.dataset.line] ? '' : 'none'; });
+  };
+  document.querySelectorAll('[data-arm]').forEach((b) => { b.onclick = () => { const arm = b.dataset.arm, other = arm === 'left' ? 'right' : 'left';
+    shown[arm] = !shown[arm]; if (!shown[arm]) shown[other] = true; showArms(); }; });
+  showArms();
   const plots = [...document.querySelectorAll('.plot')];
   plots.forEach((p) => { p.onclick = (e) => { const b = p.getBoundingClientRect(); vid.currentTime = ((e.clientX - b.left) / b.width) * length(); }; });
   const keys = (e) => { if (e.key === ' ' && e.target === document.body) { e.preventDefault(); toggle(); }
