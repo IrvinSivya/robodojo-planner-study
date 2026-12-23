@@ -1468,4 +1468,5 @@ Every entry above has a recorded reason (2026-12-10). Still to decide or measure
   without the robot model could also be over 10 degrees. The hammer may stick up past the rim, which
   would mean three tools counted, so the site keeps 3+.
 - **Replaces:** the reasons in D77 for these three runs, which said the failing tool was unknown.
+- **Limitation 1:** it now names the other task, `make_kong`, a Mahjong move (runs in D58).
 - **Implemented:** `site/content.js`, `site/app.js`.

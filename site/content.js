@@ -41,7 +41,7 @@ const SETTINGS = [
 const LIMITATIONS = [
   ['Each setup ran once',
     'A gap between two setups may just be luck.',
-    'On another task, I ran the robot model alone 5 times on each of two layouts. It succeeded 3 times on one and 4 times on the other.',
+    'On another task, a Mahjong move called make_kong, I ran the robot model alone 5 times on each of two layouts. It succeeded 3 times on one and 4 times on the other.',
     'Run every setup on 10 layouts of 8 tasks.'],
   ['One task and one starting layout',
     'A planner that does well with a toolbox may struggle with other tasks.',
