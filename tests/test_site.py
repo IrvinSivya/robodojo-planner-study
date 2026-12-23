@@ -46,3 +46,12 @@ def test_run_detail_matches_its_row(run):
     robot = sum(s["to"] - s["from"] for s in segments if s["who"] == "robot")
     assert robot == run["robot_steps"]
     assert all(0 <= n["step"] <= run["steps"] for n in detail["notes"])
+
+
+def test_map_is_the_public_version():
+    page = (SITE / "map.html").read_text()
+    data = re.search(r'id="whybox-data">(.*?)</script>', page, re.S)[1]
+    model = json.loads(data)["model"]
+    assert model["nodes"] and model["edges"]
+    assert "day1_gpu_2026" not in page and "/Users/" not in page
+    assert not re.search(r"\b(?:\d{1,3}\.){3}\d{1,3}\b", data)

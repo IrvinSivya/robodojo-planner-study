@@ -29,47 +29,46 @@ const WHY = {
 };
 
 const SETTINGS = [
-  ['Benchmark', 'RoboDojo', 'https://github.com/RoboDojo-Benchmark/RoboDojo'],
-  ['Robot', 'Two ARX X5 arms'],
-  ['Robot model', 'WALL-OSS-1.0-lite', 'https://huggingface.co/x-square-robot/wall-oss-1.0-lite-robodojo'],
-  ['Planner tools', 'uni-robot-agent', 'https://github.com/Open-RUA/uni-robot-agent'],
-  ['Cameras', 'Head and both wrists'],
-  ['Memory from earlier runs', 'None'],
+  ['Benchmark', 'RoboDojo', 'cube', 'https://github.com/RoboDojo-Benchmark/RoboDojo'],
+  ['Robot', 'Two ARX X5 arms', 'arm'],
+  ['Robot model', 'WALL-OSS-1.0-lite', 'chip', 'https://huggingface.co/x-square-robot/wall-oss-1.0-lite-robodojo'],
+  ['Planner tools', 'uni-robot-agent', 'sliders', 'https://github.com/Open-RUA/uni-robot-agent'],
+  ['Cameras', 'Head and both wrists', 'camera'],
+  ['Memory of earlier runs', 'None', 'reset'],
 ];
 
+// [limitation, why it matters, evidence, what would address it]
 const LIMITATIONS = [
   ['Each setup ran once',
-    'A second try could go differently, so a gap between two setups may be luck.',
-    'I ran the robot model alone 5 times on each of two layouts of another task. It succeeded 3 times on one and 4 times on the other.',
+    'A gap between two setups may just be luck.',
+    'On another task, I ran the robot model alone 5 times on each of two layouts. It succeeded 3 times on one and 4 times on the other.',
     'Run every setup on 10 layouts of 8 tasks.'],
   ['One task and one starting layout',
     'A planner that does well with a toolbox may struggle with other tasks.',
-    'Every run starts with the same four tools in the same positions.',
-    'Move to RoboDojo’s 8 long-horizon tasks, which take many steps to finish.'],
+    'Every run started with the same four tools in the same positions.',
+    'Test on RoboDojo’s 8 long-horizon tasks, which take many steps to finish.'],
   ['The robot model’s effect is still unclear',
     'Whether a planner and a robot model work better together is the main question.',
-    'GPT-6.3 Astra and Opus 5.6 never used the robot model. The other four planners did, and got no tools counted with it or without it.',
-    'Test tasks the robot model can already solve some of the time.'],
-  ['Thinking levels are only roughly matched',
+    'GPT-6.3 Astra and Opus 5.6 never used the robot model. The other four planners did, but placed no tools with or without it.',
+    'Test on tasks the robot model can already solve some of the time.'],
+  ['Thinking is only roughly matched',
     'Part of a gap could come from how long a model thinks, not how good it is.',
-    'On the same public tests, GPT-6.3 Astra at max uses about 26,500 thinking tokens per task, Opus 5.5 at medium about 24,600 and Opus 5.6 at medium about 11,700. Each company counts tokens its own way.',
-    'Run the same planner at several levels and compare.'],
+    'GPT-6.3 Astra at max and Opus 5.5 at medium use a similar number of thinking tokens on public tests. On the toolbox task without the robot model, GPT-6.3 Astra used about 5,200 and Opus 5.5 about 76,900.',
+    'Run the same planner at several thinking levels and compare.'],
 ];
 
+// [mistake, why it mattered, fix]
 const MISTAKES = [
-  ['The same starting layout could work for one setup and fail for another',
-    'RoboDojo rejects a layout if the objects shift before the run starts. One egg holder layout for the full study passed with 10 scenes loaded at once, which is how the robot model runs. It failed with one scene, which is how the planners run. Every planner would have scored 0 on it without moving.',
-    'I test the egg holder layouts both ways before any scored run and replace the ones that fail either way.'],
-  ['A run cut off by a usage limit looked like the planner had given up',
-    'The saved files showed a normal stop with two tools placed for GPT-6.3 Astra with the robot model. The full rerun placed at least three.',
-    'The code now looks in the planner’s own logs for a usage limit and starts that run again from the beginning.'],
-  ['The same thinking level means very different amounts of thinking',
-    'On the same public tests at medium, Opus 5.5 uses about 24,600 thinking tokens per task and GPT-6.3 Astra uses about 1,300. Matching the levels by name would have been unfair to it.',
-    'I matched the models by thinking tokens instead. That puts GPT-6.3 Astra at max next to Opus 5.5 at medium.'],
+  ['One starting layout only worked for the robot model',
+    'RoboDojo refused to start it for the planners, so they would all have scored 0 without getting to try.',
+    'I tested the egg holder layouts for both, and replaced the one that failed.'],
+  ['“Medium” thinking isn’t the same amount for every model',
+    'A thinking level isn’t a set number of tokens, and each model has its own scale. On the same public tests at medium, Opus 5.5 uses about 24,600 thinking tokens per task and GPT-6.3 Astra uses about 1,300.',
+    'I picked levels that use a similar number of tokens on those tests. That put GPT-6.3 Astra at max and Opus 5.5 at medium.'],
 ];
 
 const NEXT = [
   ['Repeat the toolbox task', 'Run each setup several times to see which gaps hold up.'],
   ['Run the full study', 'Compare the same setups on RoboDojo’s 8 long-horizon tasks, with 10 layouts each.'],
-  ['Train the robot model on good runs', 'Keep the runs where a planner and the robot model succeed, train the robot model on them, then test it alone on new layouts.'],
+  ['Start the data flywheel', 'I haven’t run this part yet. Keep the runs where a planner and the robot model succeed, train the robot model on them, then test it alone on new layouts. A better robot model should lead to more good runs to train on.'],
 ];

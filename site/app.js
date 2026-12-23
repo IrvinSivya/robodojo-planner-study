@@ -1,4 +1,4 @@
-// Results site for the pilot. Pages are hash routes: #/, #/setup, #/runs, #/results, #/reflection, #/all, #/run/<id>.
+// Results site for the pilot. Pages are hash routes: #/, #/setup, #/runs, #/results, #/reflection, #/map, #/all, #/run/<id>.
 // Numbers come from data/site.json and data/runs/<id>.json (made by scripts/build_site_data.py), words from content.js.
 'use strict';
 
@@ -9,6 +9,7 @@ let stop = null;      // cleans up the run page's listeners when leaving it
 const NAV = [['', 'Demo'], ['setup', 'Setup'], ['runs', 'Test runs'], ['results', 'Results'], ['reflection', 'Reflection']];
 const PLANNERS = ['astra', 'luna', 'opus56', 'opus', 'sonnet', 'haiku'];
 const ORDER = [...PLANNERS.flatMap((p) => [p, `${p}-robot`]), 'robot'];
+const LEVELS = ['low', 'medium', 'high', 'extra high', 'max'];
 const SPEEDS = [1, 2, 4];
 let speed = 2;
 
@@ -25,6 +26,11 @@ const placed = (r) => r.score / 25;
 const count = (r) => (r.score === 75 ? '3+' : `${placed(r)}`);
 const ICON = {
   arm: '<path d="M4 28h12M10 28l3-15 10-3v6M19 16h8M20 16v6M26 16v6"/><path class="fill" d="M10 10h6v6h-6zM20.5 7.5h5v5h-5z"/>',
+  cube: '<path d="M16 4l11 6v12l-11 6-11-6V10zM5 10l11 6 11-6M16 16v12"/>',
+  chip: '<path d="M9 9h14v14H9zM13 5v4M19 5v4M13 23v4M19 23v4M5 13h4M5 19h4M23 13h4M23 19h4"/><path class="fill" d="M13.5 13.5h5v5h-5z"/>',
+  sliders: '<path d="M4 10h24M4 22h24"/><path class="fill" d="M9 6h5v8H9zM18 18h5v8h-5z"/>',
+  camera: '<path d="M4 9h6l2-3h8l2 3h6v16H4z"/><circle cx="16" cy="17" r="5"/>',
+  reset: '<path d="M7 11a10.500 10.500 0 1 1-1.500 7M7 4v7h7"/>',
   chat: '<path d="M4 5h24v17H15l-6 6v-6H4z"/><path class="fill" d="M9 12h3v3H9zM14.5 12h3v3h-3zM20 12h3v3h-3z"/>',
 };
 const icon = (k) => `<svg class="icon" viewBox="0 0 32 32" aria-hidden="true">${ICON[k]}</svg>`;
@@ -46,6 +52,9 @@ function pageAll() {
     <div class="demo"><video controls muted playsinline loop ${still ? '' : 'autoplay'} preload="metadata" poster="media/overview.jpg" src="media/overview.mp4" aria-label="All ${S.runs.length} test runs side by side, then the tools placed in each"></video></div></div>`;
 }
 
+// The map is one page made by Whybox (scripts/build_site_map.mjs).
+const pageMap = () => '<iframe class="map" src="map.html" title="Map of the codebase. Click a box to see what it does and why it’s there."></iframe>';
+
 // ------------------------------------------------------------------ Setup
 function pageSetup() {
   const box = (cls, id, title, text, top = '') => `<div class="fc-node ${cls}" id="${id}">${top}<div><b>${title}</b><span>${text}</span></div></div>`;
@@ -57,15 +66,15 @@ function pageSetup() {
       ${box('setup s3', 'fc-c', 'Planner + robot model', 'The planner can also ask WALL-OSS to do a step.', `<div class="icons">${icon('chat')}${icon('arm')}</div>`)}
       ${box('run', 'fc-run', 'One run each', `Up to ${S.step_limit} movement steps.`)}
       ${box('points', 'fc-score', 'RoboDojo counts the tools', 'A tool counts when it’s in its own slot.')}
-    </div>
-    <p class="note">Full success needs all four tools in their slots at the right angle, with both arms back at the start.</p>`;
-  const cards = PLANNERS.map((p) => { const r = run(p), [maker, ...rest] = r.planner.split(/[ -]/), model = r.planner.startsWith('GPT') ? r.planner : rest.join(' ');
-    return `<div class="set"><small>${maker === 'GPT' ? 'OpenAI' : 'Anthropic'}</small><h3>${model}</h3>
-      <p>${r.level[0].toUpperCase() + r.level.slice(1)} thinking<br>${THINKING[p].toLocaleString('en-US')} tokens*</p></div>`; }).join('');
-  const spec = `<div class="spec">${SETTINGS.map(([k, v, href]) => `<div><small>${k}</small><b>${href ? `<a href="${href}" target="_blank" rel="noopener">${v} ↗</a>` : v}</b></div>`).join('')}</div>`;
+    </div>`;
+  const cards = PLANNERS.map((p) => { const r = run(p), n = LEVELS.indexOf(r.level) + 1;
+    return `<div class="set"><small>${r.planner.startsWith('GPT') ? 'OpenAI' : 'Anthropic'}</small><h3>${short(r)}</h3>
+      <span class="meter" aria-hidden="true">${LEVELS.map((_, i) => `<i${i < n ? ' class="on"' : ''}></i>`).join('')}</span>
+      <b>${r.level[0].toUpperCase() + r.level.slice(1)} thinking</b><span>${THINKING[p].toLocaleString('en-US')} tokens*</span></div>`; }).join('');
+  const spec = `<div class="spec">${SETTINGS.map(([k, v, i, href]) => `<div>${icon(i)}<div><small>${k}</small><b>${href ? `<a href="${href}" target="_blank" rel="noopener">${v} ↗</a>` : v}</b></div></div>`).join('')}</div>`;
   return section('how', 'How it works', flow) +
     section('planners', 'Planners', `<div class="sets" style="--n:${PLANNERS.length}">${cards}</div>
-      <p class="note">* Average thinking tokens per task on the same public tests (<a href="https://artificialanalysis.ai" target="_blank" rel="noopener">Artificial Analysis ↗</a>). “Medium” means different amounts of thinking for Claude and GPT, so I matched GPT-6.3 Astra to Opus 5.5 and GPT-6 Luna to Haiku 5.5 by tokens.</p>`) +
+      <p class="note">* Average per task on <a href="https://artificialanalysis.ai" target="_blank" rel="noopener">Artificial Analysis’s public tests ↗</a>.</p>`) +
     section('settings', 'Settings', spec);
 }
 // Connector lines between the flow chart's boxes, drawn from where the boxes really are.
@@ -86,17 +95,13 @@ function tile(id, title) {
   const r = run(id);
   return `<a class="tile" href="#/run/${id}" data-clip="media/runs/${id}.mp4"><div class="thumb"><div class="zoom"><img src="media/runs/${id}.jpg" alt="Last picture of ${name(r)}" width="640" height="480" loading="lazy"></div>
       <span class="playmark" aria-hidden="true"></span><span class="hint" aria-hidden="true">See this run →</span></div>
-    <div class="meta"><b>${title}</b><span class="score${r.score ? ' top' : ''}">${count(r)} of 4</span></div></a>`;
+    <div class="meta"><b>${title}</b><span class="score${r.score ? ' top' : ''}">${count(r)} of 4 tools</span></div></a>`;
 }
 function pageRuns() {
-  const row = (suffix) => PLANNERS.map((p) => tile(p + suffix, short(run(p)))).join('');
-  const all = `<a class="tile" href="#/all"><div class="thumb wall"><img src="media/overview.jpg" alt="" width="1280" height="720" loading="lazy"><span class="playmark" aria-hidden="true"></span><span class="hint" aria-hidden="true">Watch them all →</span></div>
-    <div class="meta"><b>All ${S.runs.length} runs</b></div></a>`;
-  return `<div class="runs" style="--n:${PLANNERS.length + 1}"><h2>Planner alone</h2><h2 class="solo">No planner</h2>
-      ${row('')}<div class="solo">${tile('robot', 'Robot model')}</div>
-      <h2 class="low">Planner + robot model</h2><h2 class="solo low">Side by side</h2>
-      ${row('-robot')}<div class="solo last">${all}</div></div>
-    <p class="note">Each picture is the end of a run. The number is how many of the four tools RoboDojo counted as placed. 3+ means at least three.</p>`;
+  const row = (title, suffix) => `<section class="runs"><h2>${title}</h2>${PLANNERS.map((p) => tile(p + suffix, short(run(p)))).join('')}</section>`;
+  const all = `<a class="tile" href="#/all"><div class="thumb wall"><img src="media/overview.jpg" alt="All ${S.runs.length} runs in a grid" width="1280" height="720" loading="lazy"><span class="playmark" aria-hidden="true"></span><span class="hint" aria-hidden="true">Watch them all →</span></div></a>`;
+  return row('Planner alone', '') + row('Planner + robot model', '-robot') +
+    `<div class="runs last"><section><h2>Robot model alone</h2>${tile('robot', 'WALL-OSS')}</section><section class="wide"><h2>All ${S.runs.length} runs side by side</h2>${all}</section></div>`;
 }
 // Pointing at a picture plays its run, sped up.
 function wireRuns() {
@@ -127,22 +132,24 @@ function pageResults() {
   const part = (title, take, body, legend = '') => `<section class="part test"><div class="test-top"><div><h2>${title}</h2><p>${take}</p></div>${legend}</div>${body}</section>`;
   const whyRows = ORDER.map((id) => { const r = run(id);
     return `<a class="crow" href="#/run/${id}"><b>${name(r)}</b><span>${count(r)} of 4</span><span>${r.planner ? (r.arms_back ? 'Yes' : 'No') : 'Not saved'}</span><span>${WHY[id]}.</span><span class="arrow">→</span></a>`; }).join('');
-  return part('Tools placed', 'Only GPT-6.3 Astra and Opus 5.6 got any of the four tools counted.', pairs(tools, tools(alone, 'c-line'), 'low') +
-      '<p class="note">3+ means at least three. RoboDojo’s result looks the same if all four counted but its final check failed. In most runs with 0, several tools were in the box but not in their own slots.</p>', two) +
-    part('Movement steps', `Each run could use up to ${S.step_limit}. GPT-6.3 Astra needed about half.`, pairs(steps, steps(alone, 'c-line')), two) +
-    part('Thinking tokens', 'Thinking more didn’t mean placing more tools. Claude and GPT count tokens differently, so comparing the two companies is rough.', pairs(tokens, '<em>None</em>'), two) +
-    part('Steps made by the robot model', 'GPT-6.3 Astra and Opus 5.6 could ask it for help, but never did.', `<div class="vbars">${PLANNERS.map((p) => group(short(run(p)), share(run(`${p}-robot`), 'c-robot'))).join('')}${group('Robot model alone', column(alone, '100%', bar('c-line', 1, true), 'it made every step'))}</div>`) +
-    part('Why no run passed', 'To pass, all four tools have to be in their own slots at the same time, with both arms back at the start.',
+  return part('Tools placed', 'Only GPT-6.3 Astra and Opus 5.6 placed any of the four tools in the right slot.', pairs(tools, tools(alone, 'c-line'), 'low') +
+      '<p class="note">3+ means at least three.</p>', two) +
+    part('Movement steps', `Each run could use up to ${S.step_limit}.`, pairs(steps, steps(alone, 'c-line')), two) +
+    part('Thinking tokens', 'Claude and GPT count tokens differently, so only compare them roughly.', pairs(tokens, '<em>None</em>'), two) +
+    part('Steps made by the robot model', 'GPT-6.3 Astra and Opus 5.6 never asked it for help.', `<div class="vbars">${PLANNERS.map((p) => group(short(run(p)), share(run(`${p}-robot`), 'c-robot'))).join('')}${group('Robot model alone', column(alone, '100%', bar('c-line', 1, true), 'it made every step'))}</div>`) +
+    part('Why no run passed', 'To pass, all four tools must be in their own slots with both arms back at the start.',
       `<div class="why"><div class="crow th"><span>Run</span><span>Tools placed</span><span>Arms back</span><span>What went wrong</span><span></span></div>${whyRows}</div>
-      <p class="note">RoboDojo only saves a score and pass or fail, so I worked out the reasons from its rules, the saved arm positions and the last picture of each run. Each tool has to be within 5 cm of its slot, turned less than 10° from it, and below the rim of the box. Each arm has to be within 15 cm and 20° of its start. In the 3+ runs both arms were back, so at least one tool missed a limit. RoboDojo doesn’t save which one.</p>`) +
+      <p class="note">RoboDojo doesn’t save reasons. I worked these out from its rules, the saved arm positions and the last picture of each run.</p>`) +
     go('#/reflection', 'What these results can’t show');
 }
 
 // ------------------------------------------------------------------ Reflection
 function pageReflection() {
-  const list = (rows) => `<div class="list">${rows.map(([t, sub, parts]) => `<details class="m"><summary><b>${t}</b><span>${sub}</span><i aria-hidden="true"></i></summary><div class="m-body">${parts.map(([l, x]) => `<div><small>${l}</small>${x}</div>`).join('')}</div></details>`).join('')}</div>`;
-  return section('limits', 'Limitations', list(LIMITATIONS.map(([t, why, evidence, fix]) => [t, why, [['Evidence', evidence], ['What would address it', fix]]]))) +
-    section('mistakes', 'Main mistakes caught', list(MISTAKES.map(([t, why, fix]) => [t, '', [['Why it mattered', why], ['Fix', fix]]]))) +
+  const list = (rows) => `<div class="list">${rows.map(([t, parts]) => `<details class="m"><summary><b>${t}</b><i aria-hidden="true"></i></summary><div class="m-body">${parts.map(([l, x]) => `<div><small>${l}</small>${x}</div>`).join('')}</div></details>`).join('')}</div>`;
+  const cols = ['Limitation', 'Why it matters', 'Evidence', 'What would address it'];
+  const limits = `<div class="lims"><div class="lrow th">${cols.map((c) => `<span>${c}</span>`).join('')}</div>${LIMITATIONS.map((row) => `<div class="lrow">${row.map((x, i) => (i ? `<span data-l="${cols[i]}">${x.replaceAll('GPT-', 'GPT\u2011')}</span>` : `<b>${x}</b>`)).join('')}</div>`).join('')}</div>`;
+  return section('limits', 'Limitations', limits) +
+    section('mistakes', 'Main mistakes caught', list(MISTAKES.map(([t, why, fix]) => [t, [['Why it mattered', why], ['Fix', fix]]]))) +
     section('next', 'Next steps', `<div class="next">${NEXT.map(([t, plan]) => `<div><h3>${t}</h3><p>${plan}</p></div>`).join('')}</div>`);
 }
 
@@ -154,7 +161,7 @@ function chart(id, title, unit, lines, times, total) {
   const path = (v) => v.map((q, i) => `${x(times[i]).toFixed(1)},${y(q).toFixed(1)}`).join(' ');
   const every = [15, 30, 60].find((s) => total / s <= 6) || 60;
   const ticks = Array.from({ length: Math.floor(total / every) + 1 }, (_, i) => i * every).filter((t) => t / total < 0.97);
-  return `<div class="chart" data-chart="${id}"><div class="chart-top"><b>${title}</b><div class="legend">${lines.map((l) => `<span><i class="${l.cls}"></i>${l.name} <b data-now="${l.key}"></b></span>`).join('')}</div></div>
+  return `<div class="card chart" data-chart="${id}"><div class="chart-top"><b>${title}</b><div class="legend">${lines.map((l) => `<span><i class="${l.cls}"></i>${l.name} <b data-now="${l.key}"></b></span>`).join('')}</div></div>
     <div class="chart-body"><div class="y-ticks">${[hi, hi / 2, 0].map((v) => `<span style="top:${(y(v) / H) * 100}%">${v}${v === hi ? ` ${unit}` : ''}</span>`).join('')}</div>
     <div class="plot"><svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" role="img" aria-label="${title} over the run">${[hi, hi / 2, 0].map((v) => `<line x1="0" x2="${W}" y1="${y(v)}" y2="${y(v)}" class="grid"/>`).join('')}
       ${lines.map((l) => `<polyline class="${l.cls}" points="${path(l.values)}"/>`).join('')}<line class="cursor" x1="0" x2="0" y1="0" y2="${H}"/></svg>
@@ -164,39 +171,47 @@ async function load(id) {
   if (id !== 'robot' && !details[id]) details[id] = await fetch(`data/runs/${id}.json`).then((r) => { if (!r.ok) throw new Error(r.status); return r.json(); });
   return details[id];
 }
+// Three columns: this run next to the average, the video, and every other run. The charts and the planner's words are below.
 function pageRun(id, d) {
   const r = run(id), i = ORDER.indexOf(id), prev = ORDER[i - 1], next = ORDER[i + 1];
-  const arrow = (to, l, right) => (to ? `<a class="btn" href="#/run/${to}" aria-label="${l}: ${name(run(to))}">${right ? `${l} →` : `← ${l}`}</a>` : `<span class="btn off">${right ? `${l} →` : `← ${l}`}</span>`);
-  const top = `<div class="ep-top"><div class="head"><a class="back" href="#/runs">← All test runs</a><h1>${name(r)}</h1><span class="sub">Why it didn’t pass: ${WHY[id][0].toLowerCase()}${WHY[id].slice(1)}.</span></div>
+  const arrow = (to, l, right) => (to ? `<a class="btn" id="${l}" href="#/run/${to}" title="${name(run(to))} (${right ? '→' : '←'} key)">${right ? `${l} →` : `← ${l}`}</a>` : `<span class="btn off">${right ? `${l} →` : `← ${l}`}</span>`);
+  const top = `<div class="ep-top"><div class="head"><a class="back" href="#/runs">← All test runs</a><div class="title"><h1>${name(r)}</h1><b>${count(r)} of 4 tools placed</b></div><span class="sub">${WHY[id]}.</span></div>
     <div class="ep-nav">${arrow(prev, 'Previous')}${arrow(next, 'Next', true)}</div></div>`;
   const total = d ? d.times[d.times.length - 1] : 36;
-  const row = (label, value, avg = '') => `<tr><th scope="row">${label}</th><td>${value}</td>${d ? `<td>${avg}</td>` : ''}</tr>`;
-  const stats = `<table class="stats"><thead><tr><th scope="col">This run</th><td></td>${d ? '<td>Planner average</td>' : ''}</tr></thead><tbody>
-      ${row('Tools placed', `${count(r)} of 4`)}${row('Movement steps', r.steps, d ? Math.round(mean('steps')) : '')}
-      ${d ? row('Both arms back', r.arms_back ? 'Yes' : 'No') + row('Planner time', `${r.minutes} min`, `${Math.round(mean('minutes'))} min`) + row('Distance hands moved', `${r.hand_path_m.toFixed(1)} m`, `${mean('hand_path_m').toFixed(1)} m`) + (r.arm === 'C' ? row('Requests to robot model', r.robot_calls) : row('Grasps by the planner', r.grasps)) : ''}</tbody></table>`;
-  const seg = d ? d.segments.map((s) => { const a = d.times[s.from], b = d.times[s.to]; return `<i class="${s.who === 'robot' ? 'c-robot' : 'c-ink'}" style="left:${100 * a / total}%;width:${100 * (b - a) / total}%"></i>`; }).join('') : '<i class="c-robot" style="left:0;width:100%"></i>';
-  const who = d ? `<span><i class="c-ink"></i>Planner moving the arms</span>${r.arm === 'C' ? '<span><i class="c-robot"></i>Robot model moving the arms</span>' : ''}` : '<span><i class="c-robot"></i>Robot model moving the arms</span>';
-  const player = `<div class="player"><div class="screen"><video id="vid" playsinline preload="metadata" poster="media/start.jpg" src="media/runs/${id}.mp4" aria-label="Head camera and both wrist cameras"></video></div>
-    <div class="tl"><button class="play" id="play" aria-label="Play">▶</button><div class="track"><div class="segs">${seg}</div><span class="ph" id="ph"></span><input id="seek" type="range" min="0" max="1000" value="0" aria-label="Position in the video"></div><span class="time num" id="time"></span></div>
-    <div class="tl-foot"><div class="legend">${who}</div><div class="speeds" role="group" aria-label="Playback speed">${SPEEDS.map((s) => `<button class="btn${s === speed ? ' on' : ''}" data-speed="${s}">${s}x</button>`).join('')}</div></div></div>`;
+  // The bar is this run, the black tick is the average of the planner runs that have this number.
+  const met = (label, key, show, top) => { const all = planned().filter((x) => (key === 'grasps' ? x.arm === 'B' : key === 'robot_calls' ? x.arm === 'C' : true)).map((x) => x[key]);
+    const avg = all.reduce((s, x) => s + x, 0) / all.length, m = top || Math.max(...all);
+    return `<div class="met"><div><span>${label}</span><b>${show(r[key])}</b></div><div class="met-bar"><i style="width:${100 * r[key] / m}%"></i>${d ? `<u style="left:${100 * avg / m}%"></u>` : ''}</div>${d ? `<small>Average ${show(avg)}</small>` : ''}</div>`; };
+  const whole = (x) => Math.round(x).toLocaleString('en-US');
+  const stats = met('Movement steps', 'steps', whole, S.step_limit) + (d ? met('Planner time', 'minutes', (x) => `${Math.round(x)} min`) + met('Thinking tokens', 'thinking_tokens', whole) +
+    met('Distance hands moved', 'hand_path_m', (x) => `${x.toFixed(1)} m`) + (r.arm === 'C' ? met('Requests to robot model', 'robot_calls', whole) : met('Grasps', 'grasps', whole)) : '');
+  const square = (to) => { const x = run(to); return `<a href="#/run/${to}" class="${x.score ? 'some' : ''}${to === id ? ' on' : ''}" title="Watch ${name(x)}"${to === id ? ' aria-current="page"' : ''}>${count(x)}</a>`; };
+  const others = `<div class="oth th"><span>Tools placed</span><span>Alone</span><span>+ Robot model</span></div>${PLANNERS.map((p) => `<div class="oth"><span>${short(run(p))}</span>${square(p)}${square(`${p}-robot`)}</div>`).join('')}<div class="oth"><span>Robot model</span>${square('robot')}<span></span></div>`;
+
+  const parts = d ? d.segments : [{ who: 'robot', from: 0, to: 1 }], times = d ? d.times : [0, total];
+  const long = (who) => parts.filter((s) => s.who === who).reduce((sum, s) => sum + times[s.to] - times[s.from], 0);
+  const seg = parts.map((s) => `<i class="${s.who === 'robot' ? 'c-robot' : 'c-ink'}" style="left:${100 * times[s.from] / total}%;width:${100 * (times[s.to] - times[s.from]) / total}%"></i>`).join('');
+  const who = [['planner', 'c-ink', 'Planner moving'], ['robot', 'c-robot', 'Robot model moving']].filter(([w]) => long(w)).map(([w, cls, l]) => `<span><i class="${cls}"></i>${l}${d ? ` <b>${clock(long(w))}</b>` : ''}</span>`).join('');
+  const player = `<div class="card player"><div class="screen"><video id="vid" playsinline preload="metadata" poster="media/start.jpg" src="media/runs/${id}.mp4" aria-label="Head camera and both wrist cameras"></video></div>
+    <div class="tl-foot"><div class="legend">${who}</div><div class="speeds" role="group" aria-label="Playback speed">${SPEEDS.map((s) => `<button class="btn${s === speed ? ' on' : ''}" data-speed="${s}">${s}x</button>`).join('')}</div></div>
+    <div class="tl"><button class="play" id="play" aria-label="Play">▶</button><div class="track"><div class="segs">${seg}</div><span class="rest" id="rest"></span><span class="ph" id="ph"></span><input id="seek" type="range" min="0" max="1000" value="0" aria-label="Position in the video"></div><span class="time num" id="time"></span></div></div>`;
   const LABEL = { said: 'Planner', robot: 'Asked the robot model', grasp: 'Grasp', release: 'Release' };
-  const log = d ? `<div class="log"><div class="side-head">What the planner said and did</div><div class="log-list" id="log" tabindex="0">
-      ${d.notes.map((n, k) => `<button class="note-row ${n.kind}" data-t="${d.times[n.step]}" data-k="${k}"><small><span>${LABEL[n.kind]}</span><span>${clock(d.times[n.step])}</span></small>${esc(n.kind === 'robot' ? `“${n.text}”` : n.text)}</button>`).join('')}</div></div>`
-    : `<div class="log"><div class="side-head">Instruction it was given</div><p class="quote">“Place each tool into its matching position in the toolbox, then reset the robot arm.”</p><p class="side-note">WALL-OSS doesn’t explain what it’s doing. It goes straight from pictures to movements. RoboDojo saves no arm positions for this run, so there are no charts.</p></div>`;
   const arms = (what) => [{ key: `left_${what}`, name: 'Left', cls: 'c-grey', values: d[`left_${what}_cm`] }, { key: `right_${what}`, name: 'Right', cls: 'c-ink', values: d[`right_${what}_cm`] }];
-  const charts = d ? `<div class="charts">${chart('height', 'Hand height above the table', 'cm', arms('height'), d.times, total)}${chart('open', 'Gripper opening', 'cm', arms('open'), d.times, total)}</div>` : '';
-  return `${top}<div class="ep">${player}<aside class="side">${stats}${log}</aside></div>${charts}`;
+  const below = d ? `<div class="charts">${chart('height', 'Hand height', 'cm', arms('height'), d.times, total)}${chart('open', 'Gripper opening', 'cm', arms('open'), d.times, total)}
+    <div class="card log"><h2 class="side-head">What the planner said and did</h2><div class="log-list" id="log" tabindex="0">${d.notes.map((n, k) => `<button class="note-row ${n.kind}" data-t="${d.times[n.step]}" data-k="${k}"><small><span>${LABEL[n.kind]}</span><span>${clock(d.times[n.step])}</span></small>${esc(n.kind === 'robot' ? `“${n.text}”` : n.text)}</button>`).join('')}</div></div></div>` : '';
+  return `${top}<div class="ep"><aside class="card side"><h2 class="side-head">This run</h2><div class="mets">${stats}</div>${d ? '' : '<p class="side-note">RoboDojo saved no arm positions for this run, so there are no charts.</p>'}</aside>
+    ${player}<aside class="card side"><h2 class="side-head">Every run</h2><div class="others">${others}</div></aside></div>${below}`;
 }
 function wireRun(d) {
   const vid = document.getElementById('vid'), seek = document.getElementById('seek'), play = document.getElementById('play');
-  const ph = document.getElementById('ph'), time = document.getElementById('time'), log = document.getElementById('log');
+  const ph = document.getElementById('ph'), rest = document.getElementById('rest'), time = document.getElementById('time'), log = document.getElementById('log');
   const rows = log ? [...log.querySelectorAll('.note-row')] : [];
   let frame = 0, current = -1;
   const length = () => vid.duration || (d ? d.times[d.times.length - 1] : 36);
   const stepAt = (t) => { let a = 0, b = d.times.length - 1; while (a < b) { const m = (a + b + 1) >> 1; if (d.times[m] <= t + 0.02) a = m; else b = m - 1; } return a; };
   const draw = () => {
     const t = vid.currentTime, f = Math.min(1, t / length());
-    ph.style.left = `${100 * f}%`; if (document.activeElement !== seek || !vid.paused) seek.value = 1000 * f;
+    ph.style.left = rest.style.left = `${100 * f}%`; if (document.activeElement !== seek || !vid.paused) seek.value = 1000 * f;
     time.textContent = `${clock(t)} / ${clock(length())}`;
     if (!d) return;
     const step = stepAt(t);
@@ -218,7 +233,8 @@ function wireRun(d) {
     document.querySelectorAll('[data-speed]').forEach((x) => x.classList.toggle('on', x === b)); }; });
   const plots = [...document.querySelectorAll('.plot')];
   plots.forEach((p) => { p.onclick = (e) => { const b = p.getBoundingClientRect(); vid.currentTime = ((e.clientX - b.left) / b.width) * length(); }; });
-  const keys = (e) => { if (e.key === ' ' && e.target === document.body) { e.preventDefault(); toggle(); } };
+  const keys = (e) => { if (e.key === ' ' && e.target === document.body) { e.preventDefault(); toggle(); }
+    const to = { ArrowLeft: 'Previous', ArrowRight: 'Next' }[e.key]; if (to && e.target !== seek && !e.metaKey && !e.altKey) document.getElementById(to)?.click(); };
   document.addEventListener('keydown', keys);
   stop = () => { cancelAnimationFrame(frame); vid.pause(); document.removeEventListener('keydown', keys); };
   draw();
@@ -229,8 +245,9 @@ async function render() {
   const [page = '', arg] = location.hash.replace(/^#\/?/, '').split('/');
   if (stop) { stop(); stop = null; }
   const app = document.getElementById('app'), on = page === 'run' || page === 'all' ? 'runs' : page;
-  document.getElementById('nav').innerHTML = NAV.map(([k, l]) => `<a href="#/${k}"${k === on ? ' class="on" aria-current="page"' : ''}>${l}</a>`).join('') + `<a class="out" href="${REPO}" target="_blank" rel="noopener">Code ↗</a>`;
-  const pages = { '': pageHome, setup: pageSetup, runs: pageRuns, all: pageAll, results: pageResults, reflection: pageReflection };
+  document.getElementById('nav').innerHTML = `<div class="tabs">${NAV.map(([k, l]) => `<a href="#/${k}"${k === on ? ' class="on" aria-current="page"' : ''}>${l}</a>`).join('')}</div>` + `<span class="nav-btns"><a class="btn${page === 'map' ? ' primary' : ''}" href="#/map"${page === 'map' ? ' aria-current="page"' : ''}>System map</a><a class="btn" href="${REPO}" target="_blank" rel="noopener">Code ↗</a></span>`;
+  const pages = { '': pageHome, setup: pageSetup, runs: pageRuns, all: pageAll, results: pageResults, reflection: pageReflection, map: pageMap };
+  document.body.classList.toggle('on-map', page === 'map');
   try {
     if (page === 'run' && run(arg)) {
       const d = await load(arg);

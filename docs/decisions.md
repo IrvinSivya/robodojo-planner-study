@@ -1413,3 +1413,22 @@ Every entry above has a recorded reason (2026-12-10). Still to decide or measure
   marks the robot model in the charts and the current page in the menu.
 - **Also:** the table of runs where the planner said it was finished is now part of these reasons.
 - **Implemented:** `scripts/build_site_data.py`, `site/`, `tests/test_site.py`.
+
+### D78. The site gets a system map, a limitations table and less text (2026-12-23, asked for by Irvin)
+- **Map:** "System map" and "Code" are buttons at the top right. The map is the page Whybox (a
+  separate local tool) makes from this repo, drawn at commit 8a40a7c and shown as Whybox makes it.
+  `scripts/build_site_map.mjs` writes `site/map.html` and changes two things: corrections from a
+  check of the map against the code (`scripts/site_map_fixes.json`), and quotes from files that are
+  not in git, which are left out. It is a copy, so it must be built again when the code changes.
+- **One run:** the page shows the run's numbers next to the planners' average on the left, the video
+  in the middle and every other run on the right, with the charts and the planner's words below.
+- **Test runs:** the robot model alone and the video of all runs sit in their own row, so they no
+  longer look like part of the planner rows.
+- **Reflection:** limitations are one table. The mistake about a run cut off by a usage limit is
+  removed. The thinking mistake now says that a level is not a set number of tokens and that each
+  model has its own scale. Next steps names the data flywheel (analysis plan section 9) and says it
+  has not been run.
+- **"Planner" stays:** it is the usual word for the high-level part of a robot system that decides
+  the steps. Here it also moves the arms itself when it runs alone, which the setup page says.
+- **Implemented:** `site/`, `scripts/build_site_map.mjs`, `scripts/site_map_fixes.json`,
+  `tests/test_site.py`.

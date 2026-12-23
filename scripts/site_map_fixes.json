@@ -1,0 +1,162 @@
+{
+ "set": [
+  {
+   "at": "nodes.7.picture.items.3.label",
+   "was": "machine.yaml",
+   "now": "episodes.jsonl"
+  },
+  {
+   "at": "nodes.11.job",
+   "was": "Shows every run with its video.",
+   "now": "Shows the 13 pilot runs with their videos."
+  },
+  {
+   "at": "nodes.11.picture.says",
+   "was": "A visitor can open five pages on the site.",
+   "now": "The menu of the site has five pages."
+  },
+  {
+   "at": "edges.6.fails",
+   "was": "A login or network fault is rerun, at most 3 attempts in all. A plan usage limit is a pause that does not use an attempt.",
+   "now": "A network fault is rerun, at most 3 attempts in all. A planner that never answers stops the run. A ChatGPT plan limit is a pause that does not use an attempt; a Claude plan limit is not detected yet."
+  },
+  {
+   "at": "edges.6.twice",
+   "was": "The code we saw does not show this.",
+   "now": "A rerun starts the episode again from the start, in a new attempt folder."
+  },
+  {
+   "at": "edges.9.fails",
+   "was": "An error is caught by the runner as an infra_error and the episode is rerun.",
+   "now": "An arm A result file that cannot be read stops the run. A planner result file with broken JSON makes the episode rerun. A failed video copy is only logged."
+  },
+  {
+   "at": "edges.9.twice",
+   "was": "A line cut short by a crash cannot swallow the next row, which starts on a new line.",
+   "now": "Arm A results survive a restart and are never used twice. Each planner rerun gets a new attempt folder."
+  },
+  {
+   "at": "edges.15.label",
+   "was": "reads pilot run logs",
+   "now": "reads run logs"
+  },
+  {
+   "at": "edges.1.fails",
+   "was": "The runner catches it. A usage pause does not use an attempt; an infra_error is rerun, at most 3 attempts in all, then a failure labelled other.",
+   "now": "The runner catches faults, but a setup error stops the run. A usage pause does not use an attempt; an infra_error is rerun, at most 3 attempts in all, then a failure labelled other."
+  },
+  {
+   "at": "journeys.0.steps.6.caption",
+   "was": "The executor saves the episode files.",
+   "now": "The executor reads the result and keeps the logs."
+  },
+  {
+   "at": "questions.0.points.2",
+   "was": "The executor saves the episode files to the run results",
+   "now": "uni-robot-agent writes the episode files, the executor reads the result, and the runner logs one line"
+  },
+  {
+   "at": "questions.4.points.1",
+   "was": "A crash loses at most the running episode",
+   "now": "A crash loses at most the running episode, or the running launch in arm A"
+  },
+  {
+   "at": "questions.2.points.3",
+   "was": "The cost: a broken machine would otherwise turn every job into an other failure",
+   "now": "The reason: a broken machine would otherwise turn every job into an other failure"
+  },
+  {
+   "at": "stress.1.now",
+   "was": "A login or network fault is rerun, at most 3 attempts in all. A plan usage limit is a pause, not a result.",
+   "now": "A network fault is rerun, at most 3 attempts in all. A planner that never answers stops the run. A ChatGPT plan limit is a pause; a Claude plan limit is not detected yet."
+  },
+  {
+   "at": "stress.5.now",
+   "was": "Each row is flushed to disk before the next one starts, so a crash loses at most the running episode.",
+   "now": "Each row is flushed to disk before the next one starts. A crash loses at most the running episode, or in arm A the running launch (up to 10 layouts)."
+  },
+  {
+   "at": "stress.0.affects",
+   "was": [
+    "exec",
+    "runner",
+    "results",
+    "analysis",
+    "scripts",
+    "site"
+   ],
+   "now": [
+    "exec",
+    "runner",
+    "results",
+    "analysis"
+   ]
+  },
+  {
+   "at": "decisions.27.later",
+   "was": null,
+   "now": "D50: all arm C episodes share one WallX server and one bridge port, so arms B and C run one episode at a time"
+  },
+  {
+   "at": "decisions.22.later",
+   "was": null,
+   "now": "there are five planners since D31, all on plan logins"
+  },
+  {
+   "at": "decisions.21.later",
+   "was": null,
+   "now": "D72 leaves out 8 egg-holder layouts that fail the start-up check"
+  },
+  {
+   "at": "decisions.4.later",
+   "was": null,
+   "now": "one egg-holder layout replaced by D72"
+  },
+  {
+   "at": "decisions.8.later",
+   "was": "commits added by D34 to D37",
+   "now": "commits added by D34 to D37, D45, D46 and D62; ten in all"
+  },
+  {
+   "at": "decisions.59.later",
+   "was": "reasoning effort settled by D70; other planners settled by D65 and D70",
+   "now": "reasoning effort settled by D70; the other planners' model strings settled by D62 and D65"
+  },
+  {
+   "at": "decisions.47.later",
+   "was": null,
+   "now": "two Claude Opus 5.6 episodes added by D74"
+  },
+  {
+   "at": "more.1.title",
+   "was": "2026-12-10: P1 (Claude) runs on uni-robot-agent with a login-only patch (patches/uni-robot-agent/0001-keep-claude-pla...",
+   "now": "Patch 0001 lets the Claude planners use a Claude plan login."
+  },
+  {
+   "at": "more.13.title",
+   "was": "1.",
+   "now": "The Claude plan login is passed to Claude Code instead of being blanked."
+  },
+  {
+   "at": "more.18.title",
+   "was": "2.",
+   "now": "WallX keeps memory across chunks."
+  },
+  {
+   "at": "more.20.title",
+   "was": "5.",
+   "now": "Fork commit 5 logs each memory start of the robot model."
+  },
+  {
+   "at": "more.21.title",
+   "was": "8.",
+   "now": "Fork commit 8 ends an episode by its own deadline."
+  }
+ ],
+ "drop": [
+  "So arms B and C run on the August RoboDojo.",
+  "Still manual (need a GPU session, some need a person): chunk length, end-effector frame, execution, memory...",
+  "The harness itself marks a run that hits its wall-time limit as not accepted (session.py:588-590, fork fa7e3b8).",
+  "the Detail Description was added to RoboDojo on 2026-11-15 (commit 771a3ca), after the pinned commit."
+ ]
+}
