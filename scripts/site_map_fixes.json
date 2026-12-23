@@ -2,5 +2,13 @@
   {
     "was": "Machine settings, the shared WALL-OSS setup and process helpers used by the...",
     "now": "Machine settings, the shared WALL-OSS setup, and process helpers used by the..."
+  },
+  {
+    "was": "{\"label\":\"Demo\"},{\"label\":\"Setup\"}",
+    "now": "{\"label\":\"Overview\"},{\"label\":\"Setup\"}"
+  },
+  {
+    "was": "NAV: 5 entries: Demo, Setup",
+    "now": "NAV: 5 entries: Overview, Setup"
   }
 ]

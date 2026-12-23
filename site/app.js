@@ -6,7 +6,7 @@ let S = null;
 const details = {};   // run id -> per-step data
 let stop = null;      // cleans up the run page's listeners when leaving it
 
-const NAV = [['', 'Demo'], ['setup', 'Setup'], ['runs', 'Test runs'], ['results', 'Results'], ['reflection', 'Reflection']];
+const NAV = [['', 'Overview'], ['setup', 'Setup'], ['runs', 'Test runs'], ['results', 'Results'], ['reflection', 'Reflection']];
 const PLANNERS = ['astra', 'luna', 'opus56', 'opus', 'sonnet', 'haiku'];
 const ORDER = [...PLANNERS.flatMap((p) => [p, `${p}-robot`]), 'robot'];
 const LEVELS = ['low', 'medium', 'high', 'extra high', 'max'];
@@ -36,15 +36,15 @@ const ICON = {
 const icon = (k) => `<svg class="icon" viewBox="0 0 32 32" aria-hidden="true">${ICON[k]}</svg>`;
 const clock = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
 
-// ------------------------------------------------------------------ Demo
+// ------------------------------------------------------------------ Overview
 // The walkthrough: paste a Loom share link (or the path of a video file) into WALKTHROUGH in content.js.
 function pageHome() {
   const loom = WALKTHROUGH.match(/loom\.com\/(?:share|embed)\/([0-9a-f]+)/i);
-  const video = loom ? `<iframe src="https://www.loom.com/embed/${loom[1]}" title="Walkthrough of this site" allow="fullscreen" allowfullscreen></iframe>`
+  const video = loom ? `<iframe src="https://www.loom.com/embed/${loom[1]}?hide_owner=true&hide_share=true&hide_title=true&hideEmbedTopBar=true&hide_speed=true" title="Walkthrough of this site" allow="fullscreen" allowfullscreen></iframe>`
     : WALKTHROUGH ? `<video controls playsinline preload="metadata" src="${esc(WALKTHROUGH)}" aria-label="Walkthrough of this site"></video>`
     : '<div class="soon"><b>Walkthrough video coming soon</b></div>';
   return `<div class="home"><div class="head-row"><h1>${TITLE}</h1>
-      <a class="btn primary" href="#/runs">Watch and analyze test runs →</a></div><div class="demo">${video}</div></div>`;
+      <a class="btn primary" href="#/runs">Watch and analyze test runs →</a></div><div class="demo${loom ? ' loom' : ''}">${video}</div></div>`;
 }
 function pageAll() {
   const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -264,7 +264,7 @@ async function render() {
       app.innerHTML = pages[page](); document.title = TITLE;
       if (page === 'setup') wireFlow();
       if (page === 'runs') wireRuns();
-    } else { app.innerHTML = `<h1>Page not found</h1>${go('#/', 'Back to the demo')}`; document.title = TITLE; }
+    } else { app.innerHTML = `<h1>Page not found</h1>${go('#/', 'Back to the overview')}`; document.title = TITLE; }
   } catch (err) { app.innerHTML = '<h1>This page didn’t load</h1><p class="note">Reload to try again.</p>'; console.error(err); }
   scrollTo(0, 0);
 }

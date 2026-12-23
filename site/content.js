@@ -5,8 +5,8 @@
 const TITLE = 'Can Claude and GPT help a robot pack a toolbox?';
 const REPO = 'https://github.com/IrvinSivya/robodojo-planner-study';
 
-// The demo video, a walkthrough of this site. Paste its Loom share link here.
-const WALKTHROUGH = '';
+// The Overview page's video, a walkthrough of this site. Paste its Loom share link here.
+const WALKTHROUGH = 'https://www.loom.com/share/7f710218b5f641ecbf3d3e67ad2d3881';
 
 // Average thinking tokens per task on public tests, at the level each planner ran at (docs/decisions.md D70, D74).
 const THINKING = { astra: 26500, luna: 35400, opus56: 11700, opus: 24600, sonnet: 18400, haiku: 43000 };
