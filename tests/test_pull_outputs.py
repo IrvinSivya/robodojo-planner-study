@@ -11,7 +11,7 @@ ROOT = Path(__file__).parents[1]
 SCRIPT = ROOT / "scripts/pull_outputs.sh"
 FAKE_SSH = """#!/bin/bash
 # Stand-in for ssh: drop the options and the host, run the command here.
-while [ $# -gt 0 ]; do case "$1" in -o) shift 2;; -*) shift;; *) break;; esac; done
+while [ $# -gt 0 ]; do case "$1" in -o|-l) shift 2;; -*) shift;; *) break;; esac; done
 shift
 exec bash -c "$*"
 """
