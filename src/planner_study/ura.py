@@ -9,6 +9,14 @@ Settings that every planner condition must share live in configs/study.yaml unde
   plan logins only.
 - `skill_writing: false`, `sam3: false`, `depth: false` (amendment A5): packaged skills are
   read-only, no segmentation service, RGB images only.
+
+Every episode runs with `--deploy local`: the harness starts its own RoboDojo environment and
+supervises the episode, which is what `planner_study.outcomes` reads (decision D48).
+
+A machine adds only the options in MACHINE_FLAGS, each with a value: where services and files
+are and how long services may take to start or stop. Everything else stays as built here or at
+the harness default, including the episode time limit, the turn limit, the random seed and the
+provider retries (decisions D39, D48).
 """
 
 from __future__ import annotations
@@ -23,16 +31,20 @@ REQUIRED_PLANNER_RUN = {
     "sam3": False,
     "depth": False,
 }
-FIXED_FLAGS = (
-    "include-extra-task-requirements",
-    "vla-review",
-    "skill-writing",
-    "sam3",
-    "sam3-url",
-    "depth",
-    "action-profile",
-    "tool-profile",
-    "agent",
+# Options of `uni-robot-agent run` at the pinned fork; tests/fork checks the harness accepts them.
+MACHINE_FLAGS = (
+    "provider-url",
+    "action-model-url",
+    "cache-dir",
+    "runtime-python",
+    "native-root",
+    "assets-dir",
+    "env-gpu",
+    "env-port",
+    "host",
+    "startup-timeout-s",
+    "shutdown-timeout-s",
+    "log-level",
 )
 ARM_PROFILE = {"planner_alone": "direct", "planner_plus_model": "hybrid"}
 
@@ -41,6 +53,33 @@ def check_planner_run(settings: Mapping) -> None:
     for key, value in REQUIRED_PLANNER_RUN.items():
         if settings.get(key) is not value:
             raise ValueError(f"planner_run.{key} must be {value} (see docs/decisions.md)")
+
+
+def check_machine_options(extra: Sequence[str]) -> None:
+    words = list(extra)
+    while words:
+        word = words.pop(0)
+        if not word.startswith("--"):
+            raise ValueError(f"{word!r} in extra is not a --option")
+        flag, has_value, _ = word[2:].partition("=")
+        if flag not in MACHINE_FLAGS:
+            raise ValueError(f"--{flag} is fixed by the study and cannot be passed in extra")
+        if not has_value:
+            if not words:
+                raise ValueError(f"--{flag} needs a value")
+            words.pop(0)  # the value, even if it starts with "-"
+
+
+def without_provider_url(options: Sequence[str]) -> list[str]:
+    """`options` without `--provider-url` and its value."""
+    kept, words = [], list(options)
+    while words:
+        word = words.pop(0)
+        if word == "--provider-url":
+            del words[:1]  # its value
+        elif not word.startswith("--provider-url="):
+            kept.append(word)
+    return kept
 
 
 def planner_command(
@@ -54,8 +93,10 @@ def planner_command(
 ) -> list[str]:
     """Arguments for `uni-robot-agent run`, without the executable.
 
-    `extra` carries machine-specific service options (URLs, GPU, SAM3); it may not override
-    the shared settings above.
+    `extra` carries machine-specific options (MACHINE_FLAGS, as `--flag value` or
+    `--flag=value`); anything else is refused, so a machine cannot change what the planner runs
+    with. A Codex planner never gets `--provider-url` (D67): with it the harness moves
+    CODEX_HOME to the run folder and wants an API key, so the ChatGPT plan login is not used.
     """
     check_planner_run(cfg["planner_run"])
     condition = next(c for c in cfg["conditions"] if c["id"] == condition_id)
@@ -65,9 +106,9 @@ def planner_command(
     if not planner.get("model"):
         name = condition["planner"]
         raise ValueError(f"planner {name}: model not fixed yet (set after the pilot)")
-    for flag in FIXED_FLAGS:
-        if any(arg.split("=")[0].lstrip("-").removeprefix("no-") == flag for arg in extra):
-            raise ValueError(f"--{flag} is fixed by the study and cannot be passed in extra")
+    check_machine_options(extra)
+    if planner["agent"] == "codex":
+        extra = without_provider_url(extra)
 
     profile = ARM_PROFILE[condition["arm"]]
     args = [
@@ -80,10 +121,16 @@ def planner_command(
         "--no-skill-writing",
         "--no-sam3",
         "--no-depth",
+        "--deploy", "local",
         "--output-dir", str(output_dir),
     ]  # fmt: skip
     if planner.get("reasoning_effort"):
-        args += ["--reasoning-effort", planner["reasoning_effort"]]
+        # The harness refuses --reasoning-effort for Claude Code (D69).
+        flag = "--claude-effort" if planner["agent"] == "claude_code" else "--reasoning-effort"
+        args += [flag, planner["reasoning_effort"]]
     if profile == "hybrid":
-        args += ["--action-model-binding", cfg["upstream"]["wallx_robodojo_binding"]]
+        args += [
+            "--action-model-binding", cfg["upstream"]["wallx_robodojo_binding"],
+            "--action-model-checkpoint-sha256", cfg["upstream"]["wallx_checkpoint_sha256"],
+        ]  # fmt: skip
     return args + list(extra)

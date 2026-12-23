@@ -106,7 +106,3 @@ class RawEpisode:
             mode="r",
             shape=(len(self), IMAGE_HEIGHT, IMAGE_WIDTH, 3),
         )
-
-
-def is_complete(folder: str | Path) -> bool:
-    return (Path(folder) / "meta.json").exists()

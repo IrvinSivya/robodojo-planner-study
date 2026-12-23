@@ -1,0 +1,49 @@
+From 8492b49d28fa8b10c4d57f09444dea9496e75ca9 Mon Sep 17 00:00:00 2001
+From: IrvinSivya <122709176+IrvinSivya@users.noreply.github.com>
+Date: Wed, 16 Dec 2026 03:00:27 -0500
+Subject: [PATCH 7/9] Start the PhysX monitor before Isaac, as RoboDojo's eval
+ client does
+
+RoboDojo's PhysX warning monitor tees stdout and stderr through pipes
+and must start before AppLauncher, so that Kit inherits the redirected
+file descriptors (physx_warning_monitor.py, start(); RoboDojo's eval
+client does this in src/eval_client/main.py:118-128). The environment
+server started it after AppLauncher, so PhysX warnings printed by Kit
+could bypass the monitor and an episode RoboDojo would flag could go
+unflagged.
+
+Start it first, with the same task rule as before. The zero-delay
+camera check and everything after AppLauncher are unchanged.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+---
+ .../integrations/robodojo/environment/server.py       | 11 +++++++----
+ 1 file changed, 7 insertions(+), 4 deletions(-)
+
+diff --git a/uni_robot_agent/integrations/robodojo/environment/server.py b/uni_robot_agent/integrations/robodojo/environment/server.py
+index 6a9e3ac..65fb302 100644
+--- a/uni_robot_agent/integrations/robodojo/environment/server.py
++++ b/uni_robot_agent/integrations/robodojo/environment/server.py
+@@ -184,15 +184,18 @@ def main(argv=None, *, integration="robodojo", runtime=native_compat):
+     app = None
+     adapter = None
+     try:
+-        app = AppLauncher(headless=True, enable_cameras=True, video=True, kit_args=kit_args).app
+-        if not zero_delay_active():
+-            raise RuntimeError("RoboDojo zero-delay Kit settings are not active")
+-        print("[uni-robot-agent] RoboDojo zero-delay Kit settings active", flush=True)
++        # Start before AppLauncher so Kit inherits the redirected stdout/stderr, as RoboDojo's
++        # eval client does (src/eval_client/main.py:118-128); otherwise Kit's PhysX warnings
++        # can bypass the monitor.
+         from src.eval_client.physx_warning_monitor import get_monitor
+ 
+         physx_monitor = runtime.physx_monitor_needed(args.task, root=native_root)
+         print(f"[uni-robot-agent] PhysX monitor enabled={physx_monitor} (task={args.task})", flush=True)
+         get_monitor().start(enabled=physx_monitor)
++        app = AppLauncher(headless=True, enable_cameras=True, video=True, kit_args=kit_args).app
++        if not zero_delay_active():
++            raise RuntimeError("RoboDojo zero-delay Kit settings are not active")
++        print("[uni-robot-agent] RoboDojo zero-delay Kit settings active", flush=True)
+         native = runtime.create_native(args.task, app, args.output_dir, root=native_root)
+         adapter = runtime.create_adapter(native, args.output_dir, args.layout, args.layout_sha256,
+                           episode_id=args.run_id, ik_joint_delta_guard=args.ik_joint_delta_guard, depth_enabled=not args.no_depth,

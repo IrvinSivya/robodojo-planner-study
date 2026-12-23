@@ -1,0 +1,58 @@
+From 5c0dff8043ec2957a7b4bfadd69d00fafacc3afe Mon Sep 17 00:00:00 2001
+From: IrvinSivya <122709176+IrvinSivya@users.noreply.github.com>
+Date: Wed, 16 Dec 2026 03:03:03 -0500
+Subject: [PATCH 8/9] End local episodes by their own deadline before the
+ supervisor's
+
+With --deploy local, the supervisor's episode deadline started when the
+evaluator process started, a few seconds before the session started
+its own. The supervisor therefore always fired first and interrupted
+the evaluator with SIGINT. The episode then ended as "cancelled": the
+session never took its wall_time_limit path, so the environment ran no
+final check, and a tool call still in flight could lose the outcome.
+
+Give the evaluator an explicit episode deadline when it starts, and
+keep the supervisor's deadline FINISH_GRACE_S (300 s) later as a
+backstop. A time-limited episode now ends through the session's normal
+wall_time_limit path: final check, outcome and video are written before
+the process exits. The time the agent gets is unchanged.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+---
+ uni_robot_agent/services/deployment/manager.py | 13 ++++++++++++-
+ 1 file changed, 12 insertions(+), 1 deletion(-)
+
+diff --git a/uni_robot_agent/services/deployment/manager.py b/uni_robot_agent/services/deployment/manager.py
+index b9a9600..0d54e10 100644
+--- a/uni_robot_agent/services/deployment/manager.py
++++ b/uni_robot_agent/services/deployment/manager.py
+@@ -15,6 +15,11 @@ from .process import OwnedProcess, cancellation_signals, gpu_environment, requir
+ from .runtime import runtime_for
+ 
+ 
++# Time the evaluator gets after the episode deadline to finish the episode before the
++# supervisor interrupts it.
++FINISH_GRACE_S = 300
++
++
+ class Deployment:
+     """An owned service handle. External URLs never create this handle."""
+ 
+@@ -142,10 +147,16 @@ def run_local(args):
+             child = OwnedProcess([sys.executable, '-c',
+                 'from uni_robot_agent.services.deployment.manager import evaluator_entry; evaluator_entry()'],
+                 shutdown_timeout=args.shutdown_timeout_s)
++            deadline = None
++            if args.episode_timeout_s:
++                # The episode's own deadline ends the agent first, so the session finishes the
++                # episode normally (final check, outcome, video). The supervisor's deadline is a
++                # backstop for a session that cannot finish.
++                args._episode_deadline = time.time() + args.episode_timeout_s
++                deadline = time.monotonic() + args.episode_timeout_s + FINISH_GRACE_S
+             # Parent survives episode timeout to release its own environment process group.
+             child.start(input_data=json.dumps(vars(args), default=str).encode())
+             status['state'] = 'evaluating'
+-            deadline = time.monotonic() + args.episode_timeout_s if args.episode_timeout_s else None
+             while True:
+                 if service.process.process.poll() is not None:
+                     status.update(state='environment_failed', error='Owned environment exited during evaluation')

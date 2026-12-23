@@ -1,7 +1,7 @@
 """RoboDojo end-effector actor (WALL-OSS) and plan-login changes; no simulator needed.
 
 The keyframe-memory tests load XPolicyLab's own client state class and need
-XPOLICYLAB_ROOT pointing at XPolicyLab 6baccd57; they are skipped otherwise.
+XPOLICYLAB_ROOT pointing at XPolicyLab e17e8b0; they are skipped otherwise.
 """
 
 import os
@@ -33,6 +33,7 @@ from uni_robot_agent.services.environment.contracts import (
     EnvironmentDescription,
     PoseCommand,
 )
+from uni_robot_agent.tools.hybrid.adapters.arm_gripper import correction_descriptions
 from uni_robot_agent.tools.hybrid.observations import HistoryImage, ObservationInputs
 
 XPOLICYLAB_ROOT = os.environ.get("XPOLICYLAB_ROOT")
@@ -158,6 +159,31 @@ def test_decode_converts_native_targets_and_uses_native_solver():
     assert left.gripper == 1.0
 
 
+def test_one_active_arm_keeps_the_other_at_its_measured_pose():
+    # Found in the 2026-12-16 smoke: actor_act with active_groups ["left"] failed with
+    # KeyError 'position' before any step, because the idle arm got a joint target.
+    b = binding()
+    assert all(control.commands == ["pose"] for control in b.controls.values())
+    # What the planner is told about the actor still follows the environment's controls.
+    declared = {name: arm.control for name, arm in b.arms.items()}
+    assert b.capabilities.corrections == correction_descriptions(declared, edit=True)
+    target = np.asarray(NATIVE["left"]) + [0.01, 0, 0, 0, 0, 0, 0]
+    shifted_right = np.asarray(NATIVE["right"]) + [0.05, 0, 0, 0, 0, 0, 0]
+    chunk = NumericChunk(actions=[[*target, 1.0, *shifted_right, 0.0]] * 32)
+    scope = {"active_groups": ["left"], "openings": {}, "opening_requests": {}}
+    manifest = {"state": state()}
+    proposal = b.decode_prediction(chunk, manifest, {}, scope)
+    command = b.compile_row(
+        proposal.rows[0], SimpleNamespace(model_dump=lambda mode: manifest["state"])
+    )
+    assert isinstance(command, PoseCommand) and command.solver == "native"
+    measured = manifest["state"]["arms"]["right"]
+    np.testing.assert_allclose(
+        command.arms["right"].pose.position, measured["control_pose"]["position"], atol=1e-9
+    )
+    assert command.arms["right"].gripper == measured["gripper_command"]
+
+
 def test_encode_observation_carries_head_history(tmp_path):
     b = binding()
     paths, history = {}, []
@@ -237,7 +263,7 @@ def history_observation(steps):
 @pytest.fixture
 def memory():
     if not XPOLICYLAB_ROOT:
-        pytest.skip("set XPOLICYLAB_ROOT to XPolicyLab 6baccd57")
+        pytest.skip("set XPOLICYLAB_ROOT to XPolicyLab e17e8b0")
     from uni_robot_agent.services.actor.backends.xpolicylab.kfmem import (
         MemorySession,
         load_state_type,
@@ -285,6 +311,20 @@ def test_memory_restarts_when_no_step_ran(memory):
     assert server.resets == 2
 
 
+def test_memory_logs_every_start_with_its_reason(memory, capsys):
+    # Decision D15: memory restarts per arm C episode are counted from these lines.
+    _, session = memory
+    ask(session, [100])
+    ask(session, range(100, 117))
+    ask(session, range(140, 157))
+    ask(session, [156])
+    lines = [x for x in capsys.readouterr().err.splitlines() if "keyframe memory start" in x]
+    assert len(lines) == session.restarts == 3
+    assert lines[0].endswith("at step 100: first request")
+    assert lines[1].endswith("at step 156: 40 steps since the last request (limit 16)")
+    assert lines[2].endswith("at step 156: no step since the last request")
+
+
 def test_memory_requires_state_in_reply(memory):
     _, session = memory
     session.prepare(history_observation([0]), {"instruction": "x"})
@@ -293,12 +333,15 @@ def test_memory_requires_state_in_reply(memory):
 
 
 def test_memory_config_requires_task_id():
-    from uni_robot_agent.services.actor.backends.xpolicylab.config import XPolicyLabConfig
+    from uni_robot_agent.services.actor.backends.xpolicylab.config import (
+        XPOLICYLAB_REVISION,
+        XPolicyLabConfig,
+    )
 
     base = dict(
         upstream_url="ws://127.0.0.1:1",
         xpolicylab_root="/x",
-        upstream_revision="6baccd57ff958570d0db1588370289ee36c8bb70",
+        upstream_revision=XPOLICYLAB_REVISION,
         model="w",
         model_config_name="c",
         checkpoint_sha256="0" * 64,
@@ -344,6 +387,118 @@ def test_adapter_records_one_head_frame_per_step():
     )  # same tick re-observed keeps the latest render
 
 
+def test_adapter_finish_creates_the_video_folder(tmp_path):
+
+    saved = []
+
+    def save_video(slot, path, tag):
+        assert Path(path).parent.is_dir()
+        saved.append((slot, path, tag))
+
+    adapter = finishing_adapter(tmp_path, save_video)
+    outcome = adapter.finish("stopped")
+    assert saved == [(0, str(tmp_path / "videos" / "episode.mp4"), "stopped")]
+    assert outcome["native_unstable"] is False
+    assert outcome["video_error"] is None
+
+
+def finishing_adapter(tmp_path, save_video):
+    from uni_robot_agent.integrations.robodojo.environment.adapter import Adapter
+
+    adapter = object.__new__(Adapter)
+    adapter.output, adapter.slot, adapter.sealed, adapter.started = tmp_path, 0, False, False
+    adapter.stop_reason, adapter.finish_request = None, None
+    adapter.layout_id, adapter.video_error = 13, None
+    adapter.env = SimpleNamespace(
+        save_video=save_video,
+        success=[False],
+        end_flag=[False],
+        take_action_cnt=[0],
+        step_lim=10,
+        unstable_envs=set(),
+    )
+    return adapter
+
+
+def test_adapter_finish_keeps_the_outcome_when_the_video_fails(tmp_path):
+    def save_video(slot, path, tag):
+        raise OSError("disk full")
+
+    outcome = finishing_adapter(tmp_path, save_video).finish("stopped")
+    assert outcome["video_error"] == "OSError: disk full"
+    assert outcome["complete"] is False and outcome["layout_id"] == 13
+
+
+def test_adapter_resets_with_the_layout_id_as_seed(tmp_path):
+    """Arm A seeds each episode with its layout id; the planner arms must do the same."""
+    from uni_robot_agent.integrations.robodojo.environment.adapter import Adapter
+
+    layout = tmp_path / "make_kong_13.json"
+    layout.write_text("{}")
+    resets = []
+
+    class Stop(Exception):
+        pass
+
+    def reset(seed):
+        resets.append((seed, dict(env.seed_manager.seed_info)))
+        raise Stop  # the rest of start() needs the simulator
+
+    env = SimpleNamespace(
+        seed_manager=SimpleNamespace(task_name="make_kong", seed_info={}), reset=reset
+    )
+    adapter = object.__new__(Adapter)
+    adapter.started, adapter.env, adapter.layout, adapter.layout_id = False, env, layout, None
+    with pytest.raises(Stop):
+        adapter.start()
+    assert resets == [([13], {13: {"scene_layout": str(layout)}})]
+    assert adapter.layout_id == 13
+
+    for name in ("make_kong.json", "swap_blocks_13.json", "make_kong_13.json.bak"):
+        adapter = object.__new__(Adapter)
+        adapter.started, adapter.env, adapter.layout = False, env, tmp_path / name
+        with pytest.raises(ValueError, match="<task>_<id>.json"):
+            adapter.start()
+
+
+def test_adapter_outcome_flags_native_unstable_without_changing_score():
+    from uni_robot_agent.integrations.robodojo.environment.adapter import Adapter
+
+    adapter = object.__new__(Adapter)
+    adapter.slot = 0
+    adapter.stop_reason, adapter.finish_request = None, None
+    adapter.layout_id, adapter.video_error = 4, None
+    adapter.env = SimpleNamespace(
+        success=[False],
+        end_flag=[True],
+        take_action_cnt=[3],
+        step_lim=10,
+        unstable_envs={0},
+        get_score=lambda: None,
+        reward_manager=SimpleNamespace(get_score=lambda: [40.0]),
+    )
+    outcome = adapter.outcome()
+    assert outcome["native_unstable"] is True
+    assert outcome["native_physx_broken"] is False
+    assert outcome["native_score"] == 0.4
+    adapter.env.unstable_envs = set()
+    assert adapter.outcome()["native_unstable"] is False
+    assert adapter.outcome()["native_score"] == 0.4
+
+    broken, fatal = set(), [False]
+    adapter.env.physx_monitor_enabled = True
+    adapter.env._physx_get_monitor = lambda: SimpleNamespace(
+        get_broken_envs=lambda: set(broken), is_fatal=lambda: fatal[0]
+    )
+    assert adapter.outcome()["native_physx_broken"] is False
+    broken.add(0)
+    assert adapter.outcome()["native_physx_broken"] is True
+    broken.clear()
+    fatal[0] = True
+    assert adapter.outcome()["native_physx_broken"] is True
+    assert adapter.outcome()["native_score"] == 0.4
+
+
 # --- Claude plan login ------------------------------------------------------
 
 
@@ -377,6 +532,21 @@ def run_claude_agent(monkeypatch, api_key):
     return {**os.environ, **captured["env"]}
 
 
+def test_physx_monitor_follows_robodojo_rule(tmp_path):
+    # Decision D37: the PhysX monitor is on for the same tasks as in arm A's evaluator.
+    from uni_robot_agent.integrations.robodojo.environment.native_compat import (
+        physx_monitor_needed,
+    )
+
+    config = tmp_path / "task/RoboDojo/config"
+    config.mkdir(parents=True)
+    (config / "fill_egg_holder.yml").write_text("Articulation:\n  egg_holder: {}\n")
+    (config / "make_kong.yml").write_text("Articulation: {}\nRigidObject:\n  tile: {}\n")
+    assert physx_monitor_needed("fill_egg_holder", root=tmp_path)
+    assert not physx_monitor_needed("make_kong", root=tmp_path)
+    assert physx_monitor_needed("not_a_task", root=tmp_path)
+
+
 def test_claude_plan_token_reaches_claude_code(monkeypatch):
     assert run_claude_agent(monkeypatch, None)["CLAUDE_CODE_OAUTH_TOKEN"] == "plan-token"
 
@@ -406,3 +576,164 @@ def test_installed_skills_match_the_frozen_manifest():
         if p.is_file()
     }
     assert found == manifest["files"]
+
+
+@pytest.mark.parametrize(
+    "reason", ["agent_stopped_early", "session_finished", "cancelled", "agent_error"]
+)
+def test_every_episode_end_runs_the_final_check(tmp_path, reason):
+    """RoboDojo's evaluator runs the final check whenever a policy returns; so must the fork."""
+    checks = []
+
+    def get_reward(final_check):
+        checks.append(final_check)
+        return [1.0]
+
+    adapter = finishing_adapter(tmp_path, lambda *a: None)
+    adapter.started = True
+    adapter.env.reward_manager = SimpleNamespace(get_reward=get_reward, get_score=lambda: [0.0])
+    outcome = adapter.finish(reason)
+    assert checks == [True]
+    assert outcome["task_success"] is True and outcome["complete"] is True
+
+    unstable = finishing_adapter(tmp_path, lambda *a: None)
+    unstable.started, unstable.env.unstable_envs = True, {0}
+    unstable.env.reward_manager = SimpleNamespace(get_reward=get_reward, get_score=lambda: [0.0])
+    assert unstable.finish(reason)["task_success"] is None
+
+    broken = finishing_adapter(tmp_path, lambda *a: None)
+    broken.started, broken.env.physx_monitor_enabled = True, True
+    broken.env._physx_get_monitor = lambda: SimpleNamespace(
+        get_broken_envs=lambda: {0}, is_fatal=lambda: False
+    )
+    broken.env.reward_manager = SimpleNamespace(get_reward=get_reward, get_score=lambda: [0.0])
+    outcome = broken.finish(reason)
+    assert outcome["task_success"] is None and outcome["native_physx_broken"] is True
+    assert checks == [True]
+
+
+def test_local_episode_deadline_fires_before_the_supervisor(tmp_path, monkeypatch):
+    """The session's own deadline ends the episode; the supervisor waits FINISH_GRACE_S more."""
+    import json
+    import subprocess
+    import time
+
+    from uni_robot_agent.services.deployment import manager
+
+    sent = {}
+
+    class Service:
+        url, info, record = "http://env", {}, {"runtime": "fake"}
+        process = SimpleNamespace(process=SimpleNamespace(poll=lambda: None))
+
+        def __init__(self, *args):
+            pass
+
+        def start(self):
+            pass
+
+        def close(self):
+            pass
+
+    class Child:
+        def __init__(self, *args, **kwargs):
+            def wait(timeout):
+                time.sleep(timeout)
+                raise subprocess.TimeoutExpired("child", timeout)
+
+            self.process = SimpleNamespace(wait=wait)
+
+        def start(self, input_data):
+            sent.update(json.loads(input_data))
+
+        def close(self, sig):
+            pass
+
+    monkeypatch.setattr(manager, "Deployment", Service)
+    monkeypatch.setattr(manager, "OwnedProcess", Child)
+    monkeypatch.setattr(manager, "adapter_for", lambda args: None)
+    monkeypatch.setattr(manager, "FINISH_GRACE_S", 0.5)
+    args = SimpleNamespace(
+        output_dir=str(tmp_path),
+        integration="robodojo",
+        episode_timeout_s=0.2,
+        shutdown_timeout_s=1,
+        monitor=False,
+    )
+    started = time.time()
+    assert manager.run_local(args) == 124
+    elapsed = time.time() - started
+    assert abs(sent["_episode_deadline"] - (started + 0.2)) < 0.1
+    assert elapsed >= 0.7
+    status = json.loads(next(tmp_path.glob("*/supervisor.json")).read_text())
+    assert status["state"] == "episode_timeout"
+
+
+def test_the_harness_accepts_every_study_command():
+    """The study's planner commands, with every machine option, parse with the fork's own CLI."""
+    import argparse
+    import importlib.util
+    import sys
+
+    import yaml
+    from uni_robot_agent import cli
+
+    root = Path(__file__).parents[2]
+    spec = importlib.util.spec_from_file_location("study_ura", root / "src/planner_study/ura.py")
+    ura = importlib.util.module_from_spec(spec)
+    sys.modules["study_ura"] = ura
+    spec.loader.exec_module(ura)
+    cfg = yaml.safe_load((root / "configs/study.yaml").read_text())
+    for planner in cfg["planners"].values():
+        planner["model"] = "model-id"
+    extra = []
+    for flag in ura.MACHINE_FLAGS:
+        extra += [f"--{flag}", "1" if flag.endswith(("-s", "-gpu", "-port")) else "INFO"]
+    parser = cli.build_parser(cli.load_integration("robodojo").get_integration_spec())
+    for condition in cfg["conditions"]:
+        if condition["arm"] == "model_alone":
+            continue
+        args = ura.planner_command(
+            cfg,
+            condition["id"],
+            "make_kong",
+            Path("make_kong_13.json"),
+            "0" * 64,
+            Path("out"),
+            extra,
+        )
+        parsed = parser.parse_args(args)
+        assert isinstance(parsed, argparse.Namespace) and parsed.deploy == "local"
+        assert parsed.include_extra_task_requirements is False and parsed.max_turns == 0
+
+
+def test_the_session_gives_the_agent_the_time_left_before_the_deadline(monkeypatch):
+    """The deadline the supervisor sends (fork commit 8) becomes the agent's own time budget."""
+    import time
+
+    from uni_robot_agent import session as session_module
+
+    budgets = []
+
+    class Stop(Exception):
+        pass
+
+    def create_agent(backend, *, model, timeout_s, **options):
+        budgets.append(timeout_s)
+        raise Stop  # the rest of start() needs a running environment
+
+    monkeypatch.setattr(session_module, "create_agent", create_agent)
+    monkeypatch.setattr(
+        session_module,
+        "get_agent_backend",
+        lambda name: SimpleNamespace(config_options=lambda args: {}),
+    )
+    args = SimpleNamespace(
+        agent_backend="claude_code",
+        model="m",
+        episode_timeout_s=10800,
+        _episode_deadline=time.time() + 100,
+    )
+    with pytest.raises(Stop):
+        session_module.Session._from_resolved(args).start()
+    assert 99 < budgets[0] <= 100

@@ -1,0 +1,185 @@
+{
+ "set": [
+  {
+   "at": "nodes.0.job",
+   "was": "Goes through every condition, task and layout. It continues after a stop, and reruns an episode that a technical fault spoiled, up to 3 attempts in all.",
+   "now": "Goes through every condition, task, and layout. It continues after a stop, and reruns an episode that a technical fault spoiled, up to 3 attempts in all."
+  },
+  {
+   "at": "nodes.1.files.2.note",
+   "was": "Machine settings, the shared WALL-OSS setup and process helpers used by the...",
+   "now": "Machine settings, the shared WALL-OSS setup, and process helpers used by the..."
+  },
+  {
+   "at": "nodes.2.job",
+   "was": "The robot simulator and benchmark: the tasks, the robot and the score. Its own evaluator runs arm A. In arms B and C uni-robot-agent runs it.",
+   "now": "The robot simulator and benchmark: the tasks, the robot, and the score. Its own evaluator runs arm A. In arms B and C uni-robot-agent runs it."
+  },
+  {
+   "at": "nodes.6.tech",
+   "was": "JSONL, logs and videos",
+   "now": "JSONL, logs, and videos"
+  },
+  {
+   "at": "nodes.7.job",
+   "was": "Conditions, planners, tasks, sealed starting layouts and pinned versions. A machine file holds paths, ports and time limits.",
+   "now": "Conditions, planners, tasks, sealed starting layouts, and pinned versions. A machine file holds paths, ports, and time limits."
+  },
+  {
+   "at": "nodes.10.job",
+   "was": "Shows the 13 pilot runs with video, tools placed and why none passed. Planner runs also have charts and what the planner said.",
+   "now": "Shows the 13 pilot runs with video, tools placed, and why none passed. Planner runs also have charts and what the planner said."
+  },
+  {
+   "at": "nodes.11.job",
+   "was": "Checks the GPU machine before a study run: versions, disk, GPU memory and test episodes on layouts that the study does not use. A person starts it.",
+   "now": "Checks the GPU machine before a study run: versions, disk, GPU memory, and test episodes on layouts that the study does not use. A person starts it."
+  },
+  {
+   "at": "journeys.0.steps.0.caption",
+   "was": "A person starts run_study.py. It reads the conditions, tasks and starting layouts.",
+   "now": "A person starts run_study.py. It reads the conditions, tasks, and starting layouts."
+  },
+  {
+   "at": "journeys.1.steps.0.caption",
+   "was": "A person starts run_study.py. It reads the conditions, tasks and starting layouts.",
+   "now": "A person starts run_study.py. It reads the conditions, tasks, and starting layouts."
+  },
+  {
+   "at": "journeys.1.steps.7.caption",
+   "was": "uni-robot-agent moves the robot. This repeats until the planner stops, the steps run out or 3 h are over.",
+   "now": "uni-robot-agent moves the robot. This repeats until the planner stops, the steps run out, or 3 h are over."
+  },
+  {
+   "at": "journeys.2.steps.9.caption",
+   "was": "uni-robot-agent runs them in RoboDojo. This repeats until the planner stops, the steps run out or 3 h are over.",
+   "now": "uni-robot-agent runs them in RoboDojo. This repeats until the planner stops, the steps run out, or 3 h are over."
+  },
+  {
+   "at": "journeys.4.steps.1.caption",
+   "was": "It writes the scores, the charts' numbers and the videos for the site.",
+   "now": "It writes the scores, the charts' numbers, and the videos for the site."
+  },
+  {
+   "at": "decisions.5.choice",
+   "was": "A new connector passes arm poses, gripper values and WALL-OSS's keyframe memory. At most 16 of the 32 actions in a chunk are run.",
+   "now": "A new connector passes arm poses, gripper values, and WALL-OSS's keyframe memory. At most 16 of the 32 actions in a chunk are run."
+  },
+  {
+   "at": "decisions.8.choice",
+   "was": "A fixed hash rule picks 10 layouts per task, the same for every condition. They are never used for training, pilot runs or debugging.",
+   "now": "A fixed hash rule picks 10 layouts per task, the same for every condition. They are never used for training, pilot runs, or debugging."
+  },
+  {
+   "at": "decisions.15.title",
+   "was": "Run arm A, Opus, Sonnet and Astra in the first week",
+   "now": "Run arm A, Opus, Sonnet, and Astra in the first week"
+  },
+  {
+   "at": "decisions.20.why",
+   "was": "Results exist for a robot model alone and for a planner alone. The notes found none that compare all three in one public harness, with an open robot model, several planners, no memory and no tuning on the test tasks.",
+   "now": "Results exist for a robot model alone and for a planner alone. The notes found none that compare all three in one public harness, with an open robot model, several planners, no memory, and no tuning on the test tasks."
+  },
+  {
+   "at": "decisions.20.alternatives.1.worse",
+   "was": "Other harnesses, layouts and versions, so no fair pairs.",
+   "now": "Other harnesses, layouts, and versions, so no fair pairs."
+  },
+  {
+   "at": "decisions.20.picked.worse",
+   "was": "Three setups to build, check and run: 880 episodes.",
+   "now": "Three setups to build, check, and run: 880 episodes."
+  },
+  {
+   "at": "decisions.21.title",
+   "was": "Decide after each planner run: stop, wait, rerun or count",
+   "now": "Decide after each planner run: stop, wait, rerun, or count"
+  },
+  {
+   "at": "decisions.22.why",
+   "was": "The owner chose it as up to date, consistent across arms and easier to defend. The old version lacked upstream's camera fix, so each camera frame was one render behind the physics.",
+   "now": "The owner chose it as up to date, consistent across arms, and easier to defend. The old version lacked upstream's camera fix, so each camera frame was one render behind the physics."
+  },
+  {
+   "at": "decisions.29.why",
+   "was": "RoboDojo's rules list RGB images, robot state and camera calibration as permitted observations, but not depth. Arm A also sees only RGB images, so all arms match.",
+   "now": "RoboDojo's rules list RGB images, robot state, and camera calibration as permitted observations, but not depth. Arm A also sees only RGB images, so all arms match."
+  },
+  {
+   "at": "decisions.30.alternatives.0.better",
+   "was": "Free to use hints, memory and more seeds.",
+   "now": "Free to use hints, memory, and more seeds."
+  },
+  {
+   "at": "decisions.37.why",
+   "was": "The pilot runs on tasks outside the 8, and should use the same executors, records and limits as the study so its minutes, memory and plan-limit numbers carry over. Before, the runner took its tasks from configs/study.yaml whatever the layout file, so a pilot task could not run.",
+   "now": "The pilot runs on tasks outside the 8, and should use the same executors, records, and limits as the study so its minutes, memory and plan-limit numbers carry over. Before, the runner took its tasks from configs/study.yaml whatever the layout file, so a pilot task could not run."
+  },
+  {
+   "at": "decisions.38.choice",
+   "was": "If the simulator, harness or network breaks, the same layout starts again. After 3 spoiled attempts it counts as a failure.",
+   "now": "If the simulator, harness, or network breaks, the same layout starts again. After 3 spoiled attempts it counts as a failure."
+  },
+  {
+   "at": "decisions.41.title",
+   "was": "Metrics, tests and corrections",
+   "now": "Metrics, tests, and corrections"
+  },
+  {
+   "at": "decisions.50.picked.worse",
+   "was": "One task, one layout and one try each, so it cannot rank models or arms.",
+   "now": "One task, one layout, and one try each, so it cannot rank models or arms."
+  },
+  {
+   "at": "decisions.52.choice",
+   "was": "The site gets a system map, a limitations table and less text.",
+   "now": "The site gets a system map, a limitations table, and less text."
+  },
+  {
+   "at": "decisions.61.choice",
+   "was": "Outputs of checks run before the study stay out of git: logs, tool output, images and videos. Rows of study episodes will be committed.",
+   "now": "Outputs of checks run before the study stay out of git: logs, tool output, images, and videos. Rows of study episodes will be committed."
+  },
+  {
+   "at": "decisions.61.why",
+   "was": "They are not study data and use layouts or tasks outside the sealed set. Run logs and tool output can hold account and machine details, which a public repo must not carry, and the videos are about 180 MB. The findings, numbers and commits they led to are in the decisions log.",
+   "now": "They are not study data and use layouts or tasks outside the sealed set. Run logs and tool output can hold account and machine details, which a public repo must not carry, and the videos are about 180 MB. The findings, numbers, and commits they led to are in the decisions log."
+  },
+  {
+   "at": "decisions.64.title",
+   "was": "Model strings for Claude Sonnet, Claude Haiku and GPT-6 Luna",
+   "now": "Model strings for Claude Sonnet, Claude Haiku, and GPT-6 Luna"
+  },
+  {
+   "at": "decisions.64.choice",
+   "was": "The exact model names are claude-sonnet-5-5, claude-haiku-5-5 and gpt-6-luna. All five planners now have one.",
+   "now": "The exact model names are claude-sonnet-5-5, claude-haiku-5-5, and gpt-6-luna. All five planners now have one."
+  },
+  {
+   "at": "decisions.68.why",
+   "was": "The shipped runtime blanks the token and accepts only API keys. Changing only these lines keeps prompts, tools, limits and the model gateway unchanged.",
+   "now": "The shipped runtime blanks the token and accepts only API keys. Changing only these lines keeps prompts, tools, limits, and the model gateway unchanged."
+  },
+  {
+   "at": "decisions.68.picked.better",
+   "was": "Prompts, tools, limits and the model gateway stay unchanged.",
+   "now": "Prompts, tools, limits, and the model gateway stay unchanged."
+  },
+  {
+   "at": "decisions.69.choice",
+   "was": "Each failed episode is labelled planner, robot model or other, from a blinded video and step list in random order; 20% are labelled again at least 7 days later and Cohen's kappa is reported.",
+   "now": "Each failed episode is labelled planner, robot model, or other, from a blinded video and step list in random order; 20% are labelled again at least 7 days later and Cohen's kappa is reported."
+  },
+  {
+   "at": "decisions.71.why",
+   "was": "RoboDojo saves a score and pass or fail, but no reason. The reasons come from its pass rules, the saved arm positions and the last picture. In the three runs with 3+ tools it is unknown which tool missed a limit.",
+   "now": "RoboDojo saves a score and pass or fail, but no reason. The reasons come from its pass rules, the saved arm positions, and the last picture. In the three runs with 3+ tools it is unknown which tool missed a limit."
+  },
+  {
+   "at": "questions.5.points.0",
+   "was": "Add the planner, its B and C conditions and its place in run_order to configs/study.yaml",
+   "now": "Add the planner, its B and C conditions, and its place in run_order to configs/study.yaml"
+  }
+ ],
+ "drop": []
+}

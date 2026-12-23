@@ -1,0 +1,36 @@
+# Where things are on the GPU machine. Copy to configs/machine.local.yaml (git-ignored) and fill in
+# the paths, then: uv run python scripts/run_study.py --run-dir results/phase1 \
+#   --machine configs/machine.local.yaml
+# Nothing here changes what an episode runs with: limits, prompts, models, planner settings, the
+# bridge settings (configs/wallx_bridge.toml) and the sealed layouts come from the committed
+# configs. Unknown keys are refused, so an old key cannot linger unnoticed.
+
+assets_dir: /data/RoboDojo/Assets  # RoboDojo Assets at revision 7289160 (sealed_layouts.yaml)
+# day1_check: true  # day-1 checks only: allows the time limits below the study's defaults
+
+# WALL-OSS setup shared by arms A and C (src/planner_study/executors/machine.py). Checked once per
+# run against configs/study.yaml `upstream`: commits, clean trees, Assets link, checkpoint SHA-256.
+wallx:
+  robodojo_root: /data/RoboDojo  # RoboDojo 1c17559, XPolicyLab e17e8b0 inside; Assets -> assets_dir
+  policy_env: wallx  # conda env of the WallX policy server
+  wallx_checkpoint: /data/checkpoints/wall-oss-1.0-lite-robodojo  # holds model.safetensors
+  wallx_repo: /data/RoboDojo/wall-x  # wall-x at 39fa65b (upstream.wallx_serving)
+  # policy_gpu: 0
+
+# Arm A (src/planner_study/executors/model_alone.py): RoboDojo's own `scripts/robodojo.sh eval`.
+model_alone:
+  eval_env: RoboDojo  # conda env of the simulator client (--eval-env)
+  # env_gpu: 0
+  # timeout_s: 14400  # one launch covers up to 10 layouts of a task; lower only with day1_check
+
+# Arms B and C (src/planner_study/executors/planner.py): the uni-robot-agent fork 9212a43.
+planner:
+  harness: /data/ura-runtime/bin/uni-robot-agent  # the fork's executable
+  options: []  # only ura.MACHINE_FLAGS, e.g. ["--native-root", "/data/RoboDojo", "--env-gpu", "0"]
+  bridge_python: /data/ura-runtime/bin/python  # a Python with the fork installed (arm C)
+  # bridge_port: 8601
+  # bridge_start_timeout_s: 120
+  # server_start_timeout_s: 600  # the WallX server arm C starts
+  # harness_guard_s: 14400  # backstop above the 3 h budget, D45's grace and start-up; lower only with day1_check
+  # stop_grace_s: 120
+  # usage_limit_wait_s: 3600

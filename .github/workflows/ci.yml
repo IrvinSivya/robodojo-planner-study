@@ -34,4 +34,5 @@ jobs:
       - run: bash scripts/setup_uni_robot_agent.sh
       - run: >-
           XPOLICYLAB_ROOT=third_party/XPolicyLab
-          third_party/ura-venv/bin/python -m pytest -p no:cacheprovider tests/fork --rootdir=tests/fork
+          third_party/ura-venv/bin/python -m pytest -p no:cacheprovider tests/fork
+          --rootdir=tests/fork --confcutdir=tests/fork

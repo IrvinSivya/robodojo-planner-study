@@ -1,0 +1,43 @@
+From 06685a7765c22d59fa7664dd2c3c3cad778cef75 Mon Sep 17 00:00:00 2001
+From: IrvinSivya <122709176+IrvinSivya@users.noreply.github.com>
+Date: Wed, 16 Dec 2026 02:34:10 -0500
+Subject: [PATCH 4/6] Hold the idle arm in one-arm RoboDojo end-effector actor
+ calls
+
+An actor_act call with one arm in active_groups failed before any step
+with KeyError: 'position'. The shared arm-gripper adapter gives an arm
+outside active_groups a joint target whenever that arm also accepts
+joint commands, then reads the arm's "position" for the pose layout.
+
+The robodojo_x5_ee binding commands end-effector poses only, so declare
+its controls pose-only. An idle arm now holds its measured grasp-site
+pose and gripper command through the same native pose solver. Calls
+with both arms active are unchanged, and so are the actor capabilities
+shown to the planner: they are computed from the environment's
+declared controls before this override.
+
+Checked on RoboDojo 1c17559 (swap_blocks, WALL-OSS-1.0-lite): one-arm
+calls ran 6 and 4 chunks of 16 actions.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+---
+ uni_robot_agent/integrations/robodojo/action_binding.py | 6 ++++++
+ 1 file changed, 6 insertions(+)
+
+diff --git a/uni_robot_agent/integrations/robodojo/action_binding.py b/uni_robot_agent/integrations/robodojo/action_binding.py
+index bacaa4f..472f057 100644
+--- a/uni_robot_agent/integrations/robodojo/action_binding.py
++++ b/uni_robot_agent/integrations/robodojo/action_binding.py
+@@ -81,6 +81,12 @@ class X5EEBinding(ArmGripperBinding):
+             action_layout=layout, observation_encoder=encode_native_ee_state,
+             action_kind="cartesian_absolute", clip_grippers=True,
+             default_actions=self.REPLAN_STEPS, max_actions=self.REPLAN_STEPS, default_max_chunks=6)
++        # This binding commands end-effector poses only. The shared adapter fills an arm outside
++        # active_groups with a joint target whenever the arm also accepts joints, then reads that
++        # arm's "position" for the pose layout (KeyError). Declaring pose-only control here makes
++        # an idle arm hold its measured grasp-site pose through the same native pose path.
++        self.controls = {name: control.model_copy(update={"commands": ["pose"], "joint_preview": False})
++                         for name, control in self.controls.items()}
+ 
+     def encode_observation(self, inputs, instruction):
+         observation = super().encode_observation(inputs, instruction)

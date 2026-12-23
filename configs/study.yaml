@@ -1,6 +1,6 @@
-# Phase 1 conditions and tasks. See docs/analysis_plan.md (amendments A1-A7) and
+# Phase 1 conditions and tasks. See docs/analysis_plan.md (amendments A1-A17) and
 # docs/decisions.md.
-# Sealed layouts are added in configs/sealed_layouts.yaml once the Assets folder is read.
+# Sealed layouts: configs/sealed_layouts.yaml (assets 7289160, seed 0, arx_x5; amendment A11).
 conditions:  # amendment A6: run order A, P3, then P1 and P2, then P4 and P5
   - {id: A, arm: model_alone}
   - {id: B-P1, arm: planner_alone, planner: claude_sonnet}
@@ -16,13 +16,15 @@ conditions:  # amendment A6: run order A, P3, then P1 and P2, then P4 and P5
 run_order: [A, B-P3, C-P3, B-P1, C-P1, B-P2, C-P2, B-P4, C-P4, B-P5, C-P5]
 # Exact CLI model strings are read from each plan login in the pilot and set here before the
 # first sealed episode (analysis plan A6). The builder refuses to run while a model is null.
+# reasoning_effort: what Claude Code sent by default for the Claude planners, and the GPT level
+# that does about the same amount of thinking (D70).
 planners:
-  claude_sonnet: {agent: claude_code, model: null, reasoning_effort: null}  # Claude Sonnet 5.5
+  claude_sonnet: {agent: claude_code, model: claude-sonnet-5-5, reasoning_effort: medium}  # Claude Sonnet 5.5 (D65)
   # A7: GPT-6.3 Astra replaces GPT-6.2 Sol; Codex Persistent mode off.
-  gpt_astra: {agent: codex, model: null, reasoning_effort: null}  # GPT-6.3 Astra
-  claude_opus: {agent: claude_code, model: null, reasoning_effort: null}  # Claude Opus 5.5
-  claude_haiku: {agent: claude_code, model: null, reasoning_effort: null}  # Claude Haiku 5.5
-  gpt_luna: {agent: codex, model: null, reasoning_effort: null}  # GPT-6 Luna
+  gpt_astra: {agent: codex, model: gpt-6.3-astra, reasoning_effort: max}  # GPT-6.3 Astra
+  claude_opus: {agent: claude_code, model: claude-opus-5-5, reasoning_effort: medium}  # Claude Opus 5.5 (D60)
+  claude_haiku: {agent: claude_code, model: claude-haiku-5-5, reasoning_effort: medium}  # Claude Haiku 5.5 (D65)
+  gpt_luna: {agent: codex, model: gpt-6-luna, reasoning_effort: xhigh}  # GPT-6 Luna (D65)
 # Shared by every planner condition; checked by planner_study.ura (amendments A4, A5).
 planner_run:
   include_extra_task_requirements: false  # A4: no per-task hints
@@ -41,18 +43,26 @@ tasks:
   - play_stacking_toy
 layouts_per_task: 10
 
-# Amendment A1: one simulator version for every arm.
+# Amendments A1 and A8: one simulator version for every arm (RoboDojo Verified).
 upstream:
-  robodojo: ee67a1468510da7624a089164402359f2afc72c8
-  xpolicylab: 6baccd57ff958570d0db1588370289ee36c8bb70
-  # Amendment A2: harness fork, branch planner-study.
+  robodojo: 1c1755931445fa74c4ccf3a6dcd240fc9bf2f85e
+  xpolicylab: e17e8b0934d193374a1aa16d90c9f0c64ca46d2e
+  robodojo_assets: RoboDojo-Benchmark/RoboDojo@7289160159f99f9a65d3dc56921b053e14676326  # ASSET_VERSION 2026.12.01
+  # Amendments A2 and A8: harness fork, branch planner-study.
   uni_robot_agent_fork: https://github.com/IrvinSivya/uni-robot-agent
-  uni_robot_agent_fork_commit: 7859dfbaec6b3dd4e001bdfd0777e43684e89a1d
+  uni_robot_agent_fork_commit: 9212a438aa8c63e10305d41a33d79219fc920873  # A16
   uni_robot_agent_base: 5e97206af530228bfcb5678a59800fefe3f4a55c
   wallx_robodojo_binding: robodojo_x5_ee
+  # wall-x serving code for WALL-OSS in arms A and C: the commit XPolicyLab e17e8b0's WallX README
+  # pins (branch starrick/robodojo-serving), "the commit the published numbers were produced with".
+  wallx_serving: 39fa65b9c9e95b0316db0fc9dbe41211e3a0d4cc
   robot_model: x-square-robot/wall-oss-1.0-lite-robodojo@9b20e7051e60d9a9cf9da085a93874ea5f55f9e0
+  # SHA-256 of checkpoint/model.safetensors at that revision (measured on the VM, 2026-12-16).
+  # Hybrid runs pass it with --action-model-checkpoint-sha256; the harness refuses Hybrid without it.
+  wallx_checkpoint_sha256: 771b82f375eedcd55a24f5a5327a2dab6b84daf142be025f7faa1fd1146a8940
 
-# Amendment A3: phase 2 training runs (same steps, same hyperparameters).
+# Amendment A3: phase 2 training runs (same steps, same hyperparameters). Planned: no code reads
+# this yet.
 flywheel_runs:
   - {id: F1, data: [official_demos, planner_successes_filtered]}
   - {id: F2, data: [official_demos]}  # control

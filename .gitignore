@@ -28,6 +28,16 @@ logs/
 wandb/
 results/**/raw_steps/
 results/**/videos/
+# Setup checks before the study (day-1 checklist, GPU smoke tests) stay local: run logs, tool
+# output, images and videos. Their findings are in docs/decisions.md (D34, D44).
+results/day1*/
+results/a8_smoke/
+# Per-episode folders of a study run (harness logs, transcripts, videos, RoboDojo output).
+# Only the run's episodes.jsonl is study data.
+results/**/episodes/
+results/**/model_alone/
+results/**/wallx_server/
+results/**/episodes.lock
 
 # Videos and images
 *.mp4
@@ -47,6 +57,8 @@ checkpoints/
 weights/
 datasets/
 data/
+!site/data/
+!site/data/runs/
 
 # OS / editors
 .DS_Store
@@ -55,3 +67,8 @@ data/
 
 # Upstream checkouts and their environments
 third_party/
+# Machine paths for the GPU machine (copy of configs/machine.example.yaml).
+configs/machine.local.yaml
+# The results site's videos and pictures (scripts/build_site_data.py makes them) and Vercel's link
+site/media/
+.vercel

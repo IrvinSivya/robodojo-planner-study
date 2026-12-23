@@ -1,0 +1,91 @@
+# Bridge template for arm C (planner + WALL-OSS), used by src/planner_study/executors/planner.py.
+# Every setting here changes what runs and is part of the study; the executor checks
+# upstream_revision and checkpoint_sha256 against configs/study.yaml (upstream.xpolicylab,
+# upstream.wallx_checkpoint_sha256). For each episode it adds only machine and episode values:
+# xpolicylab_root, upstream_url (its own WallX server), memory_task_id (the episode's task) and
+# the [http] table (127.0.0.1 and planner.bridge_port). Leave those out here.
+# Taken from the fork's examples/services/xpolicylab_wallx_x5_ee.toml at d511726, with the
+# study's checkpoint hash; the same settings ran in the A8 smoke test.
+# WALL-OSS-1.0-lite (XPolicyLab policy/WallX) as the hybrid actor on RoboDojo X5.
+# Native end-effector actions, 32-step chunks of which the binding runs at most 16,
+# and client-held keyframe memory. Use with --action-model-binding robodojo_x5_ee.
+backend = "xpolicylab"
+upstream_revision = "e17e8b0934d193374a1aa16d90c9f0c64ca46d2e"
+model = "wall-oss-1.0-lite-robodojo"
+model_config_name = "WallX deploy.yml at upstream_revision"
+# SHA-256 of checkpoint/model.safetensors; deployment-owned, not attested by the server.
+checkpoint_sha256 = "771b82f375eedcd55a24f5a5327a2dab6b84daf142be025f7faa1fd1146a8940"
+language_conditioned = true
+fresh_observation_predictions = true
+exclusive_upstream = true
+request_timeout_s = 120
+keyframe_memory = true
+memory_replan_steps = 16
+
+[camera_mapping]
+cam_head = "head"
+cam_left_wrist = "left_wrist"
+cam_right_wrist = "right_wrist"
+
+[observation_mapping]
+left_ee_pose = ["left_ee_x", "left_ee_y", "left_ee_z", "left_ee_qw", "left_ee_qx", "left_ee_qy", "left_ee_qz"]
+left_ee_joint_state = ["left_gripper"]
+right_ee_pose = ["right_ee_x", "right_ee_y", "right_ee_z", "right_ee_qw", "right_ee_qx", "right_ee_qy", "right_ee_qz"]
+right_ee_joint_state = ["right_gripper"]
+
+[action_mapping]
+left_ee_pose = ["left_ee_x", "left_ee_y", "left_ee_z", "left_ee_qw", "left_ee_qx", "left_ee_qy", "left_ee_qz"]
+left_ee_joint_state = ["left_gripper"]
+right_ee_pose = ["right_ee_x", "right_ee_y", "right_ee_z", "right_ee_qw", "right_ee_qx", "right_ee_qy", "right_ee_qz"]
+right_ee_joint_state = ["right_gripper"]
+
+[profile]
+name = "robodojo_x5_ee"
+cameras = ["head", "left_wrist", "right_wrist"]
+action_horizon = 32
+control_frequency_hz = 25
+image_convention = "RGB HWC; model preprocessing belongs to the upstream adapter"
+history = { head = { min_frames = 1, max_frames = 17, scope = "recent" } }
+observation_fields = [
+  { name = "left_ee_x", unit = "m", semantics = "position", frame = "robodojo_native_ee" },
+  { name = "left_ee_y", unit = "m", semantics = "position", frame = "robodojo_native_ee" },
+  { name = "left_ee_z", unit = "m", semantics = "position", frame = "robodojo_native_ee" },
+  { name = "left_ee_qw", unit = "unit_quaternion", semantics = "orientation_wxyz", frame = "robodojo_native_ee" },
+  { name = "left_ee_qx", unit = "unit_quaternion", semantics = "orientation_wxyz", frame = "robodojo_native_ee" },
+  { name = "left_ee_qy", unit = "unit_quaternion", semantics = "orientation_wxyz", frame = "robodojo_native_ee" },
+  { name = "left_ee_qz", unit = "unit_quaternion", semantics = "orientation_wxyz", frame = "robodojo_native_ee" },
+  { name = "left_gripper", unit = "normalized", semantics = "native_gripper_command" },
+  { name = "right_ee_x", unit = "m", semantics = "position", frame = "robodojo_native_ee" },
+  { name = "right_ee_y", unit = "m", semantics = "position", frame = "robodojo_native_ee" },
+  { name = "right_ee_z", unit = "m", semantics = "position", frame = "robodojo_native_ee" },
+  { name = "right_ee_qw", unit = "unit_quaternion", semantics = "orientation_wxyz", frame = "robodojo_native_ee" },
+  { name = "right_ee_qx", unit = "unit_quaternion", semantics = "orientation_wxyz", frame = "robodojo_native_ee" },
+  { name = "right_ee_qy", unit = "unit_quaternion", semantics = "orientation_wxyz", frame = "robodojo_native_ee" },
+  { name = "right_ee_qz", unit = "unit_quaternion", semantics = "orientation_wxyz", frame = "robodojo_native_ee" },
+  { name = "right_gripper", unit = "normalized", semantics = "native_gripper_command" },
+]
+action_fields = [
+  { name = "left_ee_x", unit = "m", semantics = "position", frame = "robodojo_native_ee" },
+  { name = "left_ee_y", unit = "m", semantics = "position", frame = "robodojo_native_ee" },
+  { name = "left_ee_z", unit = "m", semantics = "position", frame = "robodojo_native_ee" },
+  { name = "left_ee_qw", unit = "unit_quaternion", semantics = "orientation_wxyz", frame = "robodojo_native_ee" },
+  { name = "left_ee_qx", unit = "unit_quaternion", semantics = "orientation_wxyz", frame = "robodojo_native_ee" },
+  { name = "left_ee_qy", unit = "unit_quaternion", semantics = "orientation_wxyz", frame = "robodojo_native_ee" },
+  { name = "left_ee_qz", unit = "unit_quaternion", semantics = "orientation_wxyz", frame = "robodojo_native_ee" },
+  { name = "left_gripper", unit = "normalized", semantics = "native_gripper_command" },
+  { name = "right_ee_x", unit = "m", semantics = "position", frame = "robodojo_native_ee" },
+  { name = "right_ee_y", unit = "m", semantics = "position", frame = "robodojo_native_ee" },
+  { name = "right_ee_z", unit = "m", semantics = "position", frame = "robodojo_native_ee" },
+  { name = "right_ee_qw", unit = "unit_quaternion", semantics = "orientation_wxyz", frame = "robodojo_native_ee" },
+  { name = "right_ee_qx", unit = "unit_quaternion", semantics = "orientation_wxyz", frame = "robodojo_native_ee" },
+  { name = "right_ee_qy", unit = "unit_quaternion", semantics = "orientation_wxyz", frame = "robodojo_native_ee" },
+  { name = "right_ee_qz", unit = "unit_quaternion", semantics = "orientation_wxyz", frame = "robodojo_native_ee" },
+  { name = "right_gripper", unit = "normalized", semantics = "native_gripper_command" },
+]
+
+[batching]
+max_batch_size = 1
+max_queue_size = 8
+
+[sessions]
+max_sessions = 1

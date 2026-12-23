@@ -1,0 +1,46 @@
+From d5117260213d374c27bec4d3d2cba20facc52926 Mon Sep 17 00:00:00 2001
+From: IrvinSivya <122709176+IrvinSivya@users.noreply.github.com>
+Date: Wed, 16 Dec 2026 03:03:11 -0500
+Subject: [PATCH 9/9] Run the final check on every episode end, as RoboDojo's
+ evaluator does
+
+The adapter ran the task's final check only when the agent finished
+with a status or stopped on give_up, max_turns or wall_time_limit. An
+episode that ended any other way (the agent stopped early, the session
+finished, the run was cancelled or the agent failed) got no final check
+and so no success verdict (task_success None), whatever the scene
+showed.
+
+RoboDojo's evaluator forces the final check whenever a policy returns,
+for every stable environment that has not already ended
+(src/eval_client/eval_env.py:924-934 at 1c17559). Do the same here, so
+that the same end state is judged the same way in every arm. As there,
+unstable environments are skipped, and so is an episode whose PhysX
+state is broken: RoboDojo's evaluator never reaches the check after a
+PhysX error.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+---
+ .../integrations/robodojo/environment/adapter.py         | 9 ++++++---
+ 1 file changed, 6 insertions(+), 3 deletions(-)
+
+diff --git a/uni_robot_agent/integrations/robodojo/environment/adapter.py b/uni_robot_agent/integrations/robodojo/environment/adapter.py
+index 78045a2..772af73 100644
+--- a/uni_robot_agent/integrations/robodojo/environment/adapter.py
++++ b/uni_robot_agent/integrations/robodojo/environment/adapter.py
+@@ -477,9 +477,12 @@ class Adapter:
+         if not self.sealed:
+             self.sealed, self.stop_reason = True, reason
+             self.finish_request = {"reason": reason, "status": status}
+-            final_check = status is not None or reason in {"give_up", "max_turns", "wall_time_limit"}
+-            if self.started and not self.ended and final_check:
+-                # Self-reported completion never substitutes for the official final check.
++            invalid = self.slot in getattr(self.env, "unstable_envs", ()) or self._physx_broken()
++            if self.started and not self.ended and not invalid:
++                # Every end of a stable episode runs the task's final check, as RoboDojo's
++                # evaluator does when a policy returns (src/eval_client/eval_env.py:924-934 at
++                # 1c17559); after a PhysX error RoboDojo never reaches that check. Self-reported
++                # completion never substitutes for it.
+                 score = float(self.env.reward_manager.get_reward(final_check=True)[self.slot])
+                 self.env.success[self.slot] = score > 1 - 1e-3
+                 self.env.end_flag[self.slot] = True
