@@ -1438,6 +1438,7 @@ Every entry above has a recorded reason (2026-12-10). Still to decide or measure
   steps) looked empty. The chart's title now says the steps are out of 900.
 - **Results:** no text under the section titles, and less space between the charts, so two fit on a
   laptop screen. The warning that Claude and GPT count tokens differently moved to the limitations.
+- **Test runs:** the robot model alone and the video of all 13 runs each get their own row.
 - **Reflection:** the "Main mistakes caught" section is removed, and D72 and D70 keep the record. The
   limitation about thinking says that the planners didn't all think the same amount. Next steps are
   three numbered boxes, in order.

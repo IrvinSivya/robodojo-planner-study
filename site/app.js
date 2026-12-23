@@ -98,10 +98,11 @@ function tile(id, title) {
     <div class="meta"><b>${title}</b><span class="score${r.score ? ' top' : ''}">${count(r)} of 4 tools</span></div></a>`;
 }
 function pageRuns() {
-  const row = (title, suffix) => `<section class="runs"><h2>${title}</h2>${PLANNERS.map((p) => tile(p + suffix, short(run(p)))).join('')}</section>`;
-  const all = `<a class="tile" href="#/all"><div class="thumb wall"><img src="media/overview.jpg" alt="All ${S.runs.length} runs in a grid" width="1280" height="720" loading="lazy"><span class="playmark" aria-hidden="true"></span><span class="hint" aria-hidden="true">Watch them all →</span></div></a>`;
-  return row('Planner alone', '') + row('Planner + robot model', '-robot') +
-    `<div class="runs last"><section><h2>Robot model alone</h2>${tile('robot', 'WALL-OSS')}</section><section class="wide"><h2>All ${S.runs.length} runs side by side</h2>${all}</section></div>`;
+  const row = (title, tiles) => `<section class="runs"><h2>${title}</h2>${tiles}</section>`;
+  const planners = (suffix) => PLANNERS.map((p) => tile(p + suffix, short(run(p)))).join('');
+  const all = `<a class="tile wide" href="#/all"><div class="thumb wall"><img src="media/overview.jpg" alt="All ${S.runs.length} runs in a grid" width="1280" height="720" loading="lazy"><span class="playmark" aria-hidden="true"></span><span class="hint" aria-hidden="true">Watch them all →</span></div></a>`;
+  return row('Planner alone', planners('')) + row('Planner + robot model', planners('-robot')) + row('Robot model alone', tile('robot', 'WALL-OSS')) +
+    row(`All ${S.runs.length} runs side by side`, all);
 }
 // Pointing at a picture plays its run, sped up.
 function wireRuns() {

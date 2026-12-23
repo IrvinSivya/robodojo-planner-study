@@ -79,7 +79,7 @@ main { max-width: var(--maxw); margin: 0 auto; padding: 44px var(--gutter) 96px;
 /* Test runs: one grid, so all the pictures are the same size. */
 .runs { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 16px 24px; }
 .runs h2 { font-size: 20px; grid-column: 1 / -1; } .runs + .runs { margin-top: 28px; }
-.runs.last > section { display: flex; flex-direction: column; gap: 16px; } .runs.last .wide { grid-column: span 2; } .runs.last h2 { white-space: nowrap; }
+.tile.wide { grid-column: span 3; }
 .tile { text-decoration: none; display: flex; flex-direction: column; gap: 12px; }
 .thumb { position: relative; aspect-ratio: 1; background: #CCC; overflow: hidden; }
 /* The picture is 4:3 and zooms in on the toolbox; the clip is wider because it has the wrist cameras on its right. */
@@ -159,14 +159,14 @@ main:has(.ep) { padding-top: 24px; padding-bottom: 32px; }
   .ep, .charts { grid-template-columns: repeat(2, minmax(0, 1fr)); } .player { grid-column: 1 / -1; order: -1; } .log { grid-column: 1 / -1; } .log-list { flex: none; height: 240px; }
 }
 @media (max-width: 900px) {
-  .runs { grid-template-columns: repeat(2, minmax(0, 1fr)); } .next { grid-template-columns: 1fr; gap: 12px; }
+  .runs { grid-template-columns: repeat(2, minmax(0, 1fr)); } .tile.wide { grid-column: 1 / -1; } .next { grid-template-columns: 1fr; gap: 12px; }
   .sets { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .fc { grid-template-columns: 1fr; grid-template-rows: none; gap: 12px; } .fc-node { grid-column: 1 !important; grid-row: auto !important; align-self: stretch; } .fc-lines { display: none; } .scene { aspect-ratio: 2 / 1; }
   .lrow { grid-template-columns: minmax(0, 1fr); gap: 14px; } .lrow.th { display: none; } .lrow [data-l]::before { content: attr(data-l); display: block; font-size: 13px; color: var(--faint); }
 }
 @media (max-width: 640px) {
   main { padding-top: 28px; } h1 { font-size: 28px; } h2 { font-size: 23px; } .lead { font-size: 16px; } .nav-in { flex-wrap: wrap-reverse; height: auto; padding-top: 10px; } .tabs { width: 100%; justify-content: space-between; gap: 8px; } .tabs a { height: 44px; font-size: 14px; } .nav-btns { margin-left: auto; }
-  .part + .part { padding-top: 40px; } .part.test + .part.test { padding-top: 24px; } .runs { column-gap: 16px; } .runs.last { grid-template-columns: minmax(0, 1fr); gap: 32px; } .runs.last .wide { grid-column: auto; } .runs.last section:first-child { width: calc(50% - 8px); } .spec { grid-template-columns: minmax(0, 1fr); }
+  .part + .part { padding-top: 40px; } .part.test + .part.test { padding-top: 24px; } .runs { column-gap: 16px; } .spec { grid-template-columns: minmax(0, 1fr); }
   .ep, .charts { grid-template-columns: minmax(0, 1fr); } .player { --vw: 100%; } .vbars:not(.low) { --h: 170px; } .vbars { margin-inline: -8px; } .vb { flex-basis: 18px; } .vg { font-size: 12px; } .vg > b { padding-inline: 1px; } .vg > div { gap: 3px; } .vb > b { font-size: 10px; letter-spacing: -.03em; } .vg em { font-size: 12px; }
   .crow { grid-template-columns: 1fr auto; gap: 2px 12px; font-size: 14px; } .crow.th, .crow .arrow { display: none; } .crow > :nth-child(3) { display: none; } .crow > :nth-child(4) { grid-column: 1 / 3; color: var(--muted); }
 }
