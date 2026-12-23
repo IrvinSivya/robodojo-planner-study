@@ -1432,3 +1432,17 @@ Every entry above has a recorded reason (2026-12-10). Still to decide or measure
   the steps. Here it also moves the arms itself when it runs alone, which the setup page says.
 - **Implemented:** `site/`, `scripts/build_site_map.mjs`, `scripts/site_map_fixes.json`,
   `tests/test_site.py`.
+
+### D79. Clearer Results, no mistakes section, and the newest system map (2026-12-23, asked for by Irvin)
+- **Robot model alone:** its bars in Results are solid grey. They were outlines, so a full bar (all 900
+  steps) looked empty. The chart's title now says the steps are out of 900.
+- **Results:** no text under the section titles, and less space between the charts, so two fit on a
+  laptop screen. The warning that Claude and GPT count tokens differently moved to the limitations.
+- **Reflection:** the "Main mistakes caught" section is removed, and D72 and D70 keep the record. The
+  limitation about thinking says that the planners didn't all think the same amount. Next steps are
+  three numbered boxes, in order.
+- **Map:** built again from the map Whybox made at commit d9e725d. Whybox checked all 1,125 of its
+  statements against the code, so the corrections from D78 are gone. The ones left only add commas.
+- **Lists:** a comma goes before the last "and" or "or" on the site. Quotes keep their own wording.
+- **Implemented:** `site/`, `scripts/build_site_map.mjs`, `scripts/site_map_fixes.json`,
+  `tests/test_site.py`.

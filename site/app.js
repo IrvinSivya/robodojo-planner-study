@@ -116,7 +116,7 @@ function wireRuns() {
 
 // ------------------------------------------------------------------ Results
 // Every chart has the same seven columns, so a planner is always in the same place. Black is the planner alone, teal is with the robot model
-// available, and an outline is the robot model alone.
+// available, and grey is the robot model alone.
 const column = (r, text, bar, title) => `<a class="vb" href="#/run/${r.id}" title="${name(r)}: ${title}"><b>${text}</b>${bar}</a>`;
 const bar = (cls, f, track) => `<span class="${track ? 'track' : ''}"><i class="${cls}" style="height:calc(var(--h) * ${f.toFixed(4)})"></i></span>`;
 const stack = (cls, r) => `<span class="stack">${[3, 2, 1, 0].map((k) => `<i class="${k < placed(r) ? cls : count(r) === '3+' ? 'maybe' : ''}"></i>`).join('')}</span>`;
@@ -129,28 +129,25 @@ function pageResults() {
   const share = (r, cls) => column(r, `${Math.round(100 * r.robot_steps / r.steps)}%`, bar(cls, r.robot_steps / r.steps, true), `the robot model made ${r.robot_steps} of ${r.steps} steps`);
   const pairs = (draw, last, cls = '') => `<div class="vbars ${cls}">${PLANNERS.map((p) => group(short(run(p)), draw(run(p), 'c-ink') + draw(run(`${p}-robot`), 'c-robot'))).join('')}${group('Robot model alone', last)}</div>`;
   const two = '<div class="legend"><span><i class="c-ink"></i>Planner alone</span><span><i class="c-robot"></i>Planner + robot model</span></div>';
-  const part = (title, take, body, legend = '') => `<section class="part test"><div class="test-top"><div><h2>${title}</h2><p>${take}</p></div>${legend}</div>${body}</section>`;
+  const part = (title, body, legend = '') => `<section class="part test"><div class="test-top"><h2>${title}</h2>${legend}</div>${body}</section>`;
   const whyRows = ORDER.map((id) => { const r = run(id);
     return `<a class="crow" href="#/run/${id}"><b>${name(r)}</b><span>${count(r)} of 4</span><span>${r.planner ? (r.arms_back ? 'Yes' : 'No') : 'Not saved'}</span><span>${WHY[id]}.</span><span class="arrow">→</span></a>`; }).join('');
-  return part('Tools placed', 'Only GPT-6.3 Astra and Opus 5.6 placed any of the four tools in the right slot.', pairs(tools, tools(alone, 'c-line'), 'low') +
+  return part('Tools placed', pairs(tools, tools(alone, 'c-alone'), 'low') +
       '<p class="note">3+ means at least three.</p>', two) +
-    part('Movement steps', `Each run could use up to ${S.step_limit}.`, pairs(steps, steps(alone, 'c-line')), two) +
-    part('Thinking tokens', 'Claude and GPT count tokens differently, so only compare them roughly.', pairs(tokens, '<em>None</em>'), two) +
-    part('Steps made by the robot model', 'GPT-6.3 Astra and Opus 5.6 never asked it for help.', `<div class="vbars">${PLANNERS.map((p) => group(short(run(p)), share(run(`${p}-robot`), 'c-robot'))).join('')}${group('Robot model alone', column(alone, '100%', bar('c-line', 1, true), 'it made every step'))}</div>`) +
-    part('Why no run passed', 'To pass, all four tools must be in their own slots with both arms back at the start.',
-      `<div class="why"><div class="crow th"><span>Run</span><span>Tools placed</span><span>Arms back</span><span>What went wrong</span><span></span></div>${whyRows}</div>
-      <p class="note">RoboDojo doesn’t save reasons. I worked these out from its rules, the saved arm positions and the last picture of each run.</p>`) +
+    part(`Movement steps out of ${S.step_limit}`, pairs(steps, steps(alone, 'c-alone')), two) +
+    part('Thinking tokens', pairs(tokens, '<em>None</em>'), two) +
+    part('Steps made by the robot model', `<div class="vbars">${PLANNERS.map((p) => group(short(run(p)), share(run(`${p}-robot`), 'c-robot'))).join('')}${group('Robot model alone', column(alone, '100%', bar('c-alone', 1, true), 'it made every step'))}</div>`) +
+    part('Why no run passed', `<div class="why"><div class="crow th"><span>Run</span><span>Tools placed</span><span>Arms back</span><span>What went wrong</span><span></span></div>${whyRows}</div>
+      <p class="note">RoboDojo doesn’t save reasons. I worked these out from its rules, the saved arm positions, and the last picture of each run.</p>`) +
     go('#/reflection', 'What these results can’t show');
 }
 
 // ------------------------------------------------------------------ Reflection
 function pageReflection() {
-  const list = (rows) => `<div class="list">${rows.map(([t, parts]) => `<details class="m"><summary><b>${t}</b><i aria-hidden="true"></i></summary><div class="m-body">${parts.map(([l, x]) => `<div><small>${l}</small>${x}</div>`).join('')}</div></details>`).join('')}</div>`;
   const cols = ['Limitation', 'Why it matters', 'Evidence', 'What would address it'];
   const limits = `<div class="lims"><div class="lrow th">${cols.map((c) => `<span>${c}</span>`).join('')}</div>${LIMITATIONS.map((row) => `<div class="lrow">${row.map((x, i) => (i ? `<span data-l="${cols[i]}">${x.replaceAll('GPT-', 'GPT\u2011')}</span>` : `<b>${x}</b>`)).join('')}</div>`).join('')}</div>`;
   return section('limits', 'Limitations', limits) +
-    section('mistakes', 'Main mistakes caught', list(MISTAKES.map(([t, why, fix]) => [t, [['Why it mattered', why], ['Fix', fix]]]))) +
-    section('next', 'Next steps', `<div class="next">${NEXT.map(([t, plan]) => `<div><h3>${t}</h3><p>${plan}</p></div>`).join('')}</div>`);
+    section('next', 'Next steps', `<ol class="next">${NEXT.map(([t, plan], i) => `<li><span class="num">${i + 1}</span><h3>${t}</h3><p>${plan}</p></li>`).join('')}</ol>`);
 }
 
 // ------------------------------------------------------------------ One run

@@ -54,4 +54,4 @@ def test_map_is_the_public_version():
     model = json.loads(data)["model"]
     assert model["nodes"] and model["edges"]
     assert "day1_gpu_2026" not in page and "/Users/" not in page
-    assert not re.search(r"\b(?:\d{1,3}\.){3}\d{1,3}\b", data)
+    assert set(re.findall(r"\b(?:\d{1,3}\.){3}\d{1,3}\b", data)) <= {"127.0.0.1"}

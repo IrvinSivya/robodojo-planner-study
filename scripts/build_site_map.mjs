@@ -1,7 +1,7 @@
 // Makes site/map.html, the clickable map of this codebase, with Whybox (a separate local tool):
 //   node scripts/build_site_map.mjs <folder of Whybox>
-// The page is Whybox's own. Only two things change: the corrections in site_map_fixes.json (from a check
-// of the map against the code) and quotes from files that are not in git, which are left out.
+// The page is Whybox's own. Only two things change: the corrections in site_map_fixes.json (now only
+// commas in lists) and quotes from files that are not in git, which are left out.
 import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';

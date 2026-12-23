@@ -11,7 +11,7 @@ const WALKTHROUGH = '';
 // Average thinking tokens per task on public tests, at the level each planner ran at (docs/decisions.md D70, D74).
 const THINKING = { astra: 26500, luna: 35400, opus56: 11700, opus: 24600, sonnet: 18400, haiku: 43000 };
 
-// Why RoboDojo didn't pass each run, from its rules, the saved arm positions and the last picture (docs/decisions.md D77).
+// Why RoboDojo didn't pass each run, from its rules, the saved arm positions, and the last picture (docs/decisions.md D77).
 const WHY = {
   'robot': 'The tools are piled on top of each other, not in their own slots',
   'astra': 'At least one tool wasn’t placed exactly enough. The planner said all four were in',
@@ -51,24 +51,14 @@ const LIMITATIONS = [
     'Whether a planner and a robot model work better together is the main question.',
     'GPT-6.3 Astra and Opus 5.6 never used the robot model. The other four planners did, but placed no tools with or without it.',
     'Test on tasks the robot model can already solve some of the time.'],
-  ['Thinking is only roughly matched',
-    'Part of a gap could come from how long a model thinks, not how good it is.',
-    'GPT-6.3 Astra at max and Opus 5.5 at medium use a similar number of thinking tokens on public tests. On the toolbox task without the robot model, GPT-6.3 Astra used about 5,200 and Opus 5.5 about 76,900.',
-    'Run the same planner at several thinking levels and compare.'],
-];
-
-// [mistake, why it mattered, fix]
-const MISTAKES = [
-  ['One starting layout only worked for the robot model',
-    'RoboDojo refused to start it for the planners, so they would all have scored 0 without getting to try.',
-    'I tested the egg holder layouts for both, and replaced the one that failed.'],
-  ['“Medium” thinking isn’t the same amount for every model',
-    'A thinking level isn’t a set number of tokens, and each model has its own scale. On the same public tests at medium, Opus 5.5 uses about 24,600 thinking tokens per task and GPT-6.3 Astra uses about 1,300.',
-    'I picked levels that use a similar number of tokens on those tests. That put GPT-6.3 Astra at max and Opus 5.5 at medium.'],
+  ['The planners didn’t all think the same amount',
+    'Thinking more or less can change how well a planner does, so the comparison isn’t completely fair.',
+    'On public tests, GPT-6.3 Astra at max and Opus 5.5 at medium use about the same number of thinking tokens. In my runs without the robot model, GPT-6.3 Astra used about 5,200 and Opus 5.5 used about 76,900. Claude and GPT also count tokens differently.',
+    'Run each planner at several thinking levels and compare the results.'],
 ];
 
 const NEXT = [
   ['Repeat the toolbox task', 'Run each setup several times to see which gaps hold up.'],
   ['Run the full study', 'Compare the same setups on RoboDojo’s 8 long-horizon tasks, with 10 layouts each.'],
-  ['Start the data flywheel', 'I haven’t run this part yet. Keep the runs where a planner and the robot model succeed, train the robot model on them, then test it alone on new layouts. A better robot model should lead to more good runs to train on.'],
+  ['Start the data flywheel', 'I haven’t run this part yet. Train the robot model on the runs where it and a planner succeed, then test it alone on new layouts. A better robot model should lead to more good runs to train on.'],
 ];
