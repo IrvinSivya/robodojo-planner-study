@@ -1,7 +1,7 @@
 """Check that patched uni-robot-agent passes a Claude plan login to Claude Code.
 
-Run it with the Python of an environment where uni-robot-agent (pinned commit, with
-patches/uni-robot-agent/0001-keep-claude-plan-login.patch applied) is installed.
+Run it with the Python of an environment where uni-robot-agent is installed at its pinned commit,
+with the first patch in patches/uni-robot-agent/ (Keep a Claude plan login) applied.
 
     python scripts/check_claude_plan_login.py --offline
         No network, no token. Replaces the Claude SDK with a stub and checks the environment

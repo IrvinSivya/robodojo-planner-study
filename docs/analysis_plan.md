@@ -537,3 +537,6 @@ A layout that still fails at the start during the study is handled by A10, as be
   fixed rule) added, before any sealed layout was loaded.
 - 2026-12-20: A17 carried out: sealed fill_egg_holder layout 11 replaced by 9; the new set passed
   the start-up check with 1 and with 10 scenes (decisions.md D72).
+- 2026-12-23: section 6's sensitivity estimate leaves out an assumption: it only holds if two arms'
+  outcomes on the same layout are moderately correlated (about 0.2). With independent outcomes the
+  three figures are about 70%, 23%, and 9% (40,000 simulated studies each). No rule changed.

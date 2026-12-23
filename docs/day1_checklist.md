@@ -1,8 +1,8 @@
 # Day 1 on the GPU machine
 
-What must be checked before the pilot. Run so far: the first arm A checks (section 2), the planner-arm
-smoke test and the one-arm check (2026-12-16, decisions.md D34). The rest is open. Each item says how to
-check it and what counts as a pass. Raw outputs go in a run directory outside the repo (D51; the
+What to check on a GPU machine before running episodes on it. These checks came before the pilot, which
+ran on 2026-12-19 to 2026-12-21. A new machine needs them again. Each item says how to check it and
+what counts as a pass. Raw outputs go in a run directory outside the repo (D51; the
 smoke-test outputs in `results/` predate that rule and stay out of git, D44); findings go in
 `docs/decisions.md`.
 Sealed layouts are never used for any of these checks.

@@ -38,7 +38,10 @@ def main() -> None:
         raise SystemExit(f"{log} has no readable rows")
     cfg = yaml.safe_load(args.config.read_text())
 
-    report = build_report(rows, cfg)
+    try:
+        report = build_report(rows, cfg)
+    except ValueError as error:
+        raise SystemExit(f"{args.config}: {error}") from error
     out = args.out or args.run_dir
     out.mkdir(parents=True, exist_ok=True)
     (out / "analysis.json").write_text(json.dumps(report, indent=2) + "\n")

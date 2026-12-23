@@ -6,7 +6,8 @@ was running. On restart, finished jobs are skipped.
 
 Retry rule (docs/analysis_plan.md, section 8): an infrastructure failure is retried from the
 start, up to 3 attempts in all. After the third, the episode counts as a failure labelled
-"other". A usage-limit pause is logged and the episode is restarted without using an attempt.
+"other". A usage-limit pause is logged and the episode is restarted without using an attempt
+(detected for the Codex planners only so far; how a Claude limit appears is not known, D68).
 A setup error (a wrong setting or file, decision D47) stops the whole run: retrying cannot fix
 it, and counting it would turn one mistake into many failures. For the same reason the run stops
 when MAX_FAULTS_IN_A_ROW first attempts in a row, from different sources, end in an

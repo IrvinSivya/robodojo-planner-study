@@ -1,8 +1,8 @@
 # Sealed test layouts: 10 per task, the same in every condition (analysis plan
-# section 3 and amendment A11; decisions D4, D41). Written by scripts/seal_layouts.py
-# and checked by tests/test_layouts.py. Never use these layouts for pilot runs, prompt
-# design, debugging or training. sha256: each file's SHA-256 at the asset revision
-# (its Hugging Face LFS id).
+# section 3, amendments A11 and A17; decisions D4, D41). Written by
+# scripts/seal_layouts.py and checked by tests/test_layouts.py. Never use these layouts
+# for pilot runs, prompt design, debugging or training. sha256: each file's SHA-256
+# at the asset revision (its Hugging Face LFS id).
 assets: RoboDojo-Benchmark/RoboDojo@7289160159f99f9a65d3dc56921b053e14676326
 layout_set: Assets/Eval_Layout/RoboDojo/arx_x5/0
 candidates:

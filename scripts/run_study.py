@@ -18,6 +18,7 @@ from pathlib import Path
 import yaml
 
 from planner_study.executors.machine import Machine
+from planner_study.layouts import is_sealed
 from planner_study.runner import Executor, Job, pending, plan_jobs, read_log, run
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -106,12 +107,21 @@ def run_tasks(cfg: dict, layouts: dict, layout_path: Path, wanted: list[str] | N
             f"{task} {lid}"
             for task, ids in layouts.items()
             for lid in ids
-            if int(lid) in {int(x) for x in sealed.get(task, ())}
+            if is_sealed(task, lid, sealed)
         ]
         if hits:
             raise SystemExit(f"{layout_path} names sealed layouts: {hits}")
         names = list(layouts)
-    return [t for t in names if not wanted or t in wanted]
+    return pick("--tasks", names, wanted)
+
+
+def pick(option: str, names: list[str], wanted: list[str] | None) -> list[str]:
+    """The names asked for, in the study's order. A name that doesn't exist is an error, so a typo
+    can't look like a finished run."""
+    unknown = sorted(set(wanted or ()) - set(names))
+    if unknown:
+        raise SystemExit(f"{option}: unknown {unknown}; choose from {names}")
+    return [n for n in names if not wanted or n in wanted]
 
 
 def main() -> None:
@@ -132,11 +142,10 @@ def main() -> None:
 
     cfg = yaml.safe_load(args.config.read_text())
     if not args.sealed.exists():
-        raise SystemExit(f"{args.sealed} missing: compute it with planner_study.layouts first")
+        raise SystemExit(f"{args.sealed} missing: write it with scripts/seal_layouts.py first")
     sealed = yaml.safe_load(args.sealed.read_text())
     conds = cfg.get("run_order") or [c["id"] for c in cfg["conditions"]]
-    if args.conditions:
-        conds = [c for c in conds if c in args.conditions]
+    conds = pick("--conditions", conds, args.conditions)
     tasks = run_tasks(cfg, sealed["layouts"], args.sealed, args.tasks)
     jobs = plan_jobs(conds, tasks, sealed["layouts"])
 

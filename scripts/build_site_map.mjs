@@ -1,6 +1,6 @@
 // Makes site/map.html, the clickable map of this codebase, with Whybox (a separate local tool):
 //   node scripts/build_site_map.mjs <folder of Whybox>
-// The page is Whybox's own. Only two things change: the corrections in site_map_fixes.json (now only
+// The page is Whybox's own. Three things change: a licence line at the top, the corrections in site_map_fixes.json (now only
 // commas in lists) and quotes from files that are not in git, which are left out.
 import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
@@ -39,6 +39,8 @@ if (left.length) throw new Error(`Still used, but from files that are not in git
 const library = loadLibrary(path.join(SKILL, 'library'));
 const { errors } = validateModel(model, library);
 if (errors.length) throw new Error(errors.join('\n'));
-const html = buildPage({ model, layouts: layouts(model), library, assetsDir: path.join(SKILL, 'assets') });
+const credit = '<!-- Made with Whybox. MIT License, Copyright (c) 2026 whybox contributors. Full text: THIRD_PARTY.md in the repo. -->';
+const html = buildPage({ model, layouts: layouts(model), library, assetsDir: path.join(SKILL, 'assets') })
+  .replace('<html', `${credit}\n<html`);
 fs.writeFileSync(path.join(ROOT, 'site/map.html'), html);
 console.log(`site/map.html: ${Math.round(html.length / 1000)} kB, ${set.length + drop.length} corrections, ${gone.length} quotes left out`);

@@ -1,41 +1,112 @@
-# Planner study on RoboDojo
+# Can Claude and GPT help a robot pack a toolbox?
 
-Does a general AI planner help a strong open robot model on long tasks? And can the planner's
-successful episodes be used to train that robot model?
+A study of whether an AI planner (Claude or GPT) helps a robot model finish long tasks. Everything
+runs in simulation: [RoboDojo](https://github.com/RoboDojo-Benchmark/RoboDojo), a robot benchmark
+built on NVIDIA Isaac Sim 5.1, with two ARX X5 arms.
 
-Status: **pilot done, main study not started.** The pilot ran each of the 11 conditions once on one
-toolbox task (`store_tools_in_toolbox`, not one of the study's tasks), plus Claude Opus 5.6 alone
-and with the robot model. GPT-6.3 Astra placed at least three of the four tools in both of its runs. Opus 5.6
-placed at least three alone and two with the robot model available. RoboDojo counted none in the
-other runs, and no run was a full success. Neither GPT-6.3 Astra nor
-Opus 5.6 ever used the robot model. One try each is too few to compare models or arms. `site/` shows every run with its video. Every number in this repo is a local result, not an
-official RoboDojo leaderboard entry.
+![The last picture of all 13 pilot runs](docs/pilot_runs.jpg)
 
-## Question
+**Status:** the pilot is done (13 runs of one task). The main study and the data flywheel have not
+started.
 
-A robot system can have two parts: a robot model that turns one instruction into arm movements,
-and a planner (a general agent such as Claude or GPT) that splits a task into steps. We compare,
-on the same tasks and the same layouts:
+## Pilot results
+
+The task, `store_tools_in_toolbox`: put four tools in their matching slots, then move both arms back
+to the start. Each setup has one result, from the same starting layout, with at most 900 movement steps. Five GPT
+runs are not counted and were run again: four never started, and one was cut off by a plan's usage
+limit ([D67, D68](docs/decisions.md)).
+
+| Planner (thinking level) | Tools placed, planner alone | Tools placed, planner + robot model |
+|---|---|---|
+| GPT-6.3 Astra (max) | 3+ of 4 | 3+ of 4 |
+| Claude Opus 5.6 (medium) | 3+ of 4 | 2 of 4 |
+| GPT-6 Luna (extra high) | 0 | 0 |
+| Claude Opus 5.5 (medium) | 0 | 0 |
+| Claude Sonnet 5.5 (medium) | 0 | 0 |
+| Claude Haiku 5.5 (medium) | 0 | 0 |
+
+The robot model alone (WALL-OSS, no planner) also placed 0.
+
+- **No run fully passed.** "3+" is a RoboDojo score of 75 out of 100: at least three tools counted,
+  but the final check failed ([D75, D80](docs/decisions.md)).
+- **The pilot does not show that the robot model helps a planner, or the other way round.** GPT-6.3
+  Astra and Opus 5.6 never used the robot model, and the four planners that did placed no tools.
+- **One run per setup is too few to compare them.** On another task, the robot model alone passed 3
+  of 5 runs from the same starting layout and 4 of 5 from another.
+
+These are local results, not official RoboDojo leaderboard entries. The numbers for every run are in
+[site/data/](site/data/).
+
+## The three arms
+
+A robot model turns camera pictures and one instruction into arm movements. A planner is a general
+agent that splits the task into steps. All arms get the same tasks and starting layouts.
 
 | Arm | What runs | Tool |
 |---|---|---|
 | A. Robot model alone | WALL-OSS-1.0-lite gets the full task instruction | XPolicyLab `policy/WallX` adapter |
-| B. Planner alone | The planner moves the arm with basic motion tools | uni-robot-agent, Direct mode |
-| C. Planner + robot model | The planner sends step instructions to the robot model | uni-robot-agent, Hybrid mode |
+| B. Planner alone | The planner moves the arms with basic motion tools | uni-robot-agent, Direct mode |
+| C. Planner + robot model | The planner can also send step instructions to the robot model | uni-robot-agent, Hybrid mode |
 
-Phase 1 runs these arms on RoboDojo's 8 Long-Horizon tasks, 10 layouts each, with five planner
-models: Claude Opus 5.5, Sonnet 5.5 and Haiku 5.5, GPT-6.3 Astra and GPT-6 Luna (11 conditions,
-880 episodes). Phase 2 is a data flywheel: keep the planner + robot model
-successes on other layouts, fine-tune the robot model on them, and test it alone on the held-out
-layouts against an equal-steps control trained on official demos only.
+## The main study (not started)
 
-The full design, metrics and statistics are fixed in [docs/analysis_plan.md](docs/analysis_plan.md)
-before any run. How the upstream code fits together is in
-[docs/integration_notes.md](docs/integration_notes.md).
+- **Phase 1:** the three arms on RoboDojo's 8 Long-Horizon tasks, 10 layouts each, with five
+  planners: Claude Opus 5.5, Sonnet 5.5, and Haiku 5.5, GPT-6.3 Astra, and GPT-6 Luna (11
+  conditions, 880 episodes).
+- **Phase 2, a data flywheel:** keep the planner + robot model successes from other layouts,
+  fine-tune the robot model on them, and test it alone on the held-out layouts. The control gets the
+  same number of training steps on official demos only.
 
-Every design decision, with the options considered, the reason and where it is implemented, is
-listed in [docs/decisions.md](docs/decisions.md). A new decision gets an entry there in the same
-commit that implements it.
+The design, metrics, and statistics are fixed in [docs/analysis_plan.md](docs/analysis_plan.md)
+before the main runs. Its change log lists every amendment.
+
+## Where things are
+
+```
+configs/   conditions, tasks, and sealed layouts
+docs/      analysis plan, decisions, how the upstream code fits together, GPU machine checklist
+patches/   the exact changes in the uni-robot-agent fork
+results/   where the main study's results will go (empty until it runs)
+scripts/   study runner, analysis, machine checks, data for the results site
+site/      results site for the pilot (plain HTML, CSS, and JavaScript; no videos or pictures in git)
+src/       the planner_study package: runner, arm executors, recorder, analysis
+tests/     unit tests (no simulator or GPU needed)
+```
+
+[docs/decisions.md](docs/decisions.md) lists every design decision with the options, the reason, and
+where it is implemented.
+
+## Run it
+
+Without a GPU:
+
+```bash
+uv sync
+uv run pytest
+python3 -m http.server 4173 --directory site   # the results site
+```
+
+With the simulator, you need an RTX-class GPU with 48 GB, Isaac Sim 5.1, and the pinned versions in
+[THIRD_PARTY.md](THIRD_PARTY.md). [docs/day1_checklist.md](docs/day1_checklist.md) covers checking the
+machine. Then:
+
+```bash
+cp configs/machine.example.yaml configs/machine.local.yaml   # then fill in your paths
+uv run python scripts/run_study.py --run-dir results/phase1 --machine configs/machine.local.yaml
+uv run python scripts/analyze.py --run-dir results/phase1
+```
+
+- **Settings:** `configs/machine.example.yaml` says what the machine file holds (paths only). The
+  settings that change an episode are in `configs/study.yaml` and `configs/wallx_bridge.toml`.
+- **Stopping and continuing:** `run_study.py` logs every attempt in `episodes.jsonl` and continues
+  where it stopped. `--dry-run` lists what is left. It stops when less than 10 GB of disk is free.
+- **Outputs:** every output is kept. `scripts/pull_outputs.sh <user@host> <remote folder>
+  <local folder>` copies a run folder off the machine and checks each file's SHA-256.
+- **The fork:** arms B and C run on a small
+  [fork of uni-robot-agent](https://github.com/IrvinSivya/uni-robot-agent/tree/planner-study). It
+  lets the Claude planner use a plan login, connects WALL-OSS, and matches RoboDojo's own evaluator
+  (version, cameras, seeds, and PhysX checks). It does not change planner prompts, tools, limits, or
+  scoring. `scripts/setup_uni_robot_agent.sh` installs it and checks it against `patches/`.
 
 ## Rules followed
 
@@ -50,63 +121,18 @@ the longer official task description is not used (D30, D40). The
 flywheel trains on RoboDojo rollouts, which the rules forbid for official entries, so phase 2 is
 a local study only.
 
-## Layout
-
-```
-configs/   run configs (conditions, tasks, sealed layouts)
-docs/      analysis plan, decisions, integration notes, day-1 checklist
-results/   per-episode results (committed), summary tables
-scripts/   study runner, analysis, setup checks, data for the results site
-site/      results site for the pilot (plain HTML, CSS and JavaScript; its videos are not in git)
-src/       planner_study package (layout selection, recorder, stats)
-tests/     unit tests (no simulator needed)
-```
-
-## Reproduce
-
-Code in this repo runs without a GPU:
-
-```bash
-uv sync
-uv run pytest
-```
-
-Arms B and C run on a small public fork of uni-robot-agent
-([IrvinSivya/uni-robot-agent](https://github.com/IrvinSivya/uni-robot-agent/tree/planner-study)).
-It lets the Claude planner use a plan login, connects WALL-OSS as the robot model (and logs its
-memory restarts), and pins the RoboDojo connector to RoboDojo `1c17559` (RoboDojo Verified) with
-the same camera settings, per-layout random seed and PhysX checks as RoboDojo's own evaluator; it
-does not change planner prompts, tools, limits or scoring. The exact diffs are in
-[patches/](patches/).
-`scripts/setup_uni_robot_agent.sh` installs the fork, checks it against those diffs, and
-`tests/fork/` tests it without a simulator.
-
-Running the simulator needs an RTX-class GPU with 48 GB, Isaac Sim 5.1 and the pinned upstream
-repos in [THIRD_PARTY.md](THIRD_PARTY.md). Step-by-step instructions will be added once the
-setup has been run end to end. The study runs and is analysed with:
-
-```bash
-uv run python scripts/run_study.py --run-dir results/phase1 --machine configs/machine.local.yaml
-uv run python scripts/analyze.py --run-dir results/phase1
-```
-
-`configs/machine.example.yaml` says what the machine file holds (paths only; every setting that
-changes an episode is in `configs/study.yaml`). `run_study.py` logs every attempt in
-`results/phase1/episodes.jsonl` and continues where it stopped; `--dry-run` lists what is left.
-It stops before an episode when the run directory's disk has less than 10 GB free: copy the
-finished episode folders off the machine, delete them there, and start it again (D54).
-Every output is kept, videos included; `scripts/pull_outputs.sh <user@host> <remote folder>
-<local folder>` copies a run folder off the machine and checks each file's SHA-256 (D59).
-`analyze.py` writes the pre-registered tests and tables (analysis plan section 6) next to it.
-
 ## Limits
 
-- One seed per agent condition, as the rules require. Small differences will not be significant.
-- 10 layouts per task, set by usage limits and budget, not by a power calculation. Conclusions
+- **One run per layout and condition**, because the rules allow one seed. Small differences will not
+  be significant.
+- **10 layouts per task**, set by usage limits and budget, not by a power calculation. Conclusions
   use the pooled 80 episodes per condition; per-task numbers are descriptive only.
-- Planners are hosted models that change over time. The model name and date are recorded per
+- **Planners are hosted models that change over time.** The model name and date are recorded per
   episode, but runs cannot be repeated exactly.
-- Results are local. They have not been checked by the RoboDojo team.
+- **Results are local.** The RoboDojo team has not checked them.
+
+Still to do before the main study: detect a Claude plan's usage limit, as is already done for Codex
+(D68), and save the software versions of each run next to its results (analysis plan section 4).
 
 ## Licence
 

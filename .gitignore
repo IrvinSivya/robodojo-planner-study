@@ -30,7 +30,7 @@ results/**/raw_steps/
 results/**/videos/
 # Setup checks before the study (day-1 checklist, GPU smoke tests) stay local: run logs, tool
 # output, images and videos. Their findings are in docs/decisions.md (D34, D44).
-results/day1/
+results/day1*/
 results/a8_smoke/
 # Per-episode folders of a study run (harness logs, transcripts, videos, RoboDojo output).
 # Only the run's episodes.jsonl is study data.

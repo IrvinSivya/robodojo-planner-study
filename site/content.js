@@ -1,5 +1,5 @@
-// The words on the site. Results come from data/site.json (tests/test_site.py checks the ones repeated here);
-// the other numbers have their source in docs/decisions.md (D68 to D72).
+// The words on the site. Results come from data/site.json and tests/test_site.py checks the numbers
+// repeated here. The other numbers have their source in docs/decisions.md (D58, D70, D74, D77, and D80).
 'use strict';
 
 const TITLE = 'Can Claude and GPT help a robot pack a toolbox?';

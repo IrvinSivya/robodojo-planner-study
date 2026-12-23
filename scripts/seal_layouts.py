@@ -54,10 +54,10 @@ def main() -> None:
     sealed = sealed_set({task: sha[task] for task in study["tasks"]}, rejected=rejected)
     header = (
         "# Sealed test layouts: 10 per task, the same in every condition (analysis plan\n"
-        "# section 3 and amendment A11; decisions D4, D41). Written by scripts/seal_layouts.py\n"
-        "# and checked by tests/test_layouts.py. Never use these layouts for pilot runs, prompt\n"
-        "# design, debugging or training. sha256: each file's SHA-256 at the asset revision\n"
-        "# (its Hugging Face LFS id).\n"
+        "# section 3, amendments A11 and A17; decisions D4, D41). Written by\n"
+        "# scripts/seal_layouts.py and checked by tests/test_layouts.py. Never use these layouts\n"
+        "# for pilot runs, prompt design, debugging or training. sha256: each file's SHA-256\n"
+        "# at the asset revision (its Hugging Face LFS id).\n"
     )
     lines = [f"assets: {REPO}@{revision}", f"layout_set: {LAYOUT_SET}", "candidates:"]
     lines += [f"  {task}: {len(sha[task])}" for task in study["tasks"]]

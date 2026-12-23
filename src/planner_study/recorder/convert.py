@@ -163,7 +163,8 @@ def convert(
         if success_only and not filters.keep_episode(meta):
             continue
         action = actions_for(ep, action_source)
-        keep = filters.keep_mask(action) if drop_idle else np.ones(len(ep), dtype=bool)
+        # Idle is judged on what was commanded, whichever action is stored (plan section 9).
+        keep = filters.keep_mask(ep.action) if drop_idle else np.ones(len(ep), dtype=bool)
         idx = np.flatnonzero(keep)
         n = len(idx)
         if n == 0:

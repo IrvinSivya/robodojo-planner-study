@@ -1,4 +1,4 @@
-# Phase 1 conditions and tasks. See docs/analysis_plan.md (amendments A1-A16) and
+# Phase 1 conditions and tasks. See docs/analysis_plan.md (amendments A1-A17) and
 # docs/decisions.md.
 # Sealed layouts: configs/sealed_layouts.yaml (assets 7289160, seed 0, arx_x5; amendment A11).
 conditions:  # amendment A6: run order A, P3, then P1 and P2, then P4 and P5
@@ -61,7 +61,8 @@ upstream:
   # Hybrid runs pass it with --action-model-checkpoint-sha256; the harness refuses Hybrid without it.
   wallx_checkpoint_sha256: 771b82f375eedcd55a24f5a5327a2dab6b84daf142be025f7faa1fd1146a8940
 
-# Amendment A3: phase 2 training runs (same steps, same hyperparameters).
+# Amendment A3: phase 2 training runs (same steps, same hyperparameters). Planned: no code reads
+# this yet.
 flywheel_runs:
   - {id: F1, data: [official_demos, planner_successes_filtered]}
   - {id: F2, data: [official_demos]}  # control

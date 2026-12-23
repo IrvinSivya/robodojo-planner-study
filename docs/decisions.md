@@ -1173,19 +1173,6 @@ author gave it, not taken from a source.
 - **Implemented:** `configs/pilot_layouts.yaml` (hash from the Hugging Face file list of assets
   7289160; the task file is in RoboDojo at 1c17559); `tests/test_run_study.py`.
 
-## Open questions
-
-Every entry above has a recorded reason (2026-12-10). Still to decide or measure:
-
-1. Settled by D60, D65 and D70: model strings and reasoning effort for the five planners.
-2. Whether 880 episodes fit the 7-day target; measured in the pilot (D31).
-3. Phase 2 training dry run: confirm fine-tuning starts from the released checkpoint and fix N.
-4. Settled by D40: the short native instruction in every arm.
-5. Settled by D38: unstable and PhysX-broken episodes are infrastructure failures in every arm.
-6. Settled by D37: PhysX checks follow RoboDojo's rule in every arm.
-7. Settled by D41: candidates are all layout ids; the sealed list is committed.
-8. Settled by D42: the tic-tac-toe layouts are kept as the rule chooses and reported.
-
 ### D67. Codex never gets the relay address; a planner that never answers stops the run (2026-12-20, decided)
 - **Decision:** (1) `planner_command` leaves `--provider-url` out for Codex planners, even if the
   machine file sets it. (2) An episode that ends before its time limit with 0 planner turns and 0
@@ -1470,3 +1457,33 @@ Every entry above has a recorded reason (2026-12-10). Still to decide or measure
 - **Replaces:** the reasons in D77 for these three runs, which said the failing tool was unknown.
 - **Limitation 1:** it now names the other task, `make_kong`, a Mahjong move (runs in D58).
 - **Implemented:** `site/content.js`, `site/app.js`.
+
+### D81. The repo is cleaned up for readers (2026-12-23, asked for by Irvin)
+- **Reviewed:** two separate reviews of the code, scripts, site, tests, and docs. No published result
+  changed.
+- **Fixed in code:** the phase 2 converter judges idle frames on the commanded action, as the plan says
+  (it used the measured one; no data was made with it). A condition or task name that doesn't exist is
+  an error in `run_study.py`. `analyze.py` leaves out rows of other tasks and says so, and gives a clear
+  error without arm A. The planner's words on a run page now follow the video.
+- **Said openly:** the README shows the pilot's results first, the five GPT runs that were run again
+  (D67, D68), and what is still to do. The analysis report names A15 and A16. The plan's change log
+  states an assumption behind its sensitivity estimate.
+- **Ran in the pilot, so no longer "unverified on GPU":** the plan logins (D7, D9), the WALL-OSS
+  connector (D14), GPT-6.3 Astra (D33), and both executors (D49, D50).
+- **Licence:** Whybox, which made `site/map.html`, is credited in `THIRD_PARTY.md`.
+- **Implemented:** `README.md`, `THIRD_PARTY.md`, `src/planner_study/`, `scripts/`, `site/`, tests.
+
+## Open questions
+
+Every entry above has a recorded reason (2026-12-10). Still to decide or measure:
+
+1. Settled by D60, D65 and D70: model strings and reasoning effort for the five planners.
+2. Whether 880 episodes fit the 7-day target (D31). The pilot's 12 planner episodes took 57 minutes on
+   average, so 800 of them would take about 32 days on one machine. The study has to be smaller or use
+   more machines; not decided yet.
+3. Phase 2 training dry run: confirm fine-tuning starts from the released checkpoint and fix N.
+4. Settled by D40: the short native instruction in every arm.
+5. Settled by D38: unstable and PhysX-broken episodes are infrastructure failures in every arm.
+6. Settled by D37: PhysX checks follow RoboDojo's rule in every arm.
+7. Settled by D41: candidates are all layout ids; the sealed list is committed.
+8. Settled by D42: the tic-tac-toe layouts are kept as the rule chooses and reported.

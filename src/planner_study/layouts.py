@@ -46,4 +46,4 @@ def sealed_set(
 
 
 def is_sealed(task: str, layout_id: int | str, sealed: Mapping[str, Iterable[int | str]]) -> bool:
-    return layout_id in set(sealed.get(task, ()))
+    return int(layout_id) in {int(x) for x in sealed.get(task, ())}

@@ -120,3 +120,12 @@ def test_the_opus_5_6_pilot_file_only_changes_the_planner():
     assert {k: v for k, v in extra.items() if k not in changed} == {
         k: v for k, v in study.items() if k not in changed
     }
+
+
+def test_a_name_that_does_not_exist_is_an_error():
+    """A typo must not look like a study with nothing left to run."""
+    names = ["A", "B-P1", "C-P1"]
+    assert run_study.pick("--conditions", names, None) == names
+    assert run_study.pick("--conditions", names, ["C-P1", "A"]) == ["A", "C-P1"]
+    with pytest.raises(SystemExit, match="C-P9"):
+        run_study.pick("--conditions", names, ["A", "C-P9"])

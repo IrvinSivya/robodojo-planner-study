@@ -188,3 +188,25 @@ def test_convert_matches_official_layout(tmp_path):
 
     with pytest.raises(FileExistsError):
         convert(raws, out, encode_video=fake_encoder)
+
+
+def test_convert_judges_idle_on_the_commanded_action(tmp_path):
+    """A gripper that is told to move but does not is not idle (analysis plan section 9)."""
+    w = RawEpisodeWriter(tmp_path / "raw")
+    for t in range(40):
+        step = fake_step(0)
+        step.action = pose_vec(0)
+        step.action[7] = t / 39
+        w.add(step)
+    w.close(
+        EpisodeMeta(
+            task="make_toast",
+            instruction="Do it.",
+            layout_id=3,
+            condition="C-P1",
+            success=True,
+            score=1.0,
+        )
+    )
+    info = convert([tmp_path / "raw"], tmp_path / "ds", encode_video=lambda *a: None)
+    assert info["total_frames"] == 40

@@ -1,3 +1,4 @@
+# A record, not an input: RoboDojo supplies this text itself.
 # Task instruction every arm receives (amendments A5, A8): RoboDojo's native instruction at commit
 # 1c1755931445fa74c4ccf3a6dcd240fc9bf2f85e, from gen_instruction() in
 # task/RoboDojo/tasks/<task>.py (one fixed template per task). The longer official Detail

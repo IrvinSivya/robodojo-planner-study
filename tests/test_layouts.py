@@ -44,6 +44,7 @@ def test_sealed_set_and_membership():
     assert is_sealed("t1", s["t1"][0], s)
     unsealed = next(i for i in range(25) if i not in s["t1"])
     assert not is_sealed("t1", unsealed, s)
+    assert is_sealed("t1", str(s["t1"][0]), s)  # ids read from file names are strings
 
 
 def test_sealed_file_follows_the_rule_over_all_layout_ids():

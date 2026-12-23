@@ -586,3 +586,25 @@ def test_script_fails_clearly_without_a_log(tmp_path):
         text=True,
     )
     assert done.returncode != 0 and "no episode log" in done.stderr
+
+
+def test_rows_of_tasks_outside_the_study_are_left_out():
+    row = {
+        "key": "A/store_tools_in_toolbox/0",
+        "condition": "A",
+        "task": "store_tools_in_toolbox",
+        "layout_id": 0,
+        "status": "done",
+        "success": True,
+        "score": 1.0,
+    }
+    report = build_report([row], CFG)
+    assert report["log_rows"] == report["rows_of_other_tasks"] == 1
+    assert report["run_counts"]["A"]["jobs_finished"] == 0
+    assert "1 of tasks not in the config" in render_markdown(report)
+
+
+def test_a_config_without_arm_a_is_a_clear_error():
+    cfg = yaml.safe_load((ROOT / "configs/pilot_opus_5_6.yaml").read_text())
+    with pytest.raises(ValueError, match="no arm A"):
+        build_report([], cfg)

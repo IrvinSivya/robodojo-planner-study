@@ -140,8 +140,11 @@ REQUIRED_NOTES = (
     "Every Claude planner result (P1, P3, P4): the harness runs with a patch that only passes "
     "the Claude plan login token through (section 2 names P1; A6 added P3 and P4 on the same "
     "login; A2).",
-    "Every B and C result: forked harness (A2, A8, A9, A13), per-task hints off (A4), run "
+    "Every B and C result: forked harness (A2, A8, A9, A13, A16), per-task hints off (A4), run "
     "settings of A5 (packaged skills read-only, no SAM3, RGB only).",
+    "Run-to-run variation (A15): the robot model alone, run 5 times on each of two make_kong check "
+    "layouts with the same code and settings, succeeded 3 of 5 times on one and 4 of 5 on the "
+    "other (D58).",
     "Limits (section 10): one seed, hosted models that change, local results only.",
 )
 
@@ -524,11 +527,14 @@ def build_report(rows: Sequence[dict], cfg: Mapping) -> dict:
     arms = {c["id"]: c["arm"] for c in cfg["conditions"]}
     tasks = list(cfg["tasks"])
     expected = len(tasks) * int(cfg["layouts_per_task"])
-    rows = list(rows)
+    log_rows = len(rows)
+    rows = [r for r in rows if r.get("task") in tasks]
     finals = final_by_condition(rows, conditions)
     planners = [c for c in conditions if arms[c] != "model_alone"]
     arm_c = [c for c in conditions if arms[c] == "planner_plus_model"]
-    arm_a = next(c for c in conditions if arms[c] == "model_alone")
+    arm_a = next((c for c in conditions if arms[c] == "model_alone"), None)
+    if arm_a is None:
+        raise ValueError("the config has no arm A (model_alone), which every comparison needs")
     score_families = [f for f in FAMILIES if f["metric"] == "score"]
     return {
         "plan": "docs/analysis_plan.md",
@@ -544,7 +550,8 @@ def build_report(rows: Sequence[dict], cfg: Mapping) -> dict:
             "alpha": ALPHA,
             "expected_pairs": expected,
         },
-        "log_rows": len(rows),
+        "log_rows": log_rows,
+        "rows_of_other_tasks": log_rows - len(rows),
         "rows_of_other_conditions": sum(r.get("condition") not in arms for r in rows),
         "conditions": [
             {"id": c["id"], "arm": c["arm"], "planner": c.get("planner")} for c in cfg["conditions"]
@@ -653,10 +660,16 @@ def render_markdown(report: Mapping) -> str:
         "",
         f"Pre-registered in `{report['plan']}`. Log rows read: {report['log_rows']}"
         + (
-            f" ({report['rows_of_other_conditions']} of conditions not in the config, ignored)."
+            f" ({report['rows_of_other_conditions']} of conditions not in the config, ignored)"
             if report["rows_of_other_conditions"]
-            else "."
-        ),
+            else ""
+        )
+        + (
+            f" ({report['rows_of_other_tasks']} of tasks not in the config, ignored)"
+            if report["rows_of_other_tasks"]
+            else ""
+        )
+        + ".",
         "",
         "## Methods",
         "",

@@ -19,7 +19,6 @@ const run = (id) => S.runs.find((r) => r.id === id);
 const short = (r) => (r.planner ? r.planner.replace('Claude ', '') : 'Robot model');
 const name = (r) => (r.arm === 'A' ? 'Robot model alone' : r.arm === 'B' ? `${short(r)} alone` : `${short(r)} + robot model`);
 const planned = () => S.runs.filter((r) => r.planner);
-const mean = (key) => planned().reduce((a, r) => a + r[key], 0) / planned().length;
 const go = (href, label) => `<a class="go" href="${href}">${label} →</a>`;
 const section = (id, title, body) => `<section class="part" id="${id}"><h2>${title}</h2>${body}</section>`;
 // Tools RoboDojo counted (25 points each). 75 can also mean all four counted but its final check failed (D75), so it shows as 3+.
@@ -139,7 +138,7 @@ function pageResults() {
     part(`Movement steps out of ${S.step_limit}`, pairs(steps, steps(alone, 'c-alone')), two) +
     part('Thinking tokens', pairs(tokens, '<em>None</em>'), two) +
     part('Steps made by the robot model', `<div class="vbars">${PLANNERS.map((p) => group(short(run(p)), share(run(`${p}-robot`), 'c-robot'))).join('')}${group('Robot model alone', column(alone, '100%', bar('c-alone', 1, true), 'it made every step'))}</div>`) +
-    part('Why no run passed', `<div class="why"><div class="crow th"><span>Run</span><span>Tools placed</span><span>Arms back</span><span>What went wrong</span><span></span></div>${whyRows}</div>
+    part('Why no run passed', `<div><div class="crow th"><span>Run</span><span>Tools placed</span><span>Arms back</span><span>What went wrong</span><span></span></div>${whyRows}</div>
       <p class="note">RoboDojo doesn’t save reasons. I worked these out from its rules, the saved arm positions, and the pictures from each run.</p>`) +
     go('#/reflection', 'What these results can’t show');
 }
@@ -218,7 +217,7 @@ function wireRun(d) {
     document.querySelectorAll('[data-now]').forEach((el) => { el.textContent = d[`${el.dataset.now}_cm`][step].toFixed(1); });
     let k = -1; rows.forEach((row, n) => { if (Number(row.dataset.t) <= t + 0.05) k = n; });
     if (k !== current) { current = k; rows.forEach((row, n) => row.classList.toggle('on', n === k));
-      if (k >= 0) log.scrollTo({ top: rows[k].offsetTop - log.offsetTop - 40, behavior: 'smooth' }); }
+      if (k >= 0) log.scrollTo({ top: rows[k].offsetTop - 40, behavior: 'smooth' }); }
   };
   const loop = () => { draw(); frame = vid.paused ? 0 : requestAnimationFrame(loop); };
   const toggle = () => (vid.paused ? vid.play() : vid.pause());
@@ -265,7 +264,7 @@ async function render() {
       app.innerHTML = pages[page](); document.title = TITLE;
       if (page === 'setup') wireFlow();
       if (page === 'runs') wireRuns();
-    } else app.innerHTML = `<h1>Page not found</h1>${go('#/', 'Back to the demo')}`;
+    } else { app.innerHTML = `<h1>Page not found</h1>${go('#/', 'Back to the demo')}`; document.title = TITLE; }
   } catch (err) { app.innerHTML = '<h1>This page didn’t load</h1><p class="note">Reload to try again.</p>'; console.error(err); }
   scrollTo(0, 0);
 }
