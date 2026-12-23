@@ -1473,6 +1473,17 @@ author gave it, not taken from a source.
 - **Licence:** Whybox, which made `site/map.html`, is credited in `THIRD_PARTY.md`.
 - **Implemented:** `README.md`, `THIRD_PARTY.md`, `src/planner_study/`, `scripts/`, `site/`, tests.
 
+### D82. The results site is online on Vercel (2026-12-23, asked for by Irvin)
+- **Where:** https://robodojo-planner-study.vercel.app, a Vercel project of its own. It is put online from
+  Irvin's computer with `vercel deploy --prod` in `site/`, not from GitHub, because the videos and
+  pictures are not in git.
+- **Checked first:** no keys, addresses, or private paths in the site's files.
+- **Map:** copied again from the newest one Whybox made (commit b9cd3a7). It is shorter: 31 decisions
+  instead of 73, and Whybox checked all 460 of its statements. `scripts/build_site_map.mjs` now copies
+  Whybox's finished page, so the site shows the same map, with one comma added to a list.
+- **Implemented:** `site/index.html` (link preview), `site/map.html`, `scripts/build_site_map.mjs`,
+  `README.md`.
+
 ## Open questions
 
 Every entry above has a recorded reason (2026-12-10). Still to decide or measure:
