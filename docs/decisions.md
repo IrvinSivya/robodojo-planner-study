@@ -1478,7 +1478,11 @@ author gave it, not taken from a source.
   Irvin's computer with `vercel deploy --prod` in `site/`, not from GitHub, because the videos and
   pictures are not in git.
 - **Checked first:** no keys, addresses, or private paths in the site's files.
-- **Implemented:** `site/index.html` (link preview), `README.md`.
+- **Map:** copied again from the newest one Whybox made (commit b9cd3a7). It is shorter: 31 decisions
+  instead of 73, and Whybox checked all 460 of its statements. `scripts/build_site_map.mjs` now copies
+  Whybox's finished page, so the site shows the same map, with one comma added to a list.
+- **Implemented:** `site/index.html` (link preview), `site/map.html`, `scripts/build_site_map.mjs`,
+  `README.md`.
 
 ## Open questions
 
