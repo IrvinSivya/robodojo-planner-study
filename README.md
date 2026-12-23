@@ -6,6 +6,8 @@ built on NVIDIA Isaac Sim 5.1, with two ARX X5 arms.
 
 ![The last picture of all 13 pilot runs](docs/pilot_runs.jpg)
 
+**[See the results site](https://robodojo-planner-study.vercel.app)**, with the video, numbers, and charts of every run.
+
 **Status:** the pilot is done (13 runs of one task). The main study and the data flywheel have not
 started.
 

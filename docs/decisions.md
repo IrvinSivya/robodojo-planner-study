@@ -1473,6 +1473,13 @@ author gave it, not taken from a source.
 - **Licence:** Whybox, which made `site/map.html`, is credited in `THIRD_PARTY.md`.
 - **Implemented:** `README.md`, `THIRD_PARTY.md`, `src/planner_study/`, `scripts/`, `site/`, tests.
 
+### D82. The results site is online on Vercel (2026-12-23, asked for by Irvin)
+- **Where:** https://robodojo-planner-study.vercel.app, a Vercel project of its own. It is put online from
+  Irvin's computer with `vercel deploy --prod` in `site/`, not from GitHub, because the videos and
+  pictures are not in git.
+- **Checked first:** no keys, addresses, or private paths in the site's files.
+- **Implemented:** `site/index.html` (link preview), `README.md`.
+
 ## Open questions
 
 Every entry above has a recorded reason (2026-12-10). Still to decide or measure:
