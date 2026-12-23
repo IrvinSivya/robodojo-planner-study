@@ -48,14 +48,21 @@ agent that splits the task into steps. All arms get the same tasks and starting 
 | B. Planner alone | The planner moves the arms with basic motion tools | uni-robot-agent, Direct mode |
 | C. Planner + robot model | The planner can also send step instructions to the robot model | uni-robot-agent, Hybrid mode |
 
-## The main study (not started)
+## Future implementations
 
-- **Phase 1:** the three arms on RoboDojo's 8 Long-Horizon tasks, 10 layouts each, with five
-  planners: Claude Opus 5.5, Sonnet 5.5, and Haiku 5.5, GPT-6.3 Astra, and GPT-6 Luna (11
-  conditions, 880 episodes).
-- **Phase 2, a data flywheel:** keep the planner + robot model successes from other layouts,
-  fine-tune the robot model on them, and test it alone on the held-out layouts. The control gets the
-  same number of training steps on official demos only.
+None of this has run yet.
+
+1. **Repeat the toolbox task.** Run each setup several times to see which gaps hold up.
+2. **Run the full study.** Compare the three arms on RoboDojo's 8 Long-Horizon tasks, 10 layouts
+   each, with five planners: Claude Opus 5.5, Sonnet 5.5, and Haiku 5.5, GPT-6.3 Astra, and GPT-6 Luna
+   (11 conditions, 880 episodes). At the pilot's pace that is about 32 days on one GPU, so it needs to
+   be smaller or use more machines.
+3. **Start the data flywheel.** Keep the planner + robot model successes from other layouts, fine-tune
+   the robot model on them, and test it alone on the held-out layouts. The control gets the same
+   number of training steps on official demos only.
+
+Two things to build before the full study: detecting a Claude plan's usage limit, as is already done
+for Codex (D68), and saving each run's software versions next to its results.
 
 The design, metrics, and statistics are fixed in [docs/analysis_plan.md](docs/analysis_plan.md)
 before the main runs. Its change log lists every amendment.
@@ -130,9 +137,6 @@ a local study only.
 - **Planners are hosted models that change over time.** The model name and date are recorded per
   episode, but runs cannot be repeated exactly.
 - **Results are local.** The RoboDojo team has not checked them.
-
-Still to do before the main study: detect a Claude plan's usage limit, as is already done for Codex
-(D68), and save the software versions of each run next to its results (analysis plan section 4).
 
 ## Licence
 
